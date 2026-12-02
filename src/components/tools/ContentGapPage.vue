@@ -15,6 +15,7 @@
  */
 import { computed, onMounted, ref, watch } from "vue";
 import { useRowFocus } from "../../useRowFocus";
+import { useReportSearch } from "../../useReportSearch";
 import { listTeamStorePages } from "../../teamStorePages";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useStore } from "../../store";
@@ -69,13 +70,14 @@ const tipler = computed(() => {
   return [...m.entries()].sort((a, b) => b[1] - a[1]);
 });
 
-const suzulmus = computed(() =>
+const byKind = computed(() =>
   veri.value.filter(
     (g) =>
       (suzgec.value === "hepsi" || g.kind === suzgec.value) &&
       (tipSuzgec.value === "hepsi" || g.page_kind === tipSuzgec.value),
   ),
 );
+const { search, filtered: suzulmus } = useReportSearch(byKind, (row) => [row.query, row.page]);
 
 /**
  * ⚠️ Kova süzgeci değişince tip süzgeci geçersiz kalabilir (o kovada o tip hiç yok) ve
@@ -103,6 +105,7 @@ const focusId = useRowFocus(
 // odak sessizce başarısız olur. Kuyruktan gelindiğinde süzgeç sıfırlanıyor.
 watch(focusId, (id) => {
   if (!id) return;
+  search.value = "";
   const g = veri.value.find((x) => x.query + x.page === id);
   if (g && suzgec.value !== "hepsi" && suzgec.value !== g.kind) suzgec.value = "hepsi";
 });
@@ -114,8 +117,8 @@ const cols: TableCol[] = [
   { key: "sonuc", label: "Sonuç", type: "badge" },
   { key: "imp", label: "Gösterim", type: "num" },
   { key: "pos", label: "Konum", type: "num" },
-  { key: "miss", label: "Kaçırılan", type: "num", emphasis: "down" },
-  { key: "act", label: "İşlem", type: "actions" },
+  { key: "miss", label: "Tahmini ek tıklama", type: "num", emphasis: "up", w: "minmax(112px, 1fr)" },
+  { key: "act", label: "İşlem", type: "actions", w: "94px" },
 ];
 
 /** Sayfa tipinin ekrandaki adı — arka uçtaki `PageKind::label` ile eş tutulmalı. */
@@ -211,7 +214,7 @@ function iyilestir(id: string) {
 }
 
 const toplamKacan = computed(() =>
-  Math.round(veri.value.reduce((t, g) => t + g.missed_clicks, 0)),
+  Math.round(suzulmus.value.reduce((t, g) => t + g.missed_clicks, 0)),
 );
 
 /**
@@ -233,15 +236,17 @@ async function ac(id: string) {
 
 <template>
   <ToolShell
+    v-model:query="search"
+    search-placeholder="Sorgu veya sayfa adresi ara"
     :empty="!veri.length && !nav.length"
     empty-text="Sıralandığınız ama sayfası uymayan bir arama bulunamadı."
   >
-    <p class="note">
-      Google sizi bu aramalarda sıralıyor, ama çıkan sayfa aramanın niyetine uymuyor.
-      Toplam <b>{{ toplamKacan }}</b> kaçırılan tıklama.
-      <b>Yeni içerik yazmak tek çözüm değil</b> — bazen doğru cevap mevcut sayfayı düzeltmektir.
-    </p>
-
+    <template #filters>
+      <select v-if="tipler.length" v-model="tipSuzgec" class="fx" aria-label="Sayfa türü filtresi">
+        <option value="hepsi">Tüm sayfa türleri</option>
+        <option v-for="[tip, adet] in tipler" :key="tip" :value="tip">{{ PK[tip] }} · {{ adet }}</option>
+      </select>
+    </template>
     <div class="suz">
       <button :class="{ akt: suzgec === 'hepsi' }" @click="suzgec = 'hepsi'">
         Tümü <span class="rk">{{ veri.length }}</span>
@@ -258,32 +263,18 @@ async function ac(id: string) {
     </div>
     <p v-if="suzgec !== 'hepsi'" class="kova-not">{{ KOVA[suzgec].aciklama }}</p>
 
-    <!-- İkinci süzgeç: sıralanan sayfanın tipi. Kova "sorun ne", bu "nerede" diyor. -->
-    <div class="suz alt">
-      <span class="suz-et">Sayfa tipi</span>
-      <button :class="{ akt: tipSuzgec === 'hepsi' }" @click="tipSuzgec = 'hepsi'">
-        Hepsi <span class="rk">{{ veri.length }}</span>
-      </button>
-      <button
-        v-for="[tip, n2] in tipler"
-        :key="tip"
-        :class="{ akt: tipSuzgec === tip }"
-        @click="tipSuzgec = tip"
-      >
-        {{ PK[tip] }} <span class="rk">{{ n2 }}</span>
-      </button>
-    </div>
-
     <SeoTable
       :cols="cols"
       :rows="rows"
       :focus-id="focusId"
+      :state="rows.length ? 'normal' : 'empty'"
+      :summary="`${suzulmus.length} içerik açığı · ${toplamKacan} tahmini ek tıklama`"
+      :count-label="`${rows.length} / ${suzulmus.length} satır`"
+      :more-label="suzulmus.length > limit ? `Daha fazla göster (${suzulmus.length - limit} kaldı)` : ''"
+      empty-label="Bu aramaya ve filtrelere uyan içerik açığı yok"
       @action="(p) => (p.key === 'edit' ? iyilestir(p.id) : ac(p.id))"
+      @more="limit += 30"
     />
-
-    <button v-if="suzulmus.length > limit" class="more" @click="limit += 30">
-      {{ suzulmus.length - limit }} tane daha
-    </button>
 
     <!-- 🔴 Navigasyonel bölüm GİZLENMİYOR. Kullanıcı "en büyük hacim neden listede yok?"
          diye sorabilmeli ve cevabı burada bulmalı. Kapalı başlıyor çünkü cevap değil,
@@ -350,36 +341,11 @@ async function ac(id: string) {
   opacity: 0.75;
   font-size: 11px;
 }
-.suz.alt {
-  margin-bottom: 10px;
-  align-items: center;
-}
-.suz-et {
-  font-size: 11px;
-  color: var(--c-faint);
-  margin-right: 2px;
-}
-.suz.alt button {
-  height: 25px;
-  padding: 0 9px;
-  font-size: 11.5px;
-}
 .kova-not {
   font-size: 11.5px;
   color: var(--c-faint);
   margin: 0 0 10px;
   line-height: 1.5;
-}
-.more {
-  margin-top: 10px;
-  height: 30px;
-  padding: 0 14px;
-  border-radius: 8px;
-  border: 1px solid var(--c-border);
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 12px;
-  cursor: pointer;
 }
 .nav-bolum {
   margin-top: 18px;

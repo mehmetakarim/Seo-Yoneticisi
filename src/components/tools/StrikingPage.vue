@@ -12,10 +12,12 @@
 import { computed, ref } from "vue";
 import { useStore } from "../../store";
 import ToolShell from "./ToolShell.vue";
+import { useReportSearch } from "../../useReportSearch";
 import SeoTable, { type TableCol, type TableRow } from "./SeoTable.vue";
 
 const store = useStore();
 const veri = computed(() => store.opportunity?.striking ?? []);
+const { search, filtered } = useReportSearch(veri, (row) => [row.query, row.name, row.sku]);
 const limit = ref(40);
 
 const cols: TableCol[] = [
@@ -23,13 +25,13 @@ const cols: TableCol[] = [
   { key: "imp", label: "Gösterim", type: "num" },
   { key: "clk", label: "Tıklama", type: "num" },
   { key: "pos", label: "Konum", type: "num" },
-  { key: "miss", label: "Kaçırılan", type: "num", emphasis: "down" },
-  { key: "act", label: "İşlem", type: "actions" },
+  { key: "miss", label: "Tahmini ek tıklama", type: "num", emphasis: "up", w: "minmax(112px, 1fr)" },
+  { key: "act", label: "İşlem", type: "actions", w: "70px" },
 ];
 
 const n = (x: number) => Math.round(x).toString();
 const rows = computed<TableRow[]>(() =>
-  veri.value.slice(0, limit.value).map((q) => ({
+  filtered.value.slice(0, limit.value).map((q) => ({
     id: q.sku + q.query,
     name: q.query,
     sub: q.name,
@@ -50,34 +52,22 @@ function ac(id: string) {
 
 <template>
   <ToolShell
+    v-model:query="search"
+    search-placeholder="Sorgu, ürün veya SKU ara"
     :empty="!veri.length"
     empty-text="4–20. sırada, iyileştirilmeye değer bir arama bulunamadı."
   >
-    <p class="note">
-      Bu aramalarda 4–20. sıradasınız — küçük bir iyileştirme ilk sıralara taşıyabilir.
-      Sorgu, o ürün için <b>hedef kelime adayıdır</b>.
-    </p>
-
     <SeoTable
       :cols="cols"
       :rows="rows"
-      :summary="`${veri.length} sorgu · 4–20. sırada`"
-      :count-label="`${rows.length} / ${veri.length} satır`"
-      :more-label="veri.length > limit ? `Sonraki 40'ı göster (${veri.length - limit} kaldı)` : ''"
+      :state="filtered.length ? 'normal' : 'empty'"
+      :summary="`${filtered.length} aday sorgu · 4–20. sıra`"
+      :count-label="`${rows.length} / ${filtered.length} satır`"
+      :more-label="filtered.length > limit ? `Daha fazla göster (${filtered.length - limit} kaldı)` : ''"
+      empty-label="Aramaya uyan sorgu yok"
       @row="ac"
       @action="ac($event.id)"
       @more="limit += 40"
     />
   </ToolShell>
 </template>
-
-<style scoped>
-/* ⚠️ Tablo geometrisi burada YOK — hepsi SeoTable'da. Kalan tek şey ekranın kendi açıklaması. */
-.note {
-  margin: 0 0 12px;
-  max-width: 640px;
-  font-size: 11.5px;
-  line-height: 1.5;
-  color: var(--c-soft);
-}
-</style>

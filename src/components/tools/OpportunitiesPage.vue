@@ -11,18 +11,20 @@
  * edecek kadar büyük değil. Yine de ayrı bir bölüm, çünkü çözümü farklı: bu bir meta işi
  * değil, indeksleme işi.
  */
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useStore } from "../../store";
 import { workState, type Opportunity, type OpportunityReason, type WorkState } from "../../types";
 import AnalysisSection from "../AnalysisSection.vue";
 import ToolShell from "./ToolShell.vue";
 import { useRowFocus } from "../../useRowFocus";
+import { useReportSearch } from "../../useReportSearch";
 import SeoTable, { type Chip, type TableCol, type TableRow } from "./SeoTable.vue";
 
 const store = useStore();
 const report = computed(() => store.opportunity);
 onMounted(() => void store.loadOutcomes());
 const all = computed<Opportunity[]>(() => report.value?.opportunities ?? []);
+const { search, filtered: searched } = useReportSearch(all, (row) => [row.name, row.sku, row.category, row.brand]);
 
 // --- Filtreler ---
 // Tamamen istemcide: 60 satır için sunucuya gitmek gereksiz gecikme olurdu.
@@ -32,25 +34,26 @@ const reasonFilter = ref<OpportunityReason | "all">("all");
 const sliceFilter = ref<string>("");
 
 const filtered = computed(() =>
-  all.value.filter((o) => {
+  searched.value.filter((o) => {
     if (workFilter.value !== "all" && workState(o) !== workFilter.value) return false;
     if (reasonFilter.value !== "all" && o.reason !== reasonFilter.value) return false;
     if (sliceFilter.value) {
       const [kind, val] = sliceFilter.value.split(/:(.*)/s);
-      if (kind === "cat" && o.category !== val) return false;
-      if (kind === "brand" && o.brand !== val) return false;
+      if (kind === "cat" && (o.category || "") !== val) return false;
+      if (kind === "brand" && (o.brand || "") !== val) return false;
     }
     return true;
   }),
 );
 
 const anyFilter = computed(
-  () => workFilter.value !== "all" || reasonFilter.value !== "all" || !!sliceFilter.value,
+  () => workFilter.value !== "all" || reasonFilter.value !== "all" || !!sliceFilter.value || !!search.value.trim(),
 );
 function clearFilters() {
   workFilter.value = "all";
   reasonFilter.value = "all";
   sliceFilter.value = "";
+  search.value = "";
 }
 
 /** Sayaçlar tüm listeden hesaplanır — filtre uygulanınca sayılar değişip kafa karıştırmasın. */
@@ -66,10 +69,10 @@ const reasonCounts = computed(() => {
 });
 
 /** Kaçırılan tıklamaya göre en büyük kesitler — nereye toplu odaklanılacağını gösterir. */
-function topSlices(key: "category" | "brand", n: number) {
+function slices(key: "category" | "brand") {
   const m = new Map<string, { n: number; missed: number }>();
   for (const o of all.value) {
-    const k = o[key] || "(belirtilmemiş)";
+    const k = o[key] || "";
     const cur = m.get(k) ?? { n: 0, missed: 0 };
     cur.n++;
     cur.missed += o.missed_clicks;
@@ -77,11 +80,10 @@ function topSlices(key: "category" | "brand", n: number) {
   }
   return [...m.entries()]
     .sort((a, b) => b[1].missed - a[1].missed)
-    .slice(0, n)
     .map(([name, v]) => ({ name, ...v }));
 }
-const topCats = computed(() => topSlices("category", 5));
-const topBrands = computed(() => topSlices("brand", 5));
+const categories = computed(() => slices("category"));
+const brands = computed(() => slices("brand"));
 
 const WORK: Record<WorkState, { label: string; badge: string; tip: string }> = {
   untouched: {
@@ -128,7 +130,7 @@ const cols: TableCol[] = [
   { key: "clk", label: "Tıklama", type: "num" },
   { key: "ctr", label: "CTR", type: "pct" },
   { key: "pos", label: "Konum", type: "num" },
-  { key: "miss", label: "Kaçırılan", type: "num", emphasis: "down" },
+  { key: "miss", label: "Tahmini ek tıklama", type: "num", emphasis: "up", w: "minmax(112px, 1fr)" },
   { key: "sebep", label: "Sebep", type: "badge" },
   // Ölçüm omurgası (Faz Ö): gönderim sonrası ne olduğu. Rozet sütunu Faz B'de hazırdı,
   // ekran yalnızca bu satırı ve `sonuc` rozetini ekliyor.
@@ -138,6 +140,7 @@ const cols: TableCol[] = [
 
 /** Bugün kuyruğundan gelen odak satırı. Bu ekran kırpmıyor, sınır gerekmiyor. */
 const focusId = useRowFocus("opportunities", () => []);
+watch(focusId, (id) => { if (id) clearFilters(); });
 
 const rows = computed<TableRow[]>(() =>
   filtered.value.map((o) => {
@@ -180,24 +183,12 @@ const rows = computed<TableRow[]>(() =>
  * rozetin bir satırda tıklama, diğerinde ürün sayısı göstermesi tutarsızlıktı.
  * Sıralama hâlâ kaçırılan tıklamaya göre (öncelik mantığı korunuyor), o bilgi ipucunda.
  */
-function sliceChip(kind: "cat" | "brand", s: { name: string; n: number; missed: number }): Chip {
-  const key = `${kind}:${s.name}`;
-  return {
-    label: s.name,
-    count: s.n,
-    tip: `${s.n} ürün · ${Math.round(s.missed)} tıklama kaçırılıyor`,
-    active: sliceFilter.value === key,
-    onClick: () => (sliceFilter.value = sliceFilter.value === key ? "" : key),
-  };
-}
 
 /**
  * Üst şeritteki çip satırları. Eskiden iş durumu ve sebep tek satırda, aralarında görünmez
  * bir ayraçla duruyordu; ayrı ve ETİKETLİ satırlar hem daha okunur hem kesitlerle tutarlı.
  */
 const chipRows = computed(() => [
-  { label: "Kategori", items: topCats.value.map((c) => sliceChip("cat", c)) },
-  { label: "Marka", items: topBrands.value.map((b) => sliceChip("brand", b)) },
   {
     label: "İş durumu",
     items: [
@@ -239,18 +230,18 @@ const totalMissed = computed(() =>
  * kümeden; filtre varsa toplam ayrıca söyleniyor.
  */
 const summary = computed(() =>
-  anyFilter.value
-    ? `${filtered.value.length} fırsat · yaklaşık ${totalMissed.value} tıklama kaçırılıyor · ${all.value.length} fırsat içinden`
-    : `${all.value.length} fırsat · yaklaşık ${totalMissed.value} tıklama kaçırılıyor`,
+  `${filtered.value.length} fırsat · ${totalMissed.value} tahmini ek tıklama`,
 );
 
 /** "Google'da görünmeyenler" — meta işi değil indeksleme işi, o yüzden ayrı bölüm. */
 const invisibleCols: TableCol[] = [
   { key: "name", label: "Ürün", type: "text" },
-  { key: "act", label: "İşlem", type: "actions" },
+  { key: "act", label: "İşlem", type: "actions", w: "70px" },
 ];
+const invisible = computed(() => report.value?.invisible ?? []);
+const { filtered: searchedInvisible } = useReportSearch(invisible, (row) => [row.name, row.sku, row.url], search);
 const invisibleRows = computed<TableRow[]>(() =>
-  (report.value?.invisible ?? []).map((p) => ({
+  searchedInvisible.value.map((p) => ({
     id: p.sku,
     name: p.name,
     sub: p.sku,
@@ -262,9 +253,22 @@ const pct = (n: number) => (n * 100).toFixed(1).replace(".", ",");
 
 <template>
   <ToolShell
+    v-model:query="search"
+    search-placeholder="Ürün, SKU, kategori veya marka ara"
     :empty="!all.length && !report?.invisible?.length"
     empty-text="Fırsat bulunamadı — Google'da bulunan ürünlerin tamamı konumuna göre beklenen performansta."
   >
+    <template #filters>
+      <select v-if="all.length" v-model="sliceFilter" class="fx" aria-label="Kategori veya marka filtresi">
+        <option value="">Tüm kategori ve markalar</option>
+        <optgroup label="Kategori">
+          <option v-for="item in categories" :key="item.name" :value="'cat:' + item.name">{{ item.name || 'Belirtilmemiş' }} · {{ item.n }}</option>
+        </optgroup>
+        <optgroup label="Marka">
+          <option v-for="item in brands" :key="item.name" :value="'brand:' + item.name">{{ item.name || 'Belirtilmemiş' }} · {{ item.n }}</option>
+        </optgroup>
+      </select>
+    </template>
     <SeoTable
       v-if="all.length"
       :cols="cols"
@@ -283,12 +287,11 @@ const pct = (n: number) => (n * 100).toFixed(1).replace(".", ",");
     <!-- Google'da hiç görünmeyenler: farklı bir iş, bilinçli olarak ayrı bölüm -->
     <AnalysisSection
       v-if="report?.invisible?.length"
-      title="Google'da görünmeyenler"
-      :count="report.invisible.length"
+      title="GSC verisiyle eşleşmeyenler"
+      :count="invisibleRows.length"
     >
       <template #note>
-        Son {{ report.days }} günde hiç gösterim almamışlar. Bu bir meta sorunu değil —
-        indeksleme veya görünürlük işi; içerik üretmek tek başına çözmez.
+        {{ report.days }} günlük Search Console verisinde eşleşen sayfa satırı bulunmayan ürünler.
       </template>
       <!-- ⚠️ Bu liste kendi `max-height: 260px` kaydırmasına sahipti: Fırsatlar ekranında
            sayfa + tablo + bu liste = ÜÇ kaydırma çubuğu oluyordu (saha geri bildirimi).
@@ -296,89 +299,11 @@ const pct = (n: number) => (n * 100).toFixed(1).replace(".", ",");
       <SeoTable
         :cols="invisibleCols"
         :rows="invisibleRows"
+        :state="invisibleRows.length ? 'normal' : 'empty'"
+        empty-label="Aramaya uyan ürün yok"
         @row="store.openProduct($event)"
         @action="store.openProduct($event.id)"
       />
     </AnalysisSection>
   </ToolShell>
 </template>
-
-<style scoped>.head b {
-  font-weight: 660;
-  font-variant-numeric: tabular-nums;
-}.slice-group {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
-}.slice {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 9px;
-  border: 1px solid var(--c-border-soft);
-  border-radius: 7px;
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 11.5px;
-  cursor: pointer;
-  white-space: nowrap;
-  font-family: inherit;
-}.slice.on {
-  border-color: var(--accent);
-  background: var(--accent-tint);
-  color: var(--accent);
-}.slice.on b {
-  color: var(--accent);
-}.filter {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  padding: 6px 11px;
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  font-family: inherit;
-}.filter.on {
-  border-color: var(--accent);
-  background: var(--accent-tint);
-  color: var(--accent);
-  font-weight: 580;
-}.filter.on .count {
-  background: rgba(255, 255, 255, 0.55);
-  color: var(--accent);
-}.status {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 600;
-}.c-reason {
-  text-align: right;
-  white-space: nowrap;
-}.row:hover {
-  background: var(--c-hover);
-}link {
-  color: var(--accent);
-  cursor: pointer;
-  font-weight: 560;
-}.inv-row {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--c-border-soft);
-  cursor: pointer;
-  font-size: 12.5px;
-}inv-row .nm {
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
-}
-</style>

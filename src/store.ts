@@ -44,7 +44,7 @@ import type {
   QuoteSummary,
   StorePageDetail,
 } from "./types";
-import type { Page } from "./navigation";
+import type { Page, SettingsTarget } from "./navigation";
 import { KIND_BY_PAGE, PAGE_BY_KIND } from "./catalog";
 import { acceptTodayConflict, flushTeamToday, loadTeamTodayInputs, queueTodayDecision, refreshTodayDecisions,
   teamTodayMode, teamTodayScope, teamTodaySync, todayLocalDay, type TeamTodayInputs } from "./teamToday";
@@ -85,6 +85,7 @@ interface Toast {
 
 interface State {
   page: Page;
+  settingsTarget: SettingsTarget | null;
   theme: Theme;
   allRows: ProductRow[];
   productCatalogRevision: number | null;
@@ -244,6 +245,7 @@ export const useStore = defineStore("app", {
     // kişinin karar vermek zorunda kalmadan işe başlaması. Analiz yoksa ekran bunu
     // söylüyor ve Genel Bakış'a yönlendiriyor, boş kalmıyor.
     page: "today",
+    settingsTarget: null,
     theme: "light",
     allRows: [],
     productCatalogRevision: null,

@@ -24,6 +24,8 @@ pub struct InvisibleProduct {
 pub struct OpportunityReport {
     pub analyzed_at: String,
     pub days: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub performance: Option<ReportPerformance>,
     /// Kaçırılan tıklamaya göre azalan sıralı.
     pub opportunities: Vec<opportunity::Opportunity>,
     /// GSC'de hiç satırı olmayan ürünler — farklı bir iş (indeksleme/görünürlük),
@@ -52,11 +54,33 @@ pub struct OpportunityReport {
     pub navigational: Vec<content_gap::Navigational>,
 }
 
+#[derive(Serialize, serde::Deserialize)]
+pub struct ReportPerformance {
+    pub current: PageTotals,
+    pub previous: Option<PageTotals>,
+}
+
+#[derive(Serialize, serde::Deserialize)]
+pub struct PageTotals {
+    pub clicks: f64,
+    pub impressions: f64,
+}
+
+impl PageTotals {
+    fn from_rows(rows: &[seo_data::PageStat]) -> Self {
+        Self {
+            clicks: rows.iter().map(|row| row.clicks).sum(),
+            impressions: rows.iter().map(|row| row.impressions).sum(),
+        }
+    }
+}
+
 impl Default for OpportunityReport {
     fn default() -> Self {
         Self {
             analyzed_at: String::new(),
             days: 0,
+            performance: None,
             opportunities: Vec::new(),
             invisible: Vec::new(),
             total_products: 0,
@@ -293,14 +317,14 @@ pub async fn analyze_opportunities(
         25_000,
     )
     .await };
-    let decay = match previous {
+    let decay = match previous.as_ref() {
         Ok(prev) => {
             let to_tuples = |v: &[seo_data::PageStat]| -> Vec<(String, f64, f64, f64)> {
                 v.iter()
                     .map(|s| (norm_url(&s.page), s.clicks, s.impressions, s.position))
                     .collect()
             };
-            opportunity::find_decay(&to_tuples(&stats), &to_tuples(&prev), &product_index)
+            opportunity::find_decay(&to_tuples(&stats), &to_tuples(prev), &product_index)
         }
         Err(_) => Vec::new(),
     };
@@ -308,6 +332,10 @@ pub async fn analyze_opportunities(
     let report = OpportunityReport {
         analyzed_at: now_str(),
         days: OPPORTUNITY_DAYS,
+        performance: Some(ReportPerformance {
+            current: PageTotals::from_rows(&stats),
+            previous: previous.as_ref().ok().map(|rows| PageTotals::from_rows(rows)),
+        }),
         opportunities,
         invisible,
         total_products,
@@ -543,6 +571,18 @@ mod tests {
         assert!(r.eol.is_empty(), "eksik alan varsayılana düşmeli, çözümleme kırılmamalı");
         assert_eq!(r.eol_clicks, 0.0);
         assert_eq!(r.matched, 260);
+        assert!(r.performance.is_none());
+    }
+
+    #[test]
+    fn page_totals_use_all_returned_rows() {
+        let rows = [
+            seo_data::PageStat { page: "/urun".into(), clicks: 10.0, impressions: 100.0, ctr: 0.1, position: 3.0 },
+            seo_data::PageStat { page: "/kategori".into(), clicks: 5.0, impressions: 400.0, ctr: 0.0125, position: 7.0 },
+        ];
+        let totals = PageTotals::from_rows(&rows);
+        assert_eq!(totals.clicks, 15.0);
+        assert_eq!(totals.impressions, 500.0);
     }
 
     /// 🔬 **Ölçek modellemesi (Faz G) — raporun kendi ağırlığı.**
@@ -576,6 +616,7 @@ mod tests {
         let rapor = OpportunityReport {
             analyzed_at: "2026-08-12T10:00:00".into(),
             days: 90,
+            performance: None,
             total_products: 283 * KAT,
             matched: 280 * KAT,
             opportunities: (0..45 * KAT)

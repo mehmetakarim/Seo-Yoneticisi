@@ -13,6 +13,14 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.22.5
+
+- **Yeni Inside Manager ikonu.** Görev çubuğunda ve uygulama paketlerinde yeni ikon görünür.
+- **Ayarlar daha kolay geziliyor.** Bağlantılara, yedeklemeye ve diğer ayarlara ilgili bölümden ulaşın. SQLite ve JSON dışa aktarma işlemleri tek seçimde birleşti.
+- **İş akışı ayarları.** Teklif ve Bugün ekranı ayarlarını tek düğmeyle kaydedin. Müşteri hatırlatmasını bir anahtarla açıp kapatın.
+- **SEO Genel Bakış.** Search Console tıklamalarını, gösterimlerini ve dönem farklarını rapor öncelikleriyle birlikte görün. Dönem özeti ilk analiz yenilemesinde doldurulur.
+- **SEO raporlarında arama ve filtreleme.** Altı raporda ilgili sorguyu, ürünü ya da adresi bulun. Fırsatlar ve İçerik Açığı’nda arama ve filtreler aynı satırda.
+
 ## v0.22.4
 - **Çevrimdışı kişi işlemleri.** Temas notları, ilgi etiketleri ve ürün bağlantıları cihazda saklanır. Bağlantı geri geldiğinde paylaşılan kayıtlarla eşitlenir.
 - **Tekliften kişi takibi.** Bir teklifi gönderildi olarak işaretlediğinizde temas geçmişine teklif numarası eklenir ve katalog ürünleri müşterinin ilgi listesine bağlanır.

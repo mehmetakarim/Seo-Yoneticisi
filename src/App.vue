@@ -151,7 +151,6 @@ const pageSub = computed(() => {
   if (isProducts.value) {
     return `${store.counts.tumu} ürün bekliyor · ${store.counts.tamamlandi} tamamlandı`;
   }
-  if (store.page === "settings") return "Kaynaklar ve yedekleme";
   return subOf(store.page);
 });
 

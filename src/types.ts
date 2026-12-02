@@ -306,6 +306,10 @@ export interface Decay {
 export interface OpportunityReport {
   analyzed_at: string;
   days: number;
+  performance?: {
+    current: { clicks: number; impressions: number };
+    previous: { clicks: number; impressions: number } | null;
+  };
   opportunities: Opportunity[];
   /** GSC'de hiç satırı olmayanlar — farklı bir iş (indeksleme), ayrı listede. */
   invisible: InvisibleProduct[];
