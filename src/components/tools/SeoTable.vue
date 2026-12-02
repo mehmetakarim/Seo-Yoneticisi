@@ -177,9 +177,9 @@ const sagaYasla = (t: ColType) => t === "num" || t === "pct" || t === "change" |
  * bir tablo, kaydırmalı bir tablodan daha kötü.
  */
 function track(col: TableCol): string {
-  if (col.type === "actions") return "156px";
   if (col.w) return col.w;
-  if (col.type === "text") return "minmax(180px, 36%)";
+  if (col.type === "actions") return "156px";
+  if (col.type === "text") return "minmax(180px, 2.2fr)";
   // Sabit: en uzun rozet "Dokunulmamış" (104px) + hücre dolgusu (24px) = 128px.
   if (col.type === "badge") return "132px";
   if (col.type === "change") return "minmax(104px, 1fr)";
@@ -324,7 +324,9 @@ const skeletons = computed(() =>
           v-for="ch in cr.items"
           :key="ch.label"
           class="chip"
+          type="button"
           :class="{ on: ch.active, 'tip-below': !!ch.tip }"
+          :aria-pressed="ch.active"
           :data-tip="ch.tip"
           @click="ch.onClick?.()"
         >
@@ -344,7 +346,7 @@ const skeletons = computed(() =>
       <button class="err-btn" @click="emit('retry')">Yeniden dene</button>
     </div>
 
-    <div class="scroll om-scroll-x">
+    <div class="scroll om-scroll-x" tabindex="0" role="region" aria-label="SEO rapor tablosu">
       <div>
         <div v-if="!isEmpty" class="head" :style="{ gridTemplateColumns: grid }">
           <div
@@ -438,9 +440,11 @@ const skeletons = computed(() =>
                     v-for="a in actionsOf(item.row)"
                     :key="a.key"
                     class="act"
+                    type="button"
                     :class="{ danger: a.danger, off: a.disabled }"
                     :disabled="a.disabled"
                     :title="a.tip"
+                    :aria-label="a.tip"
                     @click.stop="tetikle(item.row, a)"
                   >
                     <Icon :name="a.icon" :size="14" :stroke-width="1.9" />
@@ -500,6 +504,7 @@ const skeletons = computed(() =>
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-wrap: wrap;
 }
 .summary {
   font-size: 12.5px;
@@ -590,9 +595,7 @@ const skeletons = computed(() =>
   font-size: 11px;
   font-weight: 620;
   color: var(--c-soft);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .th.right,
 .td.right {
@@ -730,6 +733,10 @@ button.cell-sub {
 .act:hover:not(:disabled) {
   background: var(--c-hover);
   color: var(--c-text);
+}
+.scroll:focus-visible, .act:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 /* Dışarıya yazan eylem kırmızı: tıklamadan önce ne olduğu anlaşılmalı. */
 .act.danger {

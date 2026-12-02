@@ -12,29 +12,32 @@
  * ⚠️ Bu ekran **gruplu varyantı** kullanıyor: veri gerçekten hiyerarşik (bir sorgu → o
  * sorguda yarışan N sayfa). Düz tabloya zorlamak veriyi yanlış anlatırdı (Faz B kararı).
  */
-import { computed } from "vue";
+import { computed, watch } from "vue";
 import { useStore } from "../../store";
 import ToolShell from "./ToolShell.vue";
 import { useRowFocus } from "../../useRowFocus";
+import { useReportSearch } from "../../useReportSearch";
 import SeoTable, { type TableCol, type TableGroup } from "./SeoTable.vue";
 
 const store = useStore();
 const veri = computed(() => store.opportunity?.cannibalization ?? []);
+const { search, filtered } = useReportSearch(veri, (row) => [row.query, ...row.pages.flatMap((page) => [page.name, page.sku])]);
 
 const cols: TableCol[] = [
   { key: "name", label: "Sayfa", type: "text" },
   { key: "pos", label: "Konum", type: "num" },
   { key: "clk", label: "Tıklama", type: "num" },
-  { key: "act", label: "İşlem", type: "actions" },
+  { key: "act", label: "İşlem", type: "actions", w: "70px" },
 ];
 
 const n = (x: number) => Math.round(x).toString();
 /** ⚠️ Burada odak bir SATIRA değil GRUBA gidiyor: kuyruk maddesi bir sorgu, satırlar ise
  *  o sorguda yarışan sayfalar. SeoTable grup başlıklarını da `data-row-id` ile işaretliyor. */
 const focusId = useRowFocus("cannibal", () => []);
+watch(focusId, (id) => { if (id) search.value = ""; });
 
 const groups = computed<TableGroup[]>(() =>
-  veri.value.map((c) => ({
+  filtered.value.map((c) => ({
     label: c.query,
     count: `${c.pages.length} sayfa`,
     meta: `${n(c.impressions)} gösterim · ${n(c.clicks)} tıklama`,
@@ -50,32 +53,20 @@ const groups = computed<TableGroup[]>(() =>
 
 <template>
   <ToolShell
+    v-model:query="search"
+    search-placeholder="Sorgu, ürün veya SKU ara"
     :empty="!veri.length"
-    empty-text="Kendi sayfalarınız birbiriyle yarışmıyor — her arama için tek bir sayfanız öne çıkıyor."
+    empty-text="Bu analizde birden fazla ürün sayfasının yarıştığı sorgu bulunmadı."
   >
-    <p class="note">
-      Aynı aramada birden çok ürün sayfanız görünüyor ve hiçbiri öne çıkamıyor.
-      <b>Otomatik birleştirme önerilmez</b> — önce hangi sayfanın o aramayı sahiplenmesi
-      gerektiğine karar verin, diğerlerini farklılaştırın.
-    </p>
-
     <SeoTable
       :cols="cols"
       :groups="groups"
       :focus-id="focusId"
-      :summary="`${veri.length} aramada ${groups.reduce((a, g) => a + g.rows.length, 0)} sayfa yarışıyor`"
+      :state="groups.length ? 'normal' : 'empty'"
+      :summary="`${groups.length} sorguda birden fazla sayfa görünüyor`"
+      empty-label="Aramaya uyan sorgu yok"
       @row="store.openProduct($event)"
       @action="store.openProduct($event.id)"
     />
   </ToolShell>
 </template>
-
-<style scoped>
-.note {
-  margin: 0 0 12px;
-  max-width: 640px;
-  font-size: 11.5px;
-  line-height: 1.5;
-  color: var(--c-soft);
-}
-</style>

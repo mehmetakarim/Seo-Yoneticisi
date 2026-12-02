@@ -12,7 +12,7 @@
  * ⚠️ Canonical yazma akışı **toplu değildir**: her satır ayrı, önizlemeli, açık onayla.
  * `apply_canonical` bilinçli olarak liste almıyor — imza toplu kullanımı zorlaştırıyor.
  */
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { save } from "@tauri-apps/plugin-dialog";
 import { useStore } from "../../store";
 import Icon from "../Icon.vue";
@@ -20,16 +20,19 @@ import ModalShell from "../ModalShell.vue";
 import ToolShell from "./ToolShell.vue";
 import SeoTable, { type TableCol, type TableRow } from "./SeoTable.vue";
 import { useRowFocus } from "../../useRowFocus";
+import { useReportSearch } from "../../useReportSearch";
 
 const store = useStore();
 const rows = computed(() => store.opportunity?.eol ?? []);
-const clicks = computed(() => Math.round(store.opportunity?.eol_clicks ?? 0));
+const { search, filtered } = useReportSearch(rows, (row) => [row.slug, row.url]);
+const clicks = computed(() => Math.round(filtered.value.reduce((sum, row) => sum + row.clicks, 0)));
 
 /** Liste uzun olabilir (bu mağazada 2.190 sayfa) — önce en değerlileri. */
 const limit = ref(25);
 
 /** Bugün kuyruğundan gelen odak satırı; hedef kırpmanın ötesindeyse liste açılıyor. */
 const focusId = useRowFocus("eol", () => rows.value.map((e) => e.url), limit);
+watch(focusId, (id) => { if (id) search.value = ""; });
 
 // Kararlar KALICI (Faz D) — halef önerilerinin aksine uygulama kapanınca kaybolmuyorlar.
 onMounted(() => void store.loadEolDecisions());
@@ -96,7 +99,7 @@ const cols: TableCol[] = [
 
 const n = (x: number) => Math.round(x).toString();
 const tableRows = computed<TableRow[]>(() =>
-  rows.value.slice(0, limit.value).map((e) => {
+  filtered.value.slice(0, limit.value).map((e) => {
     const s = store.successors[e.url];
     const bakiliyor = !!store.successorBusy[e.url];
     // Karar verilmişse satır ONU gösteriyor — öneri ikinci planda kalır.
@@ -168,20 +171,19 @@ function eylem(p: { id: string; key: string }) {
 
 <template>
   <ToolShell
+    v-model:query="search"
+    search-placeholder="Sayfa adresi ara"
     :empty="!rows.length"
     empty-text="Katalog dışı sayfa trafiği yok — Google'da sıralanan her ürün sayfası satışta."
   >
     <div class="head">
       <p class="note">
-        Bu adresler kataloğunuzda yok ama Google'da hâlâ sıralanıyor — ziyaretçi geliyor,
-        ürünü satın alamıyor. Çözüm genelde güncel nesle <b>301 yönlendirme</b>;
-        yönlendirmeyi IdeaSoft panelinden tanımlamanız gerekir, uygulama bunu yapamaz.
-        Bazı sayfaları bilinçli tutuyor olabilirsiniz — liste öneridir, karar sizin.
+        Katalog dışında kalan adreslere gelen arama trafiği. Halef sayfayı inceleyip 301 iş listesine ekleyebilirsiniz.
       </p>
       <button
         class="cat-sync"
         :disabled="store.catalogBusy"
-        data-tip="Tüm kataloğu bir kez çeker (~7 dk). Canonical için GEREKMEZ — uygulama tek satırı anında bulur. Bu yalnızca listenin tamamını hızlandırır."
+        title="Tüm katalogla toplu eşleştirmeyi başlatır. Tek sayfayı düzenlerken o adres ayrıca bulunabilir."
         @click="store.syncCatalog()"
       >
         <Icon
@@ -196,7 +198,7 @@ function eylem(p: { id: string; key: string }) {
       <button
         class="cat-sync"
         :disabled="disaAktariliyor"
-        data-tip="Karar verdikleriniz hedefiyle, kararsızlar boş hedefle yazılır. Aday sütunu yalnızca bilgi amaçlıdır — doğrulamadan yönlendirme tanımlamayın."
+        title="Karar verilen adresler hedefiyle, diğerleri boş hedefle yazılır."
         @click="csvIndir()"
       >
         <Icon :name="disaAktariliyor ? 'loader' : 'download'" :size="11" :class="{ spin: disaAktariliyor }" />
@@ -208,9 +210,11 @@ function eylem(p: { id: string; key: string }) {
       :cols="cols"
       :rows="tableRows"
       :focus-id="focusId"
-      :summary="`${rows.length} sayfa satışta değil · ${clicks} tıklama boşa gidiyor`"
-      :count-label="`${tableRows.length} / ${rows.length} satır`"
-      :more-label="rows.length > limit ? `Sonraki 50'yi göster (${rows.length - limit} kaldı)` : ''"
+      :state="filtered.length ? 'normal' : 'empty'"
+      :summary="`${filtered.length} katalog dışı adres · ${clicks} tıklama`"
+      :count-label="`${tableRows.length} / ${filtered.length} satır`"
+      :more-label="filtered.length > limit ? `Daha fazla göster (${filtered.length - limit} kaldı)` : ''"
+      empty-label="Aramaya uyan adres yok"
       @action="eylem"
       @more="limit += 50"
     />
@@ -347,13 +351,14 @@ function eylem(p: { id: string; key: string }) {
 .head {
   display: flex;
   align-items: flex-start;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   margin-bottom: 12px;
   font-size: 12.5px;
   color: var(--c-text);
 }
 .note {
-  flex: 1;
+  flex: 1 1 230px;
   margin: 0;
   max-width: 640px;
   font-size: 11.5px;

@@ -1,467 +1,265 @@
 <script setup lang="ts">
-/**
- * SEO araçlarının giriş noktası: analizi buradan çalıştırırsınız, sonucun özetini burada
- * görürsünüz, hangi araca gideceğinize buradan karar verirsiniz.
- *
- * Neden ayrı bir ekran: beş analiz tek sayfada alt alta duruyordu ve kullanıcı hepsine tek
- * bir uzun kaydırmayla ulaşıyordu ("inanılmaz uzun ve dağınık"). Araçlar kendi ekranlarına
- * taşınınca ortak bir başlangıç noktası gerekti — yoksa "analizi nereden çalıştırıyordum?"
- * sorusu doğardı.
- *
- * ⚠️ Tek `analyze_opportunities` çağrısı ve tek `opportunity_json` önbelleği. Araç ekranları
- * aynı raporun dilimlerini okur; ekran başına GSC çağrısı YOK.
- */
-import { computed, onMounted } from "vue";
-import { useStore } from "../../store";
-import { teamGscMode } from "../../teamGsc";
+import { computed, onMounted, ref } from "vue";
 import type { Page } from "../../navigation";
+import { teamGscMode } from "../../teamGsc";
+import { useStore } from "../../store";
 import Icon from "../Icon.vue";
 
 const store = useStore();
 const report = computed(() => store.opportunity);
+const outcome = computed(() => store.outcomeSummary);
+const loadingCache = ref(!report.value);
+const teamMode = computed(() => teamGscMode());
+const number = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 });
+const decimal = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 });
+const percent = new Intl.NumberFormat("tr-TR", { style: "percent", maximumFractionDigits: 2 });
 
-onMounted(() => {
-  if (!store.opportunity) void store.loadOpportunityCache();
+onMounted(async () => {
   void store.loadOutcomes();
+  try {
+    if (!report.value) await store.loadOpportunityCache();
+  } finally {
+    loadingCache.value = false;
+  }
 });
 
-const sonuc = computed(() => store.outcomeSummary);
-const gecmisVar = computed(() => (sonuc.value?.snapshots ?? 0) > 0);
+const days = computed(() => report.value?.days || 90);
+const analyzed = computed(() => report.value?.analyzed_at?.replace("T", " ").slice(0, 16) || "");
+const coverage = computed(() => {
+  const total = report.value?.total_products ?? 0;
+  const matched = report.value?.matched ?? 0;
+  return total > 0 ? Math.min(1, matched / total) : null;
+});
 
-const missed = computed(() =>
-  Math.round((report.value?.opportunities ?? []).reduce((s, o) => s + o.missed_clicks, 0)),
-);
-
-/**
- * Araç kartları. `value` bir SAYIM değil, o aracın **bedeli** — kaç tıklama söz konusu.
- * Kullanıcı "hangi araca önce bakayım" sorusunu sayıya değil kayba bakarak cevaplasın.
- */
-interface Card {
-  page: Page;
-  icon: string;
-  title: string;
-  desc: string;
-  count: number;
-  cost: string;
-  /**
-   * ⚠️ Bedel her zaman kayıp değil. Eskiden beşinin de rengi kehribardı; "elle inceleme
-   * gerekir" bir uyarı değil, yalnızca bir not. Renk anlam taşımalı, süs olmamalı.
-   */
-  tone: "loss" | "note";
+function ratio(clicks: number, impressions: number) {
+  return impressions > 0 ? clicks / impressions : null;
 }
 
-const cards = computed<Card[]>(() => {
-  const r = report.value;
-  if (!r) return [];
-  const decayLost = Math.round((r.decay ?? []).reduce((a, d) => a + d.clicks_lost, 0));
+function relativeChange(current: number, previous: number | undefined) {
+  if (previous === undefined || previous <= 0) return null;
+  return ((current - previous) / previous) * 100;
+}
+
+function signed(value: number) {
+  return (value > 0 ? "+" : "") + decimal.format(value);
+}
+
+const metrics = computed(() => {
+  const performance = report.value?.performance;
+  if (!performance) return [];
+  const { current, previous } = performance;
+  const ctr = ratio(current.clicks, current.impressions);
+  const priorCtr = previous ? ratio(previous.clicks, previous.impressions) : null;
   return [
-    {
-      page: "opportunities",
-      icon: "search",
-      title: "Fırsatlar",
-      desc: "Konumunun getirmesi gereken tıklamayı alamayan ürünler.",
-      count: r.opportunities?.length ?? 0,
-      cost: `${missed.value} tıklama kaçıyor`,
-      tone: "loss",
-    },
-    {
-      page: "eol",
-      icon: "archive",
-      title: "Satışta olmayanlar",
-      desc: "Google'da sıralanan ama katalogda olmayan sayfalar.",
-      count: r.eol?.length ?? 0,
-      cost: `${Math.round(r.eol_clicks ?? 0)} tıklama ölü sayfaya gidiyor`,
-      tone: "loss",
-    },
-    {
-      page: "striking",
-      icon: "trendUp",
-      title: "Yükselmeye yakın",
-      desc: "4–20. sıradaki aramalar; hedef kelime adayı.",
-      count: r.striking?.length ?? 0,
-      cost: "sorgu düzeyinde fırsat",
-      tone: "note",
-    },
-    {
-      page: "decay",
-      icon: "trendDown",
-      title: "Düşüşte olanlar",
-      desc: "Önceki döneme göre gerileyen sayfalar.",
-      count: r.decay?.length ?? 0,
-      cost: decayLost ? `${decayLost} tıklama kaybedildi` : "kayıp yok",
-      tone: decayLost ? "loss" : "note",
-    },
-    {
-      page: "cannibal",
-      icon: "split",
-      title: "Yarışan sayfalar",
-      desc: "Aynı aramada birden çok sayfanız görünüyor.",
-      count: r.cannibalization?.length ?? 0,
-      cost: "elle inceleme gerekir",
-      tone: "note",
-    },
+    { name: "Tıklama", value: number.format(current.clicks), delta: relativeChange(current.clicks, previous?.clicks), unit: "%", icon: "trendUp" },
+    { name: "Gösterim", value: number.format(current.impressions), delta: relativeChange(current.impressions, previous?.impressions), unit: "%", icon: "eye" },
+    { name: "Tıklama oranı", value: ctr === null ? "—" : percent.format(ctr), delta: ctr === null || priorCtr === null ? null : (ctr - priorCtr) * 100, unit: " yp", icon: "chartLine" },
   ];
 });
 
-const fmtDate = (s: string) => s.replace("T", " ").slice(0, 16);
+type ReportLink = { page: Page; title: string; icon: string; count: number | null; signal: string; next: string };
+const reports = computed<ReportLink[]>(() => {
+  const data = report.value;
+  if (!data) return [];
+  const missed = (data.opportunities ?? []).reduce((sum, row) => sum + row.missed_clicks, 0);
+  const lost = (data.decay ?? []).reduce((sum, row) => sum + row.clicks_lost, 0);
+  return [
+    { page: "eol", title: "Satışta olmayanlar", icon: "archive", count: data.eol?.length ?? 0, signal: number.format(data.eol_clicks ?? 0) + " tıklama", next: "Trafik alan katalog dışı adresleri incele" },
+    { page: "decay", title: "Düşüşte olanlar", icon: "trendDown", count: data.decay?.length ?? 0, signal: number.format(lost) + " tıklama kaybı", next: "Önceki döneme göre gerileyen ürünleri incele" },
+    { page: "opportunities", title: "Fırsatlar", icon: "search", count: data.opportunities?.length ?? 0, signal: number.format(missed) + " tahmini ek tıklama", next: "Konumuna göre düşük CTR alan ürünleri bul" },
+    { page: "striking", title: "Yükselmeye yakın", icon: "trendUp", count: data.striking?.length ?? 0, signal: "4–20. sıra", next: "İyileştirilebilecek ürün sorgularını seç" },
+    { page: "cannibal", title: "Yarışan sayfalar", icon: "split", count: data.cannibalization?.length ?? 0, signal: "Ortak sorgular", next: "Aynı sorguda görünen adresleri karşılaştır" },
+    { page: "contentgap", title: "İçerik açığı", icon: "fileText", count: data.content_gaps?.length ?? null, signal: "Arama niyeti", next: "Sorguyla daha iyi eşleşecek sayfayı belirle" },
+  ];
+});
+
+const outcomeRows = computed(() => {
+  const data = outcome.value;
+  if (!data) return [];
+  return [
+    { name: "İyileşen", value: data.improved, tone: "positive" },
+    { name: "Benzer kalan", value: data.flat, tone: "" },
+    { name: "Gerileyen", value: data.worse, tone: "negative" },
+    { name: "Ölçüm bekleyen", value: data.measuring, tone: "" },
+    { name: "Verisi yetersiz", value: data.insufficient ?? 0, tone: "" },
+  ];
+});
+
+function openGscSettings() {
+  store.settingsTarget = "gsc";
+  store.page = "settings";
+}
 </script>
 
 <template>
-  <div class="page om-scroll">
-    <!-- Özet şeridi: tablo bileşenindeki `.strip` ile aynı dil (kart kabuğu + --c-list zemin).
-         Faz B'de tablolar bu dile geçti, bu ekran atlanmıştı. -->
-    <div class="sum-card">
-      <div class="strip">
-        <div class="strip-main">
-          <template v-if="report">
-            <div class="metrics">
-              <div class="metric">
-                <span class="m-val loss">{{ missed }}</span>
-                <span class="m-lab">tıklama kaçırılıyor</span>
-              </div>
-              <span class="m-sep"></span>
-              <div class="metric">
-                <span class="m-val loss">{{ report.eol?.length ?? 0 }}</span>
-                <span class="m-lab">sayfa satışta değil</span>
-              </div>
-            </div>
-            <div class="meta">
-              son {{ report.days }} gün · {{ report.matched }}/{{ report.total_products }} ürün
-              Google'da bulundu · {{ fmtDate(report.analyzed_at) }}
-            </div>
-          </template>
-          <span v-else class="meta">Henüz analiz çalıştırılmadı.</span>
+  <div class="seo-overview om-scroll">
+    <div class="overview-layout">
+      <header class="overview-heading">
+        <div>
+          <h2>Organik arama performansı</h2>
+          <div class="analysis-meta">
+            <span><Icon name="chartLine" :size="14" aria-hidden="true" /> Google Search Console</span>
+            <span v-if="report"><Icon name="calendarClock" :size="14" aria-hidden="true" /> {{ days }} günlük analiz</span>
+            <span v-if="analyzed">Son analiz {{ analyzed }}</span>
+          </div>
         </div>
-        <button class="run" :disabled="store.opportunityBusy" @click="store.runOpportunityAnalysis()">
-          <Icon
-            :name="store.opportunityBusy ? 'loader' : 'refresh'"
-            :size="15"
-            :class="{ spin: store.opportunityBusy }"
-          />
-          {{ store.opportunityBusy ? "Analiz ediliyor…" : report ? "Yenile" : "Analizi çalıştır" }}
+        <button type="button" class="overview-action primary" :disabled="store.opportunityBusy || loadingCache" @click="store.runOpportunityAnalysis()">
+          <Icon name="refresh" :size="15" :class="{ spin: store.opportunityBusy }" aria-hidden="true" />
+          {{ store.opportunityBusy ? "Analiz çalışıyor…" : report ? "Analizi yenile" : "Analizi çalıştır" }}
         </button>
+      </header>
+
+      <div v-if="store.opportunityError" class="overview-error" role="alert">
+        <Icon name="alert" :size="16" aria-hidden="true" /><span>{{ store.opportunityError }}</span>
+        <button v-if="!teamMode" type="button" class="overview-action" @click="openGscSettings">Search Console ayarları</button>
       </div>
-    </div>
 
-    <!-- Sonuçlar: "yaptığımız iş işe yaradı mı?" — ölçüm omurgası (Faz Ö) -->
-    <div class="sum-card sonuc-card">
-      <div class="strip">
-        <div class="strip-main">
-          <template v-if="gecmisVar && sonuc">
-            <div class="metrics">
-              <div class="metric">
-                <span class="m-val">{{ sonuc.measured_events }}</span>
-                <span class="m-lab">{{ teamGscMode() ? "mağaza işlemi izleniyor" : "gönderim izleniyor" }}</span>
-              </div>
-              <span class="m-sep"></span>
-              <div class="metric">
-                <span class="m-val" :class="{ ok: sonuc.improved > 0 }">{{ sonuc.improved }}</span>
-                <span class="m-lab">iyileşti</span>
-              </div>
-              <div class="metric">
-                <span class="m-val">{{ sonuc.flat }}</span>
-                <span class="m-lab">değişmedi</span>
-              </div>
-              <div class="metric">
-                <span class="m-val" :class="{ loss: sonuc.worse > 0 }">{{ sonuc.worse }}</span>
-                <span class="m-lab">geriledi</span>
-              </div>
-              <span class="m-sep"></span>
-              <div class="metric">
-                <span class="m-val">{{ sonuc.measuring }}</span>
-                <span class="m-lab">ölçülüyor</span>
-              </div>
-            </div>
-            <div class="meta">
-              <!-- ⚠️ Nedensellik iddia edilmiyor: "sayesinde" değil, "sonrasında". -->
-              {{ sonuc.snapshots }} dönem kayıtlı ({{ sonuc.oldest_window }} tarihinden beri) ·
-              gönderim sonrası net
-              <b :class="sonuc.net_delta_clicks >= 0 ? 'ok' : 'loss'">
-                {{ sonuc.net_delta_clicks >= 0 ? "+" : "" }}{{ Math.round(sonuc.net_delta_clicks) }}
-              </b>
-              tıklama · etkinin görünmesi gönderimden sonra en az 21 gün alır
-            </div>
-          </template>
-          <template v-else>
-            <div class="metrics">
-              <div class="metric"><span class="m-lab strong">Sonuç takibi kapalı</span></div>
-            </div>
-            <div class="meta">
-              Search Console geçmişini bir kez getirin — yaptığınız gönderimlerin öncesi ve
-              sonrası karşılaştırılabilsin. Son 12 ay çekilir, yaklaşık yarım dakika sürer.
-            </div>
-          </template>
-        </div>
-        <button
-          v-if="!gecmisVar || teamGscMode()"
-          class="run"
-          :disabled="store.seedBusy"
-          @click="store.seedMetricHistory()"
-        >
-          <Icon
-            :name="store.seedBusy ? 'loader' : 'chartLine'"
-            :size="15"
-            :class="{ spin: store.seedBusy }"
-          />
-          {{ store.seedBusy ? "Geçmiş getiriliyor…" : gecmisVar ? "Geçmişi tamamla" : "Geçmişi getir" }}
-        </button>
+      <div v-if="!report" class="overview-empty">
+        <Icon :name="loadingCache || store.opportunityBusy ? 'loader' : 'search'" :size="24" :class="{ spin: loadingCache || store.opportunityBusy }" aria-hidden="true" />
+        <h3>{{ loadingCache ? "Kayıtlı analiz aranıyor…" : store.opportunityBusy ? "Search Console verisi alınıyor…" : "İlk analizi çalıştır" }}</h3>
+        <p v-if="!loadingCache && !store.opportunityBusy">Analiz tamamlandığında performans özeti ve ilgili raporlar burada görünür.</p>
       </div>
-    </div>
 
-    <div v-if="store.opportunityError" class="err">
-      <Icon name="alert" :size="14" />
-      <span>{{ store.opportunityError }}</span>
-    </div>
-
-    <!-- Hiç analiz yoksa: aracın ne yaptığını anlat, sonra çalıştırsın. -->
-    <div v-if="!report && !store.opportunityBusy" class="empty">
-      <Icon name="search" :size="30" :stroke-width="1.5" />
-      <p class="e-title">Emeğinizi nereye harcayacağınızı Google söylesin</p>
-      <p class="e-sub">
-        Search Console verisiyle hangi ürünlerin gösterim alıp tıklanmadığını, hangilerinin
-        ikinci sayfada takıldığını sıralar. Tek bir sorgu ile tüm katalog taranır ve beş
-        aracın tamamı bu tek analizden beslenir.
-      </p>
-    </div>
-
-    <!-- Araç kartları: hangi araca önce bakılacağı KAYBA göre okunur, sayıya göre değil. -->
-    <div v-else-if="report" class="grid">
-      <button
-        v-for="(c, i) in cards"
-        :key="c.page"
-        class="tool"
-        :class="{ wide: i < 2 }"
-        @click="store.page = c.page"
-      >
-        <div class="t-head">
-          <div class="icon-badge"><Icon :name="c.icon" :size="15" /></div>
-          <span class="t-count">{{ c.count }}</span>
+      <section v-if="report" class="overview-card performance" aria-labelledby="performance-title">
+        <header class="overview-card-head">
+          <h3 id="performance-title">Dönem özeti</h3>
+          <span>{{ metrics.length ? "Search Console sayfa verileri" : "Kayıtlı analiz" }}</span>
+        </header>
+        <div class="metric-grid">
+          <div v-for="metric in metrics" :key="metric.name" class="overview-metric">
+            <div class="metric-label"><Icon :name="metric.icon" :size="15" aria-hidden="true" /> {{ metric.name }}</div>
+            <strong>{{ metric.value }}</strong>
+            <span v-if="metric.delta !== null" class="metric-detail" :class="metric.delta > 0 ? 'positive' : metric.delta < 0 ? 'negative' : ''">
+              {{ signed(metric.delta) }}{{ metric.unit }} · önceki döneme göre
+            </span>
+            <span v-else class="metric-detail">Önceki dönem karşılaştırması yok</span>
+          </div>
+          <div class="overview-metric coverage">
+            <div class="metric-label"><Icon name="box" :size="15" aria-hidden="true" /> GSC verisiyle eşleşen ürün</div>
+            <strong>{{ number.format(report.matched) }}<small> / {{ number.format(report.total_products) }}</small></strong>
+            <div v-if="coverage !== null" class="coverage-bar" aria-hidden="true"><div :style="{ width: coverage * 100 + '%' }"></div></div>
+            <span v-if="coverage !== null" class="metric-detail">{{ percent.format(coverage) }} katalog eşleşmesi</span>
+          </div>
         </div>
-        <div class="t-title">{{ c.title }}</div>
-        <div class="t-desc">{{ c.desc }}</div>
-        <div class="t-cost" :class="c.tone">{{ c.cost }}</div>
-      </button>
+        <p class="performance-note">
+          {{ metrics.length
+            ? "Metrikler, Search Console’un döndürdüğü sayfa satırlarından hesaplanır. Yakın günlerdeki veriler sonradan güncellenebilir."
+            : "Tıklama, gösterim ve tıklama oranı özeti için analizi yenile." }}
+        </p>
+      </section>
+
+      <div class="overview-details" :class="{ 'outcomes-only': !report }">
+        <section v-if="report" class="overview-card" aria-labelledby="reports-title">
+          <header class="overview-card-head">
+            <h3 id="reports-title">İncelenecek raporlar</h3>
+          </header>
+          <button v-for="item in reports" :key="item.page" type="button" class="report-line" @click="store.page = item.page">
+            <span class="report-icon"><Icon :name="item.icon" :size="16" aria-hidden="true" /></span>
+            <span class="report-label"><strong>{{ item.title }}</strong><small>{{ item.next }}</small></span>
+            <span class="report-signal"><strong>{{ item.signal }}</strong><small>{{ item.count === null ? "Analiz bekliyor" : number.format(item.count) + " sonuç" }}</small></span>
+            <Icon name="arrowRight" :size="15" class="report-arrow" aria-hidden="true" />
+          </button>
+        </section>
+
+        <section class="overview-card" aria-labelledby="outcomes-title">
+          <header class="overview-card-head"><h3 id="outcomes-title">Mağaza değişiklikleri</h3></header>
+          <div class="outcome-content">
+            <template v-if="outcome?.snapshots">
+              <div class="outcome-number">{{ number.format(outcome.measured_events) }} <span>takip edilen işlem</span></div>
+              <p v-if="outcome.improved + outcome.worse > 0" class="metric-detail">
+                <b :class="outcome.net_delta_clicks > 0 ? 'positive' : outcome.net_delta_clicks < 0 ? 'negative' : ''">{{ signed(outcome.net_delta_clicks) }}</b>
+                tıklama · iyileşen ve gerileyen işlemlerin dönem farkı
+              </p>
+              <dl class="outcome-list">
+                <div v-for="item in outcomeRows" :key="item.name"><dt>{{ item.name }}</dt><dd :class="item.tone">{{ number.format(item.value) }}</dd></div>
+              </dl>
+              <p class="metric-detail">{{ number.format(outcome.snapshots) }} ölçüm dönemi · ilk kayıt {{ outcome.oldest_window }}</p>
+            </template>
+            <p v-else class="metric-detail">İşlem öncesi ve sonrasını karşılaştırmak için Search Console geçmişini getir.</p>
+            <button v-if="!outcome?.snapshots || teamMode" type="button" class="overview-action history-action" :disabled="store.seedBusy" @click="store.seedMetricHistory()">
+              <Icon :name="store.seedBusy ? 'loader' : 'clock'" :size="14" :class="{ spin: store.seedBusy }" aria-hidden="true" />
+              {{ store.seedBusy ? "Geçmiş getiriliyor…" : outcome?.snapshots ? "Geçmişi tamamla" : "Geçmişi getir" }}
+            </button>
+          </div>
+        </section>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.page {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 18px 22px 28px;
+.seo-overview { flex: 1; min-height: 0; min-width: 0; overflow: auto; container: seo-overview / inline-size; }
+.overview-layout { max-width: 1450px; margin-inline: auto; padding: 22px clamp(14px, 2.4cqi, 32px) 30px; display: grid; gap: 15px; }
+.overview-heading { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px 18px; margin-bottom: 2px; }
+.overview-heading h2 { margin: 0; font-size: 25px; letter-spacing: -0.024em; line-height: 1.2; font-weight: 660; }
+.analysis-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-top: 9px; font-size: 12px; color: var(--c-mid); }
+.analysis-meta span { display: inline-flex; align-items: center; gap: 5px; }
+.overview-action {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 35px; padding: 7px 12px;
+  border: 1px solid var(--c-border); border-radius: 8px; background: var(--c-input); color: var(--c-text);
+  font-size: 12.5px; font-weight: 610; cursor: pointer;
 }
-
-/* ---- özet şeridi: SeoTable'ın kabuk + strip dilinin aynısı ---- */
-.sum-card {
-  border: 1px solid var(--c-border-soft);
-  border-radius: 12px;
-  background: var(--c-card);
-  overflow: hidden;
-  margin-bottom: 14px;
+.overview-action:hover:not(:disabled) { background: var(--c-hover); }
+.overview-action.primary { color: white; background: var(--accent); border-color: var(--accent); }
+.overview-action.primary:hover:not(:disabled) { filter: brightness(1.08); background: var(--accent); }
+.overview-action:disabled { opacity: .5; cursor: wait; }
+.seo-overview button:focus-visible { outline: 2px solid var(--badge-bekliyor-c); outline-offset: 2px; }
+.overview-card { min-width: 0; border: 1px solid var(--c-border); border-radius: 12px; background: var(--c-card); }
+.overview-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 13px 16px; border-bottom: 1px solid var(--c-border-soft); }
+.overview-card-head h3 { margin: 0; font-size: 14px; font-weight: 650; }
+.overview-card-head > span { font-size: 12px; color: var(--c-mid); }
+.metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.overview-metric { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 12px 16px; border-right: 1px solid var(--c-border-soft); }
+.overview-metric:last-child { border-right: 0; }
+.metric-label { display: flex; align-items: center; gap: 6px; color: var(--c-mid); font-size: 12px; }
+.metric-label svg { flex: none; color: var(--badge-bekliyor-c); }
+.overview-metric > strong { font-size: clamp(18px, 2.2cqi, 28px); line-height: 1.22; letter-spacing: -0.022em; overflow-wrap: anywhere; }
+.overview-metric strong small { font-size: 13px; color: var(--c-mid); font-weight: 540; }
+.overview-metric:only-child { grid-column: 1 / -1; }
+.coverage-bar { width: 100%; max-width: 164px; height: 4px; border-radius: 4px; background: var(--c-track); overflow: hidden; }
+.coverage-bar > div { height: 100%; background: var(--accent); }
+.metric-detail, .performance-note { margin: 0; font-size: 12px; line-height: 1.45; color: var(--c-mid); }
+.performance-note { padding: 8px 16px 9px; border-top: 1px solid var(--c-border-soft); }
+.overview-details { display: grid; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); align-items: start; gap: 15px; }
+.overview-details.outcomes-only { grid-template-columns: minmax(0, 1fr); }
+.report-line {
+  width: 100%; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto 15px; align-items: center; gap: 9px 12px;
+  padding: 9px 14px; border: none; border-bottom: 1px solid var(--c-border-soft); background: transparent; color: var(--c-text); text-align: left; cursor: pointer;
 }
-.strip {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 12px 14px;
-  background: var(--c-list);
+.report-line:last-child { border-radius: 0 0 11px 11px; border-bottom: none; }
+.report-line:hover { background: var(--c-hover); }
+.report-icon { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: var(--accent-tint); color: var(--badge-bekliyor-c); }
+.report-label, .report-signal { display: grid; min-width: 0; gap: 3px; }
+.report-label strong, .report-signal strong { font-size: 12.5px; font-weight: 620; }
+.report-signal { text-align: right; font-variant-numeric: tabular-nums; }
+.report-line small { font-size: 11.5px; color: var(--c-mid); }
+.report-arrow { color: var(--c-mid); }
+.outcome-content { display: grid; gap: 10px; padding: 13px 16px; }
+.outcome-number { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.outcome-number span { color: var(--c-mid); font-size: 12px; font-weight: 540; }
+.outcome-list { margin: 0; }
+.outcome-list > div { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--c-border-soft); font-size: 12px; }
+.outcome-list dt { color: var(--c-mid); }
+.outcome-list dd { margin: 0; font-weight: 620; font-variant-numeric: tabular-nums; }
+.history-action { justify-self: start; }
+.positive { color: var(--green); }
+.negative { color: var(--red); }
+.overview-error { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 14px; border: 1px solid var(--warn-border); border-radius: 9px; background: var(--warn-bg); color: var(--warn-text); font-size: 12.5px; overflow-wrap: anywhere; }
+.overview-error > span { flex: 1 1 230px; }
+.overview-empty { text-align: center; display: grid; justify-items: center; gap: 9px; padding: 42px 18px; border: 1px solid var(--c-border); border-radius: 12px; background: var(--c-card); }
+.overview-empty svg { color: var(--badge-bekliyor-c); }
+.overview-empty h3, .overview-empty p { margin: 0; }
+.overview-empty h3 { font-size: 15px; }
+.overview-empty p { color: var(--c-mid); font-size: 13px; line-height: 1.5; }
+@container seo-overview (max-width: 790px) {
+  .overview-details { grid-template-columns: minmax(0, 1fr); }
+  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .overview-metric:nth-child(even) { border-right: 0; }
+  .overview-metric:nth-child(n+3) { border-top: 1px solid var(--c-border-soft); }
 }
-.strip-main {
-  flex: 1;
-  min-width: 0;
-}
-.metrics {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.metric {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-}
-.m-val {
-  font-size: 19px;
-  font-weight: 680;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  color: var(--c-text);
-}
-.m-val.loss {
-  color: var(--red);
-}
-.m-val.ok {
-  color: var(--green);
-}
-.meta b.ok {
-  color: var(--green);
-}
-.meta b.loss {
-  color: var(--red);
-}
-.m-lab.strong {
-  font-weight: 620;
-  color: var(--c-text);
-}
-/* Sonuç şeridi özet şeridinin kardeşi; ayrı kart olması bilinçli — biri "bugün ne var",
-   diğeri "dün ne yaptık, ne oldu" sorusunu cevaplıyor. */
-.sonuc-card {
-  margin-bottom: 14px;
-}
-.m-lab {
-  font-size: 12.5px;
-  color: var(--c-mid);
-}
-.m-sep {
-  width: 1px;
-  height: 14px;
-  background: var(--c-border);
-  align-self: center;
-}
-.meta {
-  margin-top: 4px;
-  font-size: 11.5px;
-  color: var(--c-soft);
-  line-height: 1.5;
-}
-.run {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 9px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 590;
-  cursor: pointer;
-  font-family: inherit;
-}
-.run:hover:not(:disabled) {
-  filter: brightness(1.06);
-}
-.run:disabled {
-  opacity: 0.8;
-  cursor: default;
-}
-
-.err {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 10px 12px;
-  margin-bottom: 14px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--warn-text);
-  background: var(--warn-bg);
-  border: 1px solid var(--warn-border);
-  border-radius: 9px;
-}
-.empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 60px 20px;
-  color: var(--c-soft);
-  text-align: center;
-}
-.e-title {
-  margin: 10px 0 0;
-  font-size: 15px;
-  font-weight: 620;
-  color: var(--c-text);
-}
-.e-sub {
-  margin: 0;
-  max-width: 460px;
-  font-size: 12.5px;
-  line-height: 1.6;
-}
-
-/* ---- araç kartları ----
-   Düzen 2+3: ilk iki araç (Fırsatlar · Satışta olmayanlar) gerçek tıklama kaybı taşıyor,
-   geniş yuvayı onlar alıyor. 6 sütunluk ızgara boşluk bırakmadan 2+3'e bölünüyor —
-   `auto-fill` ile 4+1 gibi dengesiz satırlar oluşuyordu.
-   Kart kabuğu tablo kabuğuyla aynı: 12px yarıçap, --c-border-soft, --c-card. */
-.grid {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 12px;
-}
-.tool {
-  grid-column: span 2;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 14px 15px 13px;
-  text-align: left;
-  background: var(--c-card);
-  border: 1px solid var(--c-border-soft);
-  border-radius: 12px;
-  cursor: pointer;
-  font-family: inherit;
-  transition:
-    border-color 0.18s cubic-bezier(0.32, 0.72, 0, 1),
-    background 0.18s cubic-bezier(0.32, 0.72, 0, 1);
-}
-.tool.wide {
-  grid-column: span 3;
-}
-.tool:hover {
-  border-color: var(--accent);
-  background: var(--c-hover);
-}
-/* Dar pencerede 2+3 anlamını yitiriyor; tek sütuna iniyor. */
-@media (max-width: 900px) {
-  .grid {
-    grid-template-columns: 1fr;
-  }
-  .tool,
-  .tool.wide {
-    grid-column: span 1;
-  }
-}
-.t-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 6px;
-}
-.t-count {
-  font-size: 19px;
-  font-weight: 680;
-  color: var(--c-text);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-}
-.t-title {
-  font-size: 13.5px;
-  font-weight: 620;
-  color: var(--c-text);
-}
-.t-desc {
-  font-size: 11.5px;
-  line-height: 1.5;
-  color: var(--c-soft);
-}
-.t-cost {
-  margin-top: 6px;
-  font-size: 11px;
-  font-weight: 600;
-}
-/* Renk anlam taşır: gerçek kayıp kırmızı, bilgi notu sessiz. */
-.t-cost.loss {
-  color: var(--red);
-}
-.t-cost.note {
-  color: var(--c-soft);
+@container seo-overview (max-width: 440px) {
+  .report-line { grid-template-columns: 30px minmax(0, 1fr) 15px; }
+  .report-signal { grid-column: 2; grid-row: 2; display: flex; flex-wrap: wrap; gap: 6px; text-align: left; }
+  .report-arrow { grid-column: 3; grid-row: 1; }
 }
 </style>

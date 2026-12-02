@@ -109,7 +109,7 @@ export const NAV = [
     label: "Genel Bakış",
     icon: "layout",
     title: "Genel Bakış",
-    sub: "Search Console analizinin özeti ve araçlar",
+    sub: "Search Console verileri, öncelikler ve sonuç takibi",
     group: "SEO Araçları",
   },
   {
@@ -117,7 +117,7 @@ export const NAV = [
     label: "Fırsatlar",
     icon: "search",
     title: "Fırsatlar",
-    sub: "Konumuna göre hak ettiği tıklamayı alamayan ürünler",
+    sub: "Konumuna göre düşük tıklama oranı alan ürünler",
     group: "SEO Araçları",
   },
   {
@@ -125,7 +125,7 @@ export const NAV = [
     label: "Yükselmeye yakın",
     icon: "trendUp",
     title: "Yükselmeye yakın sorgular",
-    sub: "4–20. sıradaki aramalar — küçük iyileştirme ilk sayfaya taşıyabilir",
+    sub: "4–20. sıradaki ürün sorguları ve tahmini tıklama potansiyeli",
     group: "SEO Araçları",
   },
   {
@@ -133,7 +133,7 @@ export const NAV = [
     label: "Yarışan sayfalar",
     icon: "split",
     title: "Birbiriyle yarışan sayfalar",
-    sub: "Aynı aramada birden çok sayfanız görünüyor, hiçbiri öne çıkamıyor",
+    sub: "Aynı sorguda görünürlüğü birden çok sayfaya dağılan sonuçlar",
     group: "SEO Araçları",
   },
   {
@@ -149,7 +149,7 @@ export const NAV = [
     label: "Satışta olmayanlar",
     icon: "archive",
     title: "Satışta olmayan ama trafik alan sayfalar",
-    sub: "Ziyaretçi geliyor ama ürünü satın alamıyor",
+    sub: "Katalog dışı adreslere gelen arama trafiği ve yönlendirme kararları",
     group: "SEO Araçları",
   },
 
@@ -177,10 +177,11 @@ export const NAV = [
   },
 
   { key: "team", label: "Ekip", icon: "users", title: "Ekip çalışma alanı", group: "Sistem" },
-  { key: "settings", label: "Ayarlar", icon: "settings", title: "Ayarlar", group: "Sistem" },
+  { key: "settings", label: "Ayarlar", icon: "settings", title: "Ayarlar", sub: "Bağlantılar, iş akışı ve veri yönetimi", group: "Sistem" },
 ] as const satisfies readonly NavItem[];
 
 export type Page = (typeof NAV)[number]["key"];
+export type SettingsTarget = "ideasoft" | "inventory" | "gemini" | "gsc";
 
 /**
  * Kaydın kendi (dar) öğe tipi. `NavItem` ile aynı şekle sahip ama `key` alanı `string`e

@@ -24,9 +24,13 @@ import { testTeamIdeasoft } from "../teamIdeasoft";
 import { useStore } from "../store";
 import Icon from "./Icon.vue";
 import type { HealthCheck } from "../types";
+import type { SettingsTarget } from "../navigation";
 
-const props = withDefaults(defineProps<{ compact?: boolean }>(), { compact: false });
-const emit = defineEmits<{ done: [temiz: boolean] }>();
+const props = defineProps<{ compact?: boolean; settingsNavigation?: boolean }>();
+const emit = defineEmits<{
+  done: [temiz: boolean];
+  openSection: [target: SettingsTarget];
+}>();
 const store = useStore();
 
 const dataChecks = ref<HealthCheck[]>([]);
@@ -100,6 +104,21 @@ defineExpose({ kontrolEt });
  */
 async function calistir(c: HealthCheck) {
   if (!c.action || calisan.value) return;
+  if (c.action === "open_settings") {
+    const target = c.key === "gemini" || c.key === "ideasoft" || c.key === "gsc" ? c.key : null;
+    if (props.settingsNavigation) {
+      if (target) emit("openSection", target);
+    } else {
+      store.settingsTarget = target;
+      store.page = "settings";
+      emit("done", true);
+    }
+    return;
+  }
+  if (props.settingsNavigation && c.action === "sync_store_pages") {
+    emit("openSection", "inventory");
+    return;
+  }
   calisan.value = c.key;
   try {
     // ⚠️ `store.sync()` (feed senkronu) — `api.syncFeed` doğrudan çağrılmıyor: store
@@ -107,11 +126,6 @@ async function calistir(c: HealthCheck) {
     if (c.action === "sync_feed") await store.sync();
     else if (c.action === "run_analysis") await store.runOpportunityAnalysis();
     else if (c.action === "sync_store_pages") await syncTeamStoreInventory();
-    else if (c.action === "open_settings") {
-      store.page = "settings";
-      emit("done", true);
-      return;
-    }
     await kontrolEt();
   } catch (e) {
     store.toast(String(e), "error");
@@ -128,6 +142,8 @@ const EYLEM_AD: Record<string, string> = {
 };
 
 function actionLabel(action: string) {
+  if (props.settingsNavigation && action === "sync_store_pages") return "Envantere git";
+  if (props.settingsNavigation && action === "open_settings") return "Bağlantıyı aç";
   if (inWorkspace.value && action === "sync_feed") return "Kataloğu yenile";
   return EYLEM_AD[action] || "Çalıştır";
 }
