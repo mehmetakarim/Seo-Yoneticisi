@@ -202,9 +202,8 @@ export async function fetchTeamIdeasoftProduct(sku: string) {
   return { keyword: product.target_keyword.trim(), techText: text };
 }
 
-export async function previewTeamIdeasoftProduct(detail: ProductDetail, parts: string[]) {
-  const key = scope();
-  const changes = await invoke<Record<string, unknown>>("ideasoft_shared_payload", {
+export function buildIdeasoftProductPayload(detail: ProductDetail, parts: string[]) {
+  return invoke<Record<string, unknown>>("ideasoft_shared_payload", {
     content: {
       page_title: detail.draft_title ?? detail.title ?? "",
       meta_description: detail.draft_descriptions ?? detail.descriptions ?? "",
@@ -216,11 +215,39 @@ export async function previewTeamIdeasoftProduct(detail: ProductDetail, parts: s
     techSpecs: detail.tech_specs,
     parts,
   });
+}
+
+export async function previewTeamIdeasoftProduct(detail: ProductDetail, parts: string[]) {
+  const key = scope();
+  const changes = await buildIdeasoftProductPayload(detail, parts);
   if (key !== scope()) throw new Error("Çalışma alanı değişti.");
   if (!Object.keys(changes).length) throw new Error("Gönderilecek içerik yok.");
   const data = await callIdeasoft<IdeasoftPreview & { confirmation: string }>({ operation: "product_preview", sku: detail.sku, changes });
   if (typeof data.confirmation !== "string" || data.id !== data.remote?.id || !data.local) throw new Error("IdeaSoft önizlemesi doğrulanamadı.");
   return data;
+}
+
+export function ideasoftProductMatches(preview: IdeasoftPreview): boolean {
+  const { remote, local } = preview;
+  const fields = new Map<string, string>([
+    ["pageTitle", remote.page_title], ["metaDescription", remote.meta_description],
+    ["metaKeywords", remote.meta_keywords], ["searchKeywords", remote.search_keywords],
+    ["targetKeyword", remote.target_keyword],
+  ]);
+  const details = new Map([["details", remote.details], ["extraDetails", remote.extra_details]]);
+  const selected = Object.entries(local);
+  return remote.id === preview.id && selected.length > 0 && selected.every(([key, value]) => {
+    if (key !== "detail") return typeof value === "string" && fields.get(key) === value;
+    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+    const keys = Object.entries(value);
+    return keys.length > 0 && keys.every(([field, text]) => typeof text === "string" && details.get(field) === text);
+  });
+}
+
+export async function verifyTeamIdeasoftProduct(sku: string, preview: IdeasoftPreview): Promise<boolean> {
+  const { product } = await callIdeasoft<{ product: IdeasoftPreview["remote"] }>({ operation: "product", id: preview.id });
+  return Boolean(product && product.sku.trim().toLowerCase() === sku.trim().toLowerCase() &&
+    ideasoftProductMatches({ ...preview, remote: product }));
 }
 
 export async function pushTeamIdeasoftProduct(sku: string, preview: IdeasoftPreview) {

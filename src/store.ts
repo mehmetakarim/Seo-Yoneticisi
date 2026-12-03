@@ -5,9 +5,16 @@ import { teamAccessIssue, teamProject, teamReachable, teamRestoring, teamUser, t
 import { getTeamProduct, listTeamProducts, prepareTeamCatalogLine, readOnlineTeamCatalogRevision } from "./teamCatalog";
 import { flushTeamGscSnapshots, seedTeamGscHistory, teamGscAnalysis, teamGscMode, teamMeasurementScope, teamOutcomeInputs } from "./teamGsc";
 import { listTeamStorePages } from "./teamStorePages";
-import { fetchTeamIdeasoftProduct, previewTeamIdeasoftProduct, pushTeamIdeasoftProduct } from "./teamIdeasoft";
+import { buildIdeasoftProductPayload, fetchTeamIdeasoftProduct, ideasoftProductMatches, previewTeamIdeasoftProduct, pushTeamIdeasoftProduct,
+  verifyTeamIdeasoftProduct } from "./teamIdeasoft";
+import { confirmedStoreParts, productStoreProofScope, productStoreStamp, readStoreProof, storeSeoParts, writeStoreProof } from "./productIdeasoftProof";
 import { flushGscReports, loadGscReport, queueGscReport } from "./teamGscReport";
-import { flushTeamProductSeo, getTeamProductSeo, patchTeamProductSeo, readTeamProductSeoForGeneration, teamProductSeoScope, verifyTeamProductSeoRevision, type TeamSeoRecord } from "./teamProductSeo";
+import {
+  applyLocalProductDraft, discardLocalProductDraft, flushTeamProductSeo,
+  patchTeamProductSeo, productDrafts, readLocalProductDraft, readProductDraftForStore, readProductDraftInput,
+  saveGeneratedProductDraft, saveLocalProductDraft, teamProductSeoScope, verifyTeamProductSeoRevision,
+  type ProductDraftPart, type TeamSeoRecord,
+} from "./teamProductSeo";
 import { assembleTeamProductTech, restoreTeamProductTech, structureTeamProductTech, teamTechSourceChanges } from "./teamProductTech";
 import { generateTeamProductDetails, restoreTeamProductDetails } from "./teamProductDetails";
 import { generateTeamProductMeta, restoreTeamProductMeta } from "./teamProductMeta";
@@ -67,6 +74,9 @@ const quoteSource = () => JSON.stringify([teamProject.value, teamUser.value, tea
 type ProductMetaEdits = Partial<Record<"draft_title" | "draft_descriptions" | "draft_search_keywords" | "target_keyword", string>>;
 type MetaAutosave = { changes: ProductMetaEdits; timer?: number; saving?: Promise<boolean> };
 const metaAutosaves = new WeakMap<ProductDetail, MetaAutosave>();
+type ProductStorePart = ProductDraftPart | "keyword";
+const productSendStamp = (detail: ProductDetail, parts: ProductStorePart[]) =>
+  JSON.stringify(parts.map((part) => productStoreStamp(detail, part)));
 
 /**
  * Katalog listesi süzgeci.
@@ -95,6 +105,7 @@ interface State {
   detail: ProductDetail | null;
   syncing: boolean;
   generating: boolean;
+  productDraftBusy: boolean;
   generatingDetails: boolean;
   researching: boolean;
   research: SeoInsights | null;
@@ -222,8 +233,8 @@ interface State {
   seedBusy: boolean;
   ideasoftBusy: boolean;
   ideasoftPreview: IdeasoftPreview | null;
-  ideasoftPreviewTarget: { sku: string; scope: string; revision: number | null } | null;
-  ideasoftParts: string[];
+  ideasoftPreviewTarget: { sku: string; scope: string; revision: number | null; stamp: string } | null;
+  ideasoftParts: ProductStorePart[];
   appVersion: string;
   updateInfo: { version: string; notes: string } | null;
   updating: boolean;
@@ -255,6 +266,7 @@ export const useStore = defineStore("app", {
     detail: null,
     syncing: false,
     generating: false,
+    productDraftBusy: false,
     generatingDetails: false,
     researching: false,
     research: null,
@@ -346,6 +358,19 @@ export const useStore = defineStore("app", {
     productIdeasoftAvailable(state): boolean {
       if (teamWorkspace.value || teamUser.value) return !!state.detail?.team_seo_scope;
       return !!state.settings?.ideasoft_active;
+    },
+    canCompleteProductDraft(state) {
+      return (part: ProductDraftPart) => {
+        const detail = state.detail;
+        if (!detail) return false;
+        const { flag, status } = productDrafts[part];
+        if (!detail[flag] && detail[status] === "done") return true;
+        const integrated = detail.team_seo_scope || teamWorkspace.value || teamUser.value ||
+          teamRestoring.value || state.settings?.ideasoft_active;
+        const verified = detail.ideasoft_verification;
+        return !integrated || (verified?.scope === productStoreProofScope(detail, state.settings?.ideasoft_domain) &&
+          verified.parts[part] === productStoreStamp(detail, part));
+      };
     },
     counts(state): Record<FilterKey, number> {
       const c: Record<FilterKey, number> = {
@@ -573,7 +598,10 @@ export const useStore = defineStore("app", {
     },
 
     async readSelectedProduct(sku: string) {
-      return teamUser.value && teamWorkspace.value ? getTeamProduct(sku) : api.getProduct(sku);
+      const detail = await (teamUser.value && teamWorkspace.value ? getTeamProduct(sku) : api.getProduct(sku));
+      const scope = productStoreProofScope(detail, this.settings?.ideasoft_domain);
+      detail.ideasoft_verification = { scope, parts: await readStoreProof(scope, sku).catch(() => ({})) };
+      return detail;
     },
 
     async applyProductEdit(updated: ProductDetail) {
@@ -1026,14 +1054,11 @@ export const useStore = defineStore("app", {
     async saveTechSource(detail: ProductDetail, text: string): Promise<boolean> {
       try {
         if (detail.team_seo_scope || teamWorkspace.value || teamUser.value || teamRestoring.value) {
-          if (detail.team_seo_scope !== teamProductSeoScope()) throw new Error("Ortak ürün taslağını yeniden açın.");
-          if (!await this.flushProductMetaEdits(detail)) return false;
-          const revision = detail.seo_revision ?? null;
-          const record = await getTeamProductSeo(detail.sku);
-          if ((detail.seo_revision ?? null) !== revision || (record?.revision ?? null) !== revision) {
-            throw new Error("Ortak taslak değişti. Teknik metni yeniden kaydedin.");
+          const input = await readProductDraftInput(detail, "tech");
+          if (input.draft.tech_source_text !== text) {
+            const saved = await saveLocalProductDraft(input, teamTechSourceChanges(input.draft, text));
+            applyLocalProductDraft(detail, "tech", saved);
           }
-          if (record?.draft.tech_source_text !== text && !await this.saveSharedSeo(detail, teamTechSourceChanges(record, text), true)) return false;
         } else await api.saveTechSource(detail.sku, text);
         detail.tech_source_text = text;
         return true;
@@ -1043,55 +1068,31 @@ export const useStore = defineStore("app", {
       }
     },
 
-    async applySharedSeoResult(detail: ProductDetail, saved: TeamSeoRecord) {
-      const request = productRequest;
-      const revision = detail.seo_revision ?? null;
-      const current = () => this.detail === detail && this.selectedSku === detail.sku &&
-        request === productRequest && detail.team_seo_scope === teamProductSeoScope() &&
-        (detail.seo_revision ?? null) === revision;
-      if (!current()) return;
-      const updated = await getTeamProduct(detail.sku, saved);
-      if (current()) Object.assign(detail, updated);
+    async editProductLocalDraft(detail: ProductDetail, part: ProductDraftPart, changes: Record<string, unknown>) {
+      const input = await readProductDraftInput(detail, part);
+      if (!input.local) throw new Error("Yerel taslak değişti. Ürünü yeniden açın.");
+      applyLocalProductDraft(detail, part, await saveLocalProductDraft(input, changes));
     },
 
     async structureTech(source: string) {
       const sku = this.selectedSku;
       const detail = this.detail;
-      if (!sku || !detail || detail.sku !== sku || this.techStructuring) return;
+      if (!sku || !detail || detail.sku !== sku || this.productDraftBusy || this.techStructuring ||
+          this.techTableSaving || this.ideasoftBusy || this.ideasoftPreview) return;
       this.techStructuring = true;
       this.techDropped = [];
       try {
         if (!await this.flushProductMetaEdits(detail) || this.detail !== detail) return;
         let res;
-        if (detail.team_seo_scope || teamWorkspace.value || teamUser.value || teamRestoring.value) {
-          const scope = detail.team_seo_scope;
-          let revision = detail.seo_revision ?? null;
-          const current = () => this.detail === detail && this.selectedSku === sku && scope === teamProductSeoScope() &&
-            (detail.seo_revision ?? null) === revision;
-          const assertCurrent = () => {
-            if (!current()) throw new Error("Ürün veya taslak değişti. Teknik tablo üretimini yeniden başlatın.");
-          };
-          assertCurrent();
+        const shared = Boolean(detail.team_seo_scope || teamWorkspace.value || teamUser.value || teamRestoring.value);
+        if (shared) {
           if (!source.trim()) throw new Error("Önce üreticinin teknik özellik metnini yapıştırın.");
-          let draft = await readTeamProductSeoForGeneration(sku, revision);
-          assertCurrent();
-          if (draft?.draft.tech_source_text !== source) {
-            const saved = await patchTeamProductSeo(sku, revision, teamTechSourceChanges(draft, source), true);
-            void flushTeamProductSeo().catch(console.warn);
-            assertCurrent();
-            revision = saved.revision;
-            detail.seo_revision = revision;
-            detail.tech_source_text = source;
-            draft = await readTeamProductSeoForGeneration(sku, revision);
-          }
-          assertCurrent();
-          if (!draft) throw new Error("Önce üreticinin teknik özellik metnini yapıştırın.");
-          const generated = await structureTeamProductTech(detail, draft);
-          await verifyTeamProductSeoRevision(sku, revision);
-          assertCurrent();
-          const saved = await patchTeamProductSeo(sku, revision, generated.changes, true);
-          void flushTeamProductSeo().catch(console.warn);
-          await this.applySharedSeoResult(detail, saved);
+          const input = await readProductDraftInput(detail, "tech");
+          if (this.detail !== detail || detail.team_seo_scope !== teamProductSeoScope()) return;
+          const sourceChanges = teamTechSourceChanges(input.draft, source);
+          const generated = await structureTeamProductTech(detail, { ...input.draft, ...sourceChanges });
+          const saved = await saveGeneratedProductDraft(input, { ...sourceChanges, ...generated.changes });
+          if (this.detail === detail) applyLocalProductDraft(detail, "tech", saved);
           res = generated.result;
         } else {
           await api.saveTechSource(sku, source);
@@ -1104,8 +1105,8 @@ export const useStore = defineStore("app", {
         if (this.selectedSku !== sku || (detail.team_seo_scope && detail.team_seo_scope !== teamProductSeoScope())) return;
         this.techDropped = res.dropped;
         const n = res.groups.reduce((a, g) => a + g.rows.length, 0);
-        this.toast(`Teknik tablo hazır · ${n} satır`, "ok");
-        await this.reload();
+        this.toast(shared ? `Teknik tablo bu cihaza kaydedildi · ${n} satır` : `Teknik tablo hazır · ${n} satır`, "ok");
+        if (!shared) await this.reload();
       } catch (e) {
         this.toast(String(e), "error");
       } finally {
@@ -1116,12 +1117,14 @@ export const useStore = defineStore("app", {
     async saveTechSpecs(specs: TechGroup[]) {
       const sku = this.selectedSku;
       const detail = this.detail;
-      if (!sku || !detail || detail.sku !== sku || this.techTableSaving) return;
+      if (!sku || !detail || detail.sku !== sku || this.techTableSaving || this.productDraftBusy) return;
       this.techTableSaving = true;
       try {
         if (detail.team_seo_scope || teamWorkspace.value || teamUser.value || teamRestoring.value) {
           if (!await this.flushProductMetaEdits(detail)) return;
-          if (!await this.saveSharedSeo(detail, { tech_specs_json: specs }, true)) return;
+          if (detail.local_tech_draft) {
+            await this.editProductLocalDraft(detail, "tech", { tech_specs_json: specs });
+          } else if (!await this.saveSharedSeo(detail, { tech_specs_json: specs }, true)) return;
         } else await api.saveTechSpecs(sku, specs);
         if (this.detail === detail) detail.tech_specs = specs;
       } catch (e) {
@@ -1136,7 +1139,9 @@ export const useStore = defineStore("app", {
       const detail = this.detail;
       if (!sku || !detail || detail.sku !== sku) throw new Error("Önce bir ürün açın.");
       if (detail.team_seo_scope || teamWorkspace.value || teamUser.value || teamRestoring.value) {
-        if (detail.team_seo_scope !== teamProductSeoScope() || detail.seo_revision == null) throw new Error("Önce ortak teknik tabloyu yapılandırın.");
+        if (detail.team_seo_scope !== teamProductSeoScope() || (detail.seo_revision == null && !detail.local_tech_draft)) {
+          throw new Error("Önce teknik tabloyu yapılandırın.");
+        }
         return assembleTeamProductTech(detail.tech_specs ?? []);
       }
       return api.techTableHtml(sku);
@@ -1144,34 +1149,46 @@ export const useStore = defineStore("app", {
 
     // ---- Faz 9: IdeaSoft gönderimi ----
     /** Fark önizlemesini açar (gönderim öncesi zorunlu adım). */
-    async openIdeasoftPreview(parts: string[]) {
-      if (!this.selectedSku || this.ideasoftBusy) return;
+    async openIdeasoftPreview(parts: ProductStorePart[]) {
+      const includesMeta = parts.includes("meta") || parts.includes("keyword");
+      if (!this.selectedSku || !this.detail || this.productDraftBusy || this.ideasoftBusy || this.generating ||
+          this.generatingDetails || this.techStructuring || this.techTableSaving) return;
       this.closeIdeasoftPreview();
       this.ideasoftBusy = true;
       try {
         const sku = this.selectedSku;
         const selected = this.detail;
-        if (selected && (parts.includes("meta") || parts.includes("keyword"))) {
+        if (!selected || selected.sku !== sku) return;
+        if (includesMeta) {
           if (!await this.flushProductMetaEdits(selected)) return;
           if (selected !== this.detail || sku !== this.selectedSku) return;
         }
+        const scope = productStoreProofScope(selected, this.settings?.ideasoft_domain);
+        const revision = selected.seo_revision ?? null;
+        const stamp = productSendStamp(selected, parts);
+        const current = () => this.detail === selected && this.selectedSku === sku &&
+          productStoreProofScope(selected, this.settings?.ideasoft_domain) === scope &&
+          (selected.seo_revision ?? null) === revision && productSendStamp(selected, parts) === stamp &&
+          (selected.team_seo_scope ? selected.team_seo_scope === teamProductSeoScope() : !teamUser.value && !teamWorkspace.value);
+        let preview: IdeasoftPreview;
         if (teamWorkspace.value || teamUser.value) {
-          const detail = this.detail;
-          const scope = teamProductSeoScope();
-          if (!detail || detail.sku !== sku || detail.team_seo_scope !== scope) throw new Error("Ortak ürün taslağını yeniden açın.");
-          const revision = detail.seo_revision ?? null;
-          if (revision === null) throw new Error("Mağazaya göndermek için önce ortak SEO taslağını kaydedin.");
-          await verifyTeamProductSeoRevision(sku, revision);
-          const preview = await previewTeamIdeasoftProduct(detail, parts);
-          if (this.detail !== detail || this.selectedSku !== sku || teamProductSeoScope() !== scope ||
-              (detail.seo_revision ?? null) !== revision) throw new Error("Ürün veya taslak değişti. Önizlemeyi yeniden açın.");
-          this.ideasoftPreviewTarget = { sku, scope, revision };
-          this.ideasoftPreview = preview;
+          await this.checkProductDraftForSend(selected, parts);
+          if (!current()) throw new Error("Ürün veya taslak değişti. Önizlemeyi yeniden açın.");
+          preview = await previewTeamIdeasoftProduct(selected, parts);
         } else {
-          const preview = await api.ideasoftPreview(sku, parts);
-          if (sku !== this.selectedSku || teamWorkspace.value || teamUser.value) throw new Error("Ürün veya çalışma alanı değişti.");
-          this.ideasoftPreview = preview;
+          const expected = await buildIdeasoftProductPayload(selected, parts);
+          preview = await api.ideasoftPreview(sku, parts);
+          if (JSON.stringify(preview.local) !== JSON.stringify(expected)) {
+            throw new Error("Yerel taslak değişti. Ürünü yeniden açıp farkları inceleyin.");
+          }
         }
+        if (!current() || preview.remote.sku.trim().toLowerCase() !== sku.trim().toLowerCase()) {
+          throw new Error("Ürün veya taslak değişti. Önizlemeyi yeniden açın.");
+        }
+        if (ideasoftProductMatches(preview)) await this.recordProductStoreProof(selected, scope, parts, preview);
+        if (!current()) return;
+        this.ideasoftPreviewTarget = { sku, scope, revision, stamp };
+        this.ideasoftPreview = preview;
         this.ideasoftParts = parts;
       } catch (e) {
         this.toast(String(e), "error");
@@ -1181,11 +1198,37 @@ export const useStore = defineStore("app", {
       }
     },
 
+    async checkProductDraftForSend(detail: ProductDetail, parts: ProductStorePart[]) {
+      if (detail.team_seo_scope !== teamProductSeoScope()) throw new Error("Ortak ürün taslağını yeniden açın.");
+      await verifyTeamProductSeoRevision(detail.sku, detail.seo_revision ?? null);
+      for (const part of storeSeoParts) {
+        if (!parts.includes(part) && !(part === "meta" && parts.includes("keyword"))) continue;
+        const local = await readLocalProductDraft(detail, part);
+        if (!local && !detail[productDrafts[part].flag]) continue;
+        const draft = await readProductDraftForStore(detail, part);
+        const actual = applyLocalProductDraft({ ...detail }, part, draft);
+        if (!detail[productDrafts[part].flag] || !draft || productStoreStamp(actual, part) !== productStoreStamp(detail, part)) {
+          throw new Error("Yerel taslak değişti. Ürünü yeniden açıp farkları inceleyin.");
+        }
+      }
+    },
+
+    async recordProductStoreProof(detail: ProductDetail, scope: string, parts: ProductStorePart[], preview: IdeasoftPreview) {
+      if (detail.ideasoft_verification?.scope !== scope) detail.ideasoft_verification = { scope, parts: {} };
+      const verified = detail.ideasoft_verification.parts;
+      await Promise.all(confirmedStoreParts(parts, preview).map((part) => {
+        const stamp = productStoreStamp(detail, part);
+        verified[part] = stamp;
+        return writeStoreProof(scope, detail.sku, part, stamp).catch(console.warn);
+      }));
+    },
+
     /** Hedef kelimeyi IdeaSoft'tan çeker (yerel alan boşken faydalı). */
     async pullIdeasoftKeyword() {
       const sku = this.selectedSku;
       const detail = this.detail;
-      if (!sku || !detail || detail.sku !== sku || this.ideasoftBusy) return;
+      if (!sku || !detail || detail.sku !== sku || this.ideasoftBusy ||
+          this.generating || this.generatingDetails || this.techStructuring || this.productDraftBusy) return;
       this.ideasoftBusy = true;
       try {
         if (!await this.flushProductMetaEdits(detail)) return;
@@ -1208,9 +1251,25 @@ export const useStore = defineStore("app", {
             this.toast(message, "info");
             return;
           }
-          if (!await this.saveSharedSeo(detail, changes, true)) return;
+          const localKeyword = detail.local_meta_draft ? changes.target_keyword : undefined;
+          if (localKeyword !== undefined) {
+            await this.editProductLocalDraft(detail, "meta", { target_keyword: localKeyword });
+            delete changes.target_keyword;
+          }
+          const localTechSource = detail.local_tech_draft ? changes.tech_source_text : undefined;
+          if (localTechSource !== undefined) {
+            if (!await this.saveTechSource(detail, localTechSource)) return;
+            delete changes.tech_source_text;
+          }
+          if (Object.keys(changes).length && !await this.saveSharedSeo(detail, changes, true)) return;
           Object.assign(detail, changes);
-          this.toast(remote.techText && !("tech_source_text" in changes)
+          if (localKeyword !== undefined) {
+            this.toast(changes.tech_source_text ? "Hedef kelime yerel taslağa, teknik metin ortak taslağa alındı."
+              : localTechSource !== undefined ? "Hedef kelime ve teknik metin yerel taslaklara alındı."
+              : "Hedef kelime yerel taslağa alındı.", "ok");
+          } else if (localTechSource !== undefined) {
+            this.toast("Teknik metin yerel taslağa alındı.", "ok");
+          } else this.toast(remote.techText && !("tech_source_text" in changes)
             ? "Hedef kelime getirildi. Dolu teknik kaynak metni korundu."
             : "IdeaSoft verileri ortak taslağa alındı.", "ok");
           return;
@@ -1234,38 +1293,46 @@ export const useStore = defineStore("app", {
 
     /** Onaylanan parçaları IdeaSoft'a yazar. */
     async confirmIdeasoftPush() {
-      if (!this.selectedSku || this.ideasoftBusy || !this.ideasoftParts.length || !this.ideasoftPreview) return;
+      const detail = this.detail;
+      const target = this.ideasoftPreviewTarget;
+      const preview = this.ideasoftPreview;
+      const parts = this.ideasoftParts;
+      if (!detail || !target || !preview || !parts.length || this.ideasoftBusy) return;
+      const current = () => this.detail === detail && detail.sku === target.sku && this.selectedSku === target.sku &&
+        productStoreProofScope(detail, this.settings?.ideasoft_domain) === target.scope &&
+        (detail.seo_revision ?? null) === target.revision && productSendStamp(detail, parts) === target.stamp &&
+        (detail.team_seo_scope ? detail.team_seo_scope === teamProductSeoScope() : !teamUser.value && !teamWorkspace.value);
+      const stale = "Ürün veya taslak değişti. Önizlemeyi yeniden açın.";
+      const unverified = "Gönderim yanıtı alındı. Mağazadaki değerler doğrulanamadı. Önizlemeyi yeniden açın.";
       this.ideasoftBusy = true;
+      this.closeIdeasoftPreview();
       try {
-        const target = this.ideasoftPreviewTarget;
-        if (target) {
-          if (target.sku !== this.selectedSku || target.scope !== teamProductSeoScope() ||
-              this.detail?.team_seo_scope !== target.scope || (this.detail.seo_revision ?? null) !== target.revision) {
-            this.closeIdeasoftPreview();
-            throw new Error("Ürün veya taslak değişti. Önizlemeyi yeniden açın.");
+        if (!current()) throw new Error(stale);
+        if (detail.team_seo_scope) {
+          await this.checkProductDraftForSend(detail, parts);
+          if (!current()) throw new Error(stale);
+          const result = await pushTeamIdeasoftProduct(detail.sku, preview);
+          const verified = current() && await verifyTeamIdeasoftProduct(detail.sku, preview).catch(() => false);
+          if (!verified || !current()) throw new Error(unverified);
+          if (result.updated && result.pushed_at) {
+            detail.ideasoft_pushed_at = result.pushed_at;
           }
-          const preview = this.ideasoftPreview;
-          this.closeIdeasoftPreview();
-          await verifyTeamProductSeoRevision(target.sku, target.revision);
-          if (this.selectedSku !== target.sku || teamProductSeoScope() !== target.scope ||
-              (this.detail?.seo_revision ?? null) !== target.revision) throw new Error("Ürün veya taslak değişti. Önizlemeyi yeniden açın.");
-          const result = await pushTeamIdeasoftProduct(target.sku, preview);
-          if (result.updated && this.detail?.sku === target.sku && this.detail.team_seo_scope === target.scope && result.pushed_at) {
-            this.detail.ideasoft_pushed_at = result.pushed_at;
-          }
+          await this.recordProductStoreProof(detail, target.scope, parts, preview);
           if (!result.updated) this.toast("Mağazadaki değerler önizlemeyle eşleşiyor.", "ok");
-          else if (result.event_recorded) this.toast("IdeaSoft’a gönderildi ve geçmişe kaydedildi.", "ok");
-          else if (result.event_pending) this.toast("IdeaSoft’a gönderildi. Geçmiş kaydı eşitlenmeyi bekliyor.", "info");
-          else this.toast("IdeaSoft’a gönderildi. Geçmiş kaydı doğrulanamadı.", "info");
+          else if (result.event_recorded) this.toast("IdeaSoft’ta doğrulandı ve geçmişe kaydedildi.", "ok");
+          else if (result.event_pending) this.toast("IdeaSoft’ta doğrulandı. Geçmiş kaydı eşitlenmeyi bekliyor.", "info");
+          else this.toast("IdeaSoft’ta doğrulandı. Geçmiş kaydı doğrulanamadı.", "info");
           return;
         }
-        if (teamWorkspace.value || teamUser.value || this.ideasoftPreview.remote.sku.trim().toLowerCase() !== this.selectedSku.trim().toLowerCase()) {
-          this.closeIdeasoftPreview();
-          throw new Error("Ürün veya çalışma alanı değişti. Önizlemeyi yeniden açın.");
+        const updated = await api.ideasoftPush(detail.sku, parts, preview.id, preview.local);
+        const actual = current() && await api.ideasoftPreview(detail.sku, parts).catch(() => null);
+        if (!actual || actual.id !== preview.id || actual.remote.sku.trim().toLowerCase() !== detail.sku.trim().toLowerCase() ||
+            !ideasoftProductMatches({ ...preview, remote: actual.remote }) || !current()) {
+          throw new Error(unverified);
         }
-        await this.applyProductEdit(await api.ideasoftPush(this.selectedSku, this.ideasoftParts));
-        this.toast("IdeaSoft'a gönderildi ✓", "ok");
-        this.closeIdeasoftPreview();
+        detail.ideasoft_pushed_at = updated.ideasoft_pushed_at;
+        await this.recordProductStoreProof(detail, target.scope, parts, preview);
+        this.toast("IdeaSoft’ta doğrulandı.", "ok");
       } catch (e) {
         this.toast(String(e), "error");
       } finally {
@@ -1274,95 +1341,48 @@ export const useStore = defineStore("app", {
     },
 
     async restoreMetaVersion(index: number) {
-      const sku = this.selectedSku;
-      const detail = this.detail;
-      if (!sku || !detail || detail.sku !== sku || this.generating) return;
-      try {
-        if (!await this.flushProductMetaEdits(detail)) return;
-        if (this.detail !== detail || this.selectedSku !== sku) return;
-        if (detail.team_seo_scope || teamWorkspace.value || teamUser.value || teamRestoring.value) {
-          const revision = detail.seo_revision ?? null;
-          const current = () => this.detail === detail && this.selectedSku === sku &&
-            detail.team_seo_scope === teamProductSeoScope() && (detail.seo_revision ?? null) === revision;
-          if (!current()) throw new Error("Ortak ürün taslağını yeniden açın.");
-          const record = await getTeamProductSeo(sku);
-          if (!current() || !record || record.revision !== revision) throw new Error("Taslak değişti. Meta sürüm listesini yeniden açın.");
-          const changes = await restoreTeamProductMeta(record, index);
-          if (!current()) throw new Error("Taslak değişti. Meta sürüm listesini yeniden açın.");
-          const saved = await patchTeamProductSeo(sku, revision, changes, true);
-          void flushTeamProductSeo().catch(console.warn);
-          await this.applySharedSeoResult(detail, saved);
-          await this.reload();
-        } else await this.applyProductEdit(await api.restoreMetaVersion(sku, index));
-        this.toast("Önceki meta geri yüklendi", "ok");
-      } catch (e) {
-        this.toast(String(e), "error");
-      }
+      return this.restoreProductDraftVersion("meta", index);
     },
 
     async restoreDetailsVersion(index: number) {
-      const sku = this.selectedSku;
-      const detail = this.detail;
-      if (!sku || !detail || detail.sku !== sku) return;
-      try {
-        if (detail.team_seo_scope || teamWorkspace.value || teamUser.value || teamRestoring.value) {
-          const sameProduct = () => this.detail === detail && this.selectedSku === sku &&
-            detail.team_seo_scope === teamProductSeoScope();
-          if (!sameProduct()) throw new Error("Ortak ürün taslağını yeniden açın.");
-          if (!await this.flushProductMetaEdits(detail)) return;
-          const revision = detail.seo_revision ?? null;
-          const current = () => sameProduct() && (detail.seo_revision ?? null) === revision;
-          if (!current()) throw new Error("Ortak ürün taslağını yeniden açın.");
-          const record = await getTeamProductSeo(sku);
-          if (!current() || !record || record.revision !== revision) {
-            throw new Error("Taslak değişti. Açıklama sürümlerini yeniden açın.");
-          }
-          const changes = await restoreTeamProductDetails(record, index);
-          if (!current()) throw new Error("Taslak değişti. Açıklama sürümlerini yeniden açın.");
-          const saved = await patchTeamProductSeo(sku, revision, changes, true);
-          void flushTeamProductSeo().catch(console.warn);
-          await this.applySharedSeoResult(detail, saved);
-        } else await this.applyProductEdit(await api.restoreDetailsVersion(sku, index));
-        this.toast("Önceki açıklama geri yüklendi", "ok");
-      } catch (e) {
-        this.toast(String(e), "error");
-      }
+      return this.restoreProductDraftVersion("details", index);
     },
 
     async restoreTechVersion(index: number) {
+      return this.restoreProductDraftVersion("tech", index);
+    },
+
+    async restoreProductDraftVersion(part: ProductDraftPart, index: number) {
       const sku = this.selectedSku;
       const detail = this.detail;
-      if (!sku || !detail || detail.sku !== sku) return;
+      if (!sku || !detail || detail.sku !== sku || this.productDraftBusy || this.generating ||
+          this.generatingDetails || this.techStructuring || this.techTableSaving || this.ideasoftBusy || this.ideasoftPreview) return;
+      this.productDraftBusy = true;
       try {
-        if (detail.team_seo_scope || teamWorkspace.value || teamUser.value || teamRestoring.value) {
-          const revision = detail.seo_revision ?? null;
-          const current = () => this.detail === detail && this.selectedSku === sku &&
-            detail.team_seo_scope === teamProductSeoScope() && (detail.seo_revision ?? null) === revision;
-          if (!current()) throw new Error("Ortak ürün taslağını yeniden açın.");
-          const record = await getTeamProductSeo(sku);
-          if (!current() || !record || record.revision !== revision) throw new Error("Taslak değişti. Teknik sürüm listesini yeniden açın.");
-          const changes = await restoreTeamProductTech(record, index);
-          if (!current()) throw new Error("Taslak değişti. Teknik sürüm listesini yeniden açın.");
-          const saved = await patchTeamProductSeo(sku, revision, changes, true);
-          void flushTeamProductSeo().catch(console.warn);
-          await this.applySharedSeoResult(detail, saved);
-        } else await this.applyProductEdit(await api.restoreTechVersion(sku, index));
-        this.techDropped = [];
-        this.toast("Önceki sürüm geri yüklendi", "ok");
-      } catch (e) {
-        this.toast(String(e), "error");
+        if (!await this.flushProductMetaEdits(detail) || this.detail !== detail) return;
+        const shared = Boolean(detail.team_seo_scope || teamWorkspace.value || teamUser.value || teamRestoring.value);
+        if (shared) {
+          const restore = { meta: restoreTeamProductMeta, details: restoreTeamProductDetails, tech: restoreTeamProductTech };
+          const input = await readProductDraftInput(detail, part);
+          if (this.detail !== detail) return;
+          const changes = await restore[part](input.draft, index);
+          const saved = await saveLocalProductDraft(input, changes);
+          if (this.detail === detail) applyLocalProductDraft(detail, part, saved);
+        } else {
+          const restore = { meta: api.restoreMetaVersion, details: api.restoreDetailsVersion, tech: api.restoreTechVersion };
+          await this.applyProductEdit(await restore[part](sku, index));
+        }
+        if (part === "tech") this.techDropped = [];
+        this.toast(shared ? "Önceki sürüm yerel taslağa alındı." : "Önceki sürüm geri yüklendi.", "ok");
+      } catch (error) {
+        this.toast(String(error), "error");
+      } finally {
+        this.productDraftBusy = false;
       }
     },
 
     async toggleTechDone() {
-      if (!this.selectedSku || !this.detail) return;
-      const detail = this.detail;
-      const next = detail.tech_status === "done" ? "pending" : "done";
-      if (detail.team_seo_scope || teamWorkspace.value || teamUser.value || teamRestoring.value) {
-        if (!await this.saveSharedSeo(detail, { tech_status: next })) return;
-        detail.tech_status = next;
-      } else detail.tech_status = await api.markTechDone(this.selectedSku);
-      await this.reload();
+      return this.toggleProductDraftDone("tech");
     },
 
     async checkImages(sku: string) {
@@ -1439,7 +1459,7 @@ export const useStore = defineStore("app", {
       window.clearTimeout(pending.timer);
       pending.timer = window.setTimeout(async () => {
         if (!await this.flushProductMetaEdits(detail)) return;
-        await this.reload().catch((error) => this.toast(String(error), "error"));
+        if (!detail.local_meta_draft) await this.reload().catch((error) => this.toast(String(error), "error"));
       }, 600);
     },
 
@@ -1482,7 +1502,9 @@ export const useStore = defineStore("app", {
         pending.changes = {};
         try {
           if (detail.team_seo_scope || teamWorkspace.value || teamUser.value || teamRestoring.value) {
-            if (!await this.saveSharedSeo(detail, changes, true)) {
+            if (detail.local_meta_draft) {
+              await this.editProductLocalDraft(detail, "meta", changes);
+            } else if (!await this.saveSharedSeo(detail, changes, true)) {
               pending.changes = { ...changes, ...pending.changes };
               return false;
             }
@@ -1511,16 +1533,71 @@ export const useStore = defineStore("app", {
     },
 
     async toggleMetaDone() {
-      if (!this.selectedSku || !this.detail || this.generating) return;
+      return this.toggleProductDraftDone("meta");
+    },
+
+    async toggleProductDraftDone(part: ProductDraftPart) {
       const detail = this.detail;
-      if (!await this.flushProductMetaEdits(detail) || this.detail !== detail) return;
-      const shared = Boolean(detail.team_seo_scope || teamWorkspace.value || teamUser.value || teamRestoring.value);
-      const next = (!shared || detail.seo_revision != null) && detail.meta_status === "done" ? "pending" : "done";
-      if (shared) {
-        if (!await this.saveSharedSeo(detail, { meta_status: next }, true)) return;
-        detail.meta_status = next;
-      } else detail.meta_status = await api.markMetaDone(this.selectedSku);
-      await this.reload();
+      if (!detail || detail.sku !== this.selectedSku || this.productDraftBusy || this.generating ||
+          this.generatingDetails || this.techStructuring || this.techTableSaving || this.ideasoftBusy || this.ideasoftPreview) return;
+      const { flag, status, label } = productDrafts[part];
+      this.productDraftBusy = true;
+      try {
+        if (!await this.flushProductMetaEdits(detail) || this.detail !== detail) return;
+        if (!this.canCompleteProductDraft(part)) throw new Error("Önce bu kartın içeriğini IdeaSoft’a gönderip doğrulayın.");
+        const shared = Boolean(detail.team_seo_scope || teamWorkspace.value || teamUser.value || teamRestoring.value);
+        if (detail[flag]) {
+          const draft = await readLocalProductDraft(detail, part);
+          if (!draft) throw new Error("Yerel taslak değişti. Ürünü yeniden açın.");
+          if (this.detail !== detail) return;
+          const actual = applyLocalProductDraft({ ...detail }, part, draft);
+          if (productStoreStamp(actual, part) !== productStoreStamp(detail, part)) {
+            throw new Error("Yerel taslak değişti. Ürünü yeniden açın.");
+          }
+          const saved = await patchTeamProductSeo(detail.sku, detail.seo_revision ?? null, { [status]: "done" }, true, { part, draft });
+          void flushTeamProductSeo().catch(console.warn);
+          detail[flag] = false;
+          detail.seo_revision = saved.revision;
+          detail[status] = "done";
+          this.toast(`${label} tamamlandı ve eşitleme kuyruğuna alındı.`, "ok");
+        } else {
+          const next = (!shared || detail.seo_revision != null) && detail[status] === "done" ? "pending" : "done";
+          if (shared) {
+            if (!await this.saveSharedSeo(detail, { [status]: next }, true)) return;
+            detail[status] = next;
+          } else {
+            const markDone = { meta: api.markMetaDone, details: api.markDetailsDone, tech: api.markTechDone };
+            detail[status] = await markDone[part](detail.sku);
+          }
+        }
+        void this.reload().catch(console.warn);
+      } catch (error) {
+        this.toast(String(error), "error");
+      } finally {
+        this.productDraftBusy = false;
+      }
+    },
+
+    async discardProductDraft(detail: ProductDetail, part: ProductDraftPart) {
+      const { flag, label } = productDrafts[part];
+      if (this.detail !== detail || !detail[flag] || this.productDraftBusy || this.generating ||
+          this.generatingDetails || this.techStructuring || this.techTableSaving) return;
+      this.productDraftBusy = true;
+      try {
+        if (!await this.flushProductMetaEdits(detail) || this.detail !== detail) return;
+        const draft = await readLocalProductDraft(detail, part);
+        if (!draft) throw new Error("Yerel taslak değişti. Ürünü yeniden açın.");
+        const { ask } = await import("@tauri-apps/plugin-dialog");
+        if (!await ask(`Bu cihazdaki ${label.toLocaleLowerCase("tr")} taslağı silinsin mi?`,
+          { title: "Yerel taslağı sil", kind: "warning" })) return;
+        if (this.detail !== detail) return;
+        await discardLocalProductDraft(detail, part, draft);
+        if (this.detail === detail) await this.select(detail.sku);
+      } catch (error) {
+        this.toast(String(error), "error");
+      } finally {
+        this.productDraftBusy = false;
+      }
     },
 
     /// "Baktım, içerik hâlâ doğru" — bayrağı düşürür, içeriğe dokunmaz.
@@ -2539,24 +2616,16 @@ export const useStore = defineStore("app", {
     },
 
     async toggleDetailsDone() {
-      const sku = this.selectedSku;
-      const detail = this.detail;
-      if (!sku || !detail || detail.sku !== sku || this.generatingDetails) return;
-      if (!await this.flushProductMetaEdits(detail) || this.detail !== detail || this.selectedSku !== sku) return;
-      if (detail.team_seo_scope || teamWorkspace.value || teamUser.value || teamRestoring.value) {
-        const next = detail.seo_revision != null && detail.details_status === "done" ? "pending" : "done";
-        if (!await this.saveSharedSeo(detail, { details_status: next }, true)) return;
-        detail.details_status = next;
-      } else detail.details_status = await api.markDetailsDone(sku);
-      await this.reload();
+      return this.toggleProductDraftDone("details");
     },
 
     async generateMeta() {
       const sku = this.selectedSku;
       const detail = this.detail;
-      if (!sku || !detail || detail.sku !== sku || this.generating) return;
+      if (!sku || !detail || detail.sku !== sku || this.generating || this.productDraftBusy ||
+          this.generatingDetails || this.techStructuring || this.techTableSaving || this.ideasoftBusy || this.ideasoftPreview) return;
       const shared = Boolean(detail.team_seo_scope || teamWorkspace.value || teamUser.value || teamRestoring.value);
-      if (!shared && detail.meta_status === "done") {
+      if (detail.meta_status === "done") {
         this.toast("Bu ürün zaten tamamlandı işaretli.", "info");
         return;
       }
@@ -2565,23 +2634,13 @@ export const useStore = defineStore("app", {
         if (!await this.flushProductMetaEdits(detail)) return;
         if (this.detail !== detail || this.selectedSku !== sku) return;
         if (shared) {
-          const revision = detail.seo_revision ?? null;
-          const current = () => this.detail === detail && this.selectedSku === sku &&
-            detail.team_seo_scope === teamProductSeoScope() && (detail.seo_revision ?? null) === revision;
-          if (!current()) throw new Error("Ortak ürün taslağını yeniden açın.");
-          const record = await readTeamProductSeoForGeneration(sku, revision);
-          if (!current()) throw new Error("Taslak değişti. Meta üretimini yeniden başlatın.");
-          if (record?.draft.meta_status === "done") {
-            this.toast("Bu ürün zaten tamamlandı işaretli.", "info");
-            return;
-          }
-          const changes = await generateTeamProductMeta(detail, record);
-          if (!await this.flushProductMetaEdits(detail)) return;
-          await verifyTeamProductSeoRevision(sku, revision);
-          if (!current()) throw new Error("Taslak değişti. Meta üretimini yeniden başlatın.");
-          const saved = await patchTeamProductSeo(sku, revision, changes, true);
-          void flushTeamProductSeo().catch(console.warn);
-          await this.applySharedSeoResult(detail, saved);
+          const input = await readProductDraftInput(detail, "meta");
+          if (this.detail !== detail || this.selectedSku !== sku || detail.team_seo_scope !== teamProductSeoScope()) return;
+          const changes = await generateTeamProductMeta(detail, input.draft);
+          const saved = await saveGeneratedProductDraft(input, changes);
+          if (this.detail === detail) applyLocalProductDraft(detail, "meta", saved);
+          this.toast("Meta üretildi ve bu cihaza taslak olarak kaydedildi.", "ok");
+          return;
         } else if (!teamRestoring.value && !teamUser.value && !teamWorkspace.value) {
           await this.applyProductEdit(await api.generateMeta(sku));
         } else return;
@@ -2597,9 +2656,10 @@ export const useStore = defineStore("app", {
     async generateDetails() {
       const sku = this.selectedSku;
       const detail = this.detail;
-      if (!sku || !detail || detail.sku !== sku || this.generatingDetails) return;
+      if (!sku || !detail || detail.sku !== sku || this.generatingDetails || this.productDraftBusy ||
+          this.generating || this.techStructuring || this.techTableSaving || this.ideasoftBusy || this.ideasoftPreview) return;
       const shared = !!(detail.team_seo_scope || teamWorkspace.value || teamUser.value || teamRestoring.value);
-      if (!shared && detail.details_status === "done") {
+      if (detail.details_status === "done") {
         this.toast("Bu ürünün açıklaması zaten tamamlandı işaretli.", "info");
         return;
       }
@@ -2615,26 +2675,13 @@ export const useStore = defineStore("app", {
         if (!await this.flushProductMetaEdits(detail)) return;
         if (this.detail !== detail || this.selectedSku !== sku) return;
         if (shared) {
-          const sameProduct = () => this.detail === detail && this.selectedSku === sku &&
-            detail.team_seo_scope === teamProductSeoScope();
-          const revision = detail.seo_revision ?? null;
-          const current = () => sameProduct() && (detail.seo_revision ?? null) === revision;
-          if (!current()) throw new Error("Ortak ürün taslağını yeniden açın.");
-          const record = await readTeamProductSeoForGeneration(sku, revision);
-          if (!current()) throw new Error("Üretim sırasında ürün taslağı değişti.");
-          if (record?.draft.details_status === "done") {
-            this.toast("Bu ürünün açıklaması zaten tamamlandı işaretli.", "info");
-            return;
-          }
-          const changes = await generateTeamProductDetails(detail, record);
-          if (!current()) throw new Error("Üretim sırasında ürün taslağı değişti.");
-          if (!await this.flushProductMetaEdits(detail)) return;
-          if (!current()) throw new Error("Üretim sırasında ürün taslağı değişti.");
-          await verifyTeamProductSeoRevision(sku, revision);
-          if (!current()) throw new Error("Üretim sırasında ürün taslağı değişti.");
-          const saved = await patchTeamProductSeo(sku, revision, changes, true);
-          void flushTeamProductSeo().catch(console.warn);
-          await this.applySharedSeoResult(detail, saved);
+          const input = await readProductDraftInput(detail, "details");
+          if (this.detail !== detail || detail.team_seo_scope !== teamProductSeoScope()) return;
+          const changes = await generateTeamProductDetails(detail, { ...input.draft, target_keyword: detail.target_keyword });
+          const saved = await saveGeneratedProductDraft(input, changes);
+          if (this.detail === detail) applyLocalProductDraft(detail, "details", saved);
+          this.toast("Açıklama bu cihaza taslak olarak kaydedildi.", "ok");
+          return;
         } else if (!teamRestoring.value && !teamUser.value && !teamWorkspace.value) {
           await this.applyProductEdit(await api.generateDetails(sku));
         } else return;

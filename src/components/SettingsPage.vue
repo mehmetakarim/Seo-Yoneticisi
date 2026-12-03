@@ -982,7 +982,7 @@ async function restoreBackup() {
               <header class="card-head">
                 <div>
                   <h3 class="ch-title">Ortak Gemini</h3>
-                  <p class="ch-sub">Ekip, ürün ve mağaza sayfası taslaklarını bu bağlantıyla üretir.</p>
+                  <p class="ch-sub">Cihaz anahtarı girilmediyse ürün ve mağaza sayfası üretimi bu bağlantıyı kullanır.</p>
                 </div>
                 <button v-if="sharedGeminiCanTest" type="button" class="ghost"
                         :disabled="!sharedGeminiReady || !!sharedGeminiBusy" @click="checkSharedGemini('test')">
@@ -1024,7 +1024,7 @@ async function restoreBackup() {
                   </button>
                   <button class="ghost" type="button" :disabled="!sharedGeminiReady || !!sharedGeminiBusy" @click="checkSharedGemini('preview')">
                     <Icon name="sparkles" :size="14" />
-                    {{ sharedGeminiBusy === "preview" ? "Üretiliyor…" : "Örnek taslak üret" }}
+                    {{ sharedGeminiBusy === "preview" ? "Üretiliyor…" : "Ortak bağlantıyla örnek üret" }}
                   </button>
                 </div>
               </details>
@@ -1034,6 +1034,7 @@ async function restoreBackup() {
               <summary><Icon name="link" :size="16" /> <span>{{ teamWorkspace ? "Bu cihazın Gemini anahtarı" : "Gemini bağlantısı" }}</span><Icon class="disclosure-arrow" name="arrowRight" :size="15" /></summary>
               <div class="disclosure-content">
                 <label class="lbl" for="device-gemini-key">Gemini API anahtarı</label>
+                <p v-if="teamWorkspace" class="zhint">Bu anahtar, ürün ve mağaza sayfası üretimi ile Asistan ve halef önerilerinde doğrudan Gemini’ye bağlanır.</p>
                 <div class="input-row">
                   <div class="key-wrap">
                     <input id="device-gemini-key" v-model="geminiKey" class="fx inp" :type="showKey ? 'text' : 'password'"

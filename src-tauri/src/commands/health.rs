@@ -146,27 +146,14 @@ pub fn local_health(state: State<'_, AppState>) -> Result<Vec<HealthCheck>, Stri
     Ok(out)
 }
 
-/// Ağ gerektiren **ucuz** kontroller: token geçerli mi, modeller yanıt veriyor mu.
-///
-/// ⚠️ Burada "modeller yanıt veriyor mu" = liste ucu erişilebilir mi. Zincirdeki her modeli
-/// tek tek denemek (`probe_gemini_model`) kotadan düşen gerçek istekler demek; açılışta
-/// yapılacak iş değil.
 #[tauri::command]
-pub async fn remote_health(state: State<'_, AppState>) -> Result<Vec<HealthCheck>, String> {
-    let (gemini_key, is_domain, is_token) = {
-        let conn = state.conn.lock().unwrap();
-        (
-            db::get_setting(&conn, "gemini_api_key")?.unwrap_or_default(),
-            db::get_setting(&conn, "ideasoft_domain")?.unwrap_or_default(),
-            db::get_setting(&conn, "ideasoft_token")?.unwrap_or_default(),
-        )
-    };
-    let mut out = Vec::new();
-
-    out.push(if gemini_key.trim().is_empty() {
+pub async fn device_gemini_health(state: State<'_, AppState>) -> Result<HealthCheck, String> {
+    let gemini_key = db::get_setting(&state.conn.lock().unwrap(), "gemini_api_key")?.unwrap_or_default();
+    let label = "Cihazdaki Gemini";
+    Ok(if gemini_key.trim().is_empty() {
         HealthCheck {
             key: "gemini".into(),
-            label: "Yapay zekâ bağlantısı".into(),
+            label: label.into(),
             state: "off".into(),
             detail: "anahtar girilmemiş".into(),
             action: String::new(),
@@ -175,20 +162,33 @@ pub async fn remote_health(state: State<'_, AppState>) -> Result<Vec<HealthCheck
         match gemini::list_models(&gemini_key).await {
             Ok(m) => HealthCheck {
                 key: "gemini".into(),
-                label: "Yapay zekâ bağlantısı".into(),
+                label: label.into(),
                 state: "ok".into(),
                 detail: format!("{} model erişilebilir", m.len()),
                 action: String::new(),
             },
             Err(e) => HealthCheck {
                 key: "gemini".into(),
-                label: "Yapay zekâ bağlantısı".into(),
+                label: label.into(),
                 state: "error".into(),
                 detail: e,
                 action: "open_settings".into(),
             },
         }
-    });
+    })
+}
+
+/// Üretim kotası kullanmadan cihazın Gemini ve IdeaSoft bağlantılarını denetler.
+#[tauri::command]
+pub async fn remote_health(state: State<'_, AppState>) -> Result<Vec<HealthCheck>, String> {
+    let (is_domain, is_token) = {
+        let conn = state.conn.lock().unwrap();
+        (
+            db::get_setting(&conn, "ideasoft_domain")?.unwrap_or_default(),
+            db::get_setting(&conn, "ideasoft_token")?.unwrap_or_default(),
+        )
+    };
+    let mut out = vec![device_gemini_health(state).await?];
 
     out.push(if is_domain.trim().is_empty() || is_token.trim().is_empty() {
         HealthCheck {

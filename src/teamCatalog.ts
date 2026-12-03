@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { teamAccessIssue, teamClient, teamProject, teamReachable, teamSession, teamUser, teamWorkspace } from "./teamConnection";
 import type { CatalogMatch, ProductDetail, ProductRow } from "./types";
-import { getTeamProductSeo, listTeamProductSeo, teamProductSeoScope, type TeamSeoRecord } from "./teamProductSeo";
+import { getTeamProductSeo, listTeamProductSeo, overlayLocalProductDrafts, teamProductSeoScope, type TeamSeoRecord } from "./teamProductSeo";
 
 type CatalogFacts = {
   id: string | null;
@@ -26,6 +26,13 @@ const cache = <T>(scope: string, request: object) => invoke<T>("team_cache", { s
 const catalogRevision = (client: SupabaseClient, workspace: string) =>
   client.from("team_catalog_state").select("revision").eq("workspace_id", workspace).maybeSingle();
 let inFlight: { scope: string; promise: Promise<CatalogSnapshot | null> } | undefined;
+
+export async function readCachedTeamCatalog() {
+  if (!teamProject.value || !teamUser.value || !teamWorkspace.value || teamAccessIssue.value) return null;
+  const scope = scopeKey();
+  const saved = await cache<CatalogSnapshot | null>(scope, { action: "read", key: "catalog" });
+  return scope === scopeKey() && !teamAccessIssue.value ? saved : null;
+}
 
 export async function readOnlineTeamCatalogRevision(): Promise<number | null> {
   const scope = scopeKey();
@@ -120,8 +127,9 @@ export async function getTeamProduct(sku: string, knownSeo?: TeamSeoRecord) {
   ]);
   const detail = await invoke<ProductDetail>("get_team_product", { product, seoRecords: seo ? [seo] : [] });
   if (scope !== teamProductSeoScope()) throw new Error("Çalışma alanı değişti.");
-  return { ...detail, ideasoft_pushed_at: lastPush ?? detail.ideasoft_pushed_at, team_seo_scope: scope,
+  const selected = { ...detail, ideasoft_pushed_at: lastPush ?? detail.ideasoft_pushed_at, team_seo_scope: scope,
     team_catalog_revision: catalog.revision };
+  return overlayLocalProductDrafts(selected);
 }
 
 export async function getTeamProductJsonld(sku: string, scope: string) {

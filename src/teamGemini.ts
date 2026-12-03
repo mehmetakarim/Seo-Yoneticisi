@@ -1,7 +1,7 @@
 import { api } from "./api";
-import { refreshTeamCatalog } from "./teamCatalog";
-import { getTeamFunctionSession, teamAccessIssue, teamClient, teamProject, teamReachable, teamRestoring, teamSession, teamUser, teamWorkspace } from "./teamConnection";
-import { checkStorePageDraft } from "./teamStorePages";
+import { readCachedTeamCatalog } from "./teamCatalog";
+import { getAvailableTeamFunctionSession, getTeamFunctionSession, teamAccessIssue, teamClient, teamReachable, teamRestoring, teamSession, teamUser, teamWorkspace } from "./teamConnection";
+import { stageTeamPageDraft, teamStorePageScope } from "./teamStorePages";
 import type { StorePageDetail } from "./types";
 
 type GeminiConnection =
@@ -93,29 +93,21 @@ export async function previewTeamGeminiMeta() {
 
 export async function generateCatalogDraft(page: StorePageDetail) {
   if (!page.team_scope && !teamUser.value && !teamWorkspace.value && !teamRestoring.value) {
-    return api.generateStorePage(page.kind, page.remote_id);
+    return { page: await api.generateStorePage(page.kind, page.remote_id), local: null };
   }
 
-  const scope = () => JSON.stringify([teamProject.value, teamUser.value, teamWorkspace.value, "store-pages"]);
-  const client = teamClient.value;
-  const current = () => client === teamClient.value && page.team_scope === scope() && !!teamSession.value && !teamAccessIssue.value;
-  if (!page.team_scope || !current()) throw new Error("Ortak mağaza sayfasını yeniden açın.");
-  if (!await checkStorePageDraft(page)) throw new Error("Ortak sayfa taslağı doğrulanamadı.");
-
-  let products: string[] = [];
-  if (page.kind === "category" || page.kind === "brand") {
-    const snapshot = await refreshTeamCatalog();
-    if (!snapshot) throw new Error("Taslak üretmek için ortak ürün kataloğu okunamadı.");
-    const normalized = (value?: string | null) => value?.trim().toLocaleLowerCase("tr-TR") ?? "";
-    const name = normalized(page.name);
-    products = snapshot.products.filter(({ facts }) => page.kind === "category"
-      ? normalized(facts.category) === name || normalized(facts.main_category) === name
-      : normalized(facts.brand) === name).slice(0, 8).map(({ name }) => name);
-  }
-
-  if (!current()) throw new Error("Üretim sırasında çalışma alanı değişti.");
-  const session = getTeamFunctionSession();
-  const draft = await api.generateStorePage(page.kind, page.remote_id, { page, products, session });
-  if (!current()) throw new Error("Üretim sırasında çalışma alanı değişti.");
-  return draft;
+  const local = await stageTeamPageDraft(page, async () => {
+    let products: string[] = [];
+    if (page.kind === "category" || page.kind === "brand") {
+      const snapshot = await readCachedTeamCatalog();
+      const normalized = (value?: string | null) => value?.trim().toLocaleLowerCase("tr-TR") ?? "";
+      const name = normalized(page.name);
+      products = (snapshot?.products ?? []).filter(({ facts }) => page.kind === "category"
+        ? normalized(facts.category) === name || normalized(facts.main_category) === name
+        : normalized(facts.brand) === name).slice(0, 8).map(({ name }) => name);
+    }
+    if (page.team_scope !== teamStorePageScope() || teamAccessIssue.value) throw new Error("Üretim sırasında çalışma alanı değişti.");
+    return api.generateStorePage(page.kind, page.remote_id, { page, products, session: getAvailableTeamFunctionSession() });
+  });
+  return { page, local };
 }

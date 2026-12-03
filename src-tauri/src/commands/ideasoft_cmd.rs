@@ -260,6 +260,8 @@ pub async fn ideasoft_push(
     state: State<'_, AppState>,
     sku: String,
     parts: Vec<String>,
+    expected_id: i64,
+    expected: serde_json::Value,
 ) -> Result<ProductDetail, String> {
     let (domain, token, local) = {
         let conn = state.conn.lock().unwrap();
@@ -269,12 +271,21 @@ pub async fn ideasoft_push(
     if payload.as_object().map_or(true, |o| o.is_empty()) {
         return Err("Gönderilecek içerik yok — önce üretim yapın.".to_string());
     }
+    if payload != expected {
+        return Err("Yerel taslak değişti. Önizlemeyi yeniden açın.".into());
+    }
     let id = ideasoft_id_for(&state, &sku, &domain, &token).await?;
+    if id != expected_id {
+        return Err("Mağazadaki ürün değişti. Önizlemeyi yeniden açın.".into());
+    }
+    let remote = ideasoft::fetch_product(&domain, &token, id).await?;
+    if !remote.sku.trim().eq_ignore_ascii_case(sku.trim()) {
+        return Err("Mağazadaki ürün değişti. Önizlemeyi yeniden açın.".into());
+    }
     // IdeaSoft `detail.details`'in null olmasına izin vermiyor → eksik alt alanları uzaktakiyle doldur
     // (dokunulmayan taraf aynen korunur).
     let mut payload = payload;
     if payload.get("detail").is_some() {
-        let remote = ideasoft::fetch_product(&domain, &token, id).await?;
         ideasoft::fill_detail_from_remote(&mut payload, &remote);
     }
     ideasoft::push_product(&domain, &token, id, &payload).await?;

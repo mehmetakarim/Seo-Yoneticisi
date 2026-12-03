@@ -22,8 +22,9 @@ import { useStore } from "../../store";
 import { generateCatalogDraft } from "../../teamGemini";
 import { TeamStorePageWriteUnconfirmed, writeTeamIdeasoftPage } from "../../teamIdeasoft";
 import {
-  acceptTeamStorePageConflict, checkStorePageDraft, flushTeamStorePages, inspectTeamStorePageConflict,
-  queueTeamPageDraft, recordTeamStorePage, teamStorePageConflictHistory, teamStorePageScope, type TeamStorePageWriteTarget,
+  acceptTeamStorePageConflict, checkStorePageDraft, discardLocalTeamPageDraft, editLocalTeamPageDraft,
+  flushTeamStorePages, inspectTeamStorePageConflict, matchesLocalTeamPageBase, queueTeamPageDraft, readLocalTeamPageDraft,
+  recordTeamStorePage, teamStorePageConflictHistory, teamStorePageScope, type LocalStorePageDraft, type TeamStorePageWriteTarget,
 } from "../../teamStorePages";
 import type { StorePageDetail } from "../../types";
 import { TIP_AD, tanitimMetniVar } from "../../catalog";
@@ -36,6 +37,11 @@ const props = defineProps<{ kind: string }>();
 const store = useStore();
 
 const veri = computed(() => store.storePage);
+const sharedSelection = computed(() => {
+  const page = veri.value;
+  return page?.team_scope === teamStorePageScope() && page.kind === props.kind
+    ? `${page.team_scope}:${page.kind}:${page.remote_id}` : null;
+});
 const uretiliyor = ref(false);
 const gonderiliyor = ref(false);
 const kaydediliyor = ref(false);
@@ -66,7 +72,7 @@ function updateSharedPage(original: StorePageDetail, saved: StorePageDetail) {
 
 async function yayimla() {
   const page = veri.value;
-  if (!page || page.status !== 0 || writing.value || hasDraftConflict.value) return;
+  if (!page || page.status !== 0 || writing.value || hasDraftConflict.value || localDraft.value) return;
   yayimlaniyor.value = true;
   try {
     const target = await checkStorePageDraft(page);
@@ -95,9 +101,22 @@ const tAciklama = ref("");
 const tKelime = ref("");
 const tMetin = ref("");
 const draftChangedElsewhere = ref(false);
-const writing = computed(() => uretiliyor.value || gonderiliyor.value || yayimlaniyor.value || kaydediliyor.value);
-const hasDraftConflict = computed(() => Boolean(veri.value?.team_draft_conflict || draftChangedElsewhere.value));
-watch(hasDraftConflict, (blocked) => { if (blocked) yayimOnayi.value = false; });
+const localLoading = ref(false);
+const localDiscarding = ref(false);
+const inputValues = () => ({
+  draft_page_title: tBaslik.value, draft_meta_description: tAciklama.value,
+  draft_target_keyword: tKelime.value, draft_showcase: tMetin.value,
+});
+type LocalReview = {
+  selection: string; draft: LocalStorePageDraft; requested: ReturnType<typeof inputValues>; writes: Promise<boolean>;
+};
+const localReview = shallowRef<LocalReview | null>(null);
+const localDraft = computed(() => localReview.value?.selection === sharedSelection.value ? localReview.value.draft : null);
+const writing = computed(() => uretiliyor.value || gonderiliyor.value || yayimlaniyor.value || kaydediliyor.value
+  || localLoading.value || localDiscarding.value);
+const hasDraftConflict = computed(() => Boolean(veri.value?.team_draft_conflict || draftChangedElsewhere.value ||
+  (veri.value && localDraft.value && !matchesLocalTeamPageBase(veri.value, localDraft.value))));
+watch([hasDraftConflict, localDraft], ([blocked, local]) => { if (blocked || local) yayimOnayi.value = false; });
 
 /** Ürün kuralıyla aynı sınırlar (`validation::TITLE_MAX` / `DESC_MAX`). */
 const BASLIK_MAX = 60;
@@ -129,11 +148,8 @@ const conflictModal = shallowRef<{ mode: ConflictMode; page: StorePageDetail } |
 const conflictHistory = shallowRef<Awaited<ReturnType<typeof teamStorePageConflictHistory>>>([]);
 const conflictButton = ref<HTMLButtonElement | null>(null);
 const historyButton = ref<HTMLButtonElement | null>(null);
-const sharedSelection = computed(() => {
-  const page = veri.value;
-  return page?.team_scope === teamStorePageScope() && page.kind === props.kind ? `${page.kind}:${page.remote_id}` : null;
-});
 let historyRequest = 0;
+let localDraftRequest = 0;
 
 watch([sharedSelection, teamStorePageScope], () => {
   conflictModal.value = null;
@@ -142,6 +158,7 @@ watch([sharedSelection, teamStorePageScope], () => {
 }, { immediate: true });
 onBeforeUnmount(() => {
   historyRequest++;
+  localDraftRequest++;
   conflictModal.value = null;
 });
 
@@ -171,10 +188,14 @@ async function closeConflictModal() {
   trigger?.focus({ preventScroll: true });
 }
 
-function loadConflict(signal: AbortSignal) {
+async function loadConflict(signal: AbortSignal) {
   const pending = conflictModal.value;
   const page = veri.value;
   if (!pending || !page || !sharedSelection.value || !samePage(pending.page, page)) {
+    throw new Error("Seçili sayfa değişti. Karşılaştırmayı yeniden açın.");
+  }
+  await localReview.value?.writes;
+  if (conflictModal.value !== pending || !samePage(page, veri.value)) {
     throw new Error("Seçili sayfa değişti. Karşılaştırmayı yeniden açın.");
   }
   return inspectTeamStorePageConflict(page, draftEdits(draftBase ?? page), signal);
@@ -183,6 +204,7 @@ function loadConflict(signal: AbortSignal) {
 async function adoptSharedDraft(remote: StorePageDetail) {
   const modal = conflictModal.value;
   if (!modal || !sharedSelection.value || !samePage(remote, modal.page) || !samePage(remote, veri.value)) return;
+  localReview.value = null;
   loadDraft(remote);
   store.patchStorePage(remote);
   await refreshConflictHistory();
@@ -199,7 +221,7 @@ const kirli = computed(
       tKelime.value !== veri.value.draft_target_keyword ||
       tMetin.value !== veri.value.draft_showcase),
 );
-const taslakVar = computed(() => !!(tBaslik.value.trim() || tMetin.value.trim()));
+const taslakVar = computed(() => !!(tBaslik.value.trim() || tAciklama.value.trim() || tKelime.value.trim() || tMetin.value.trim()));
 
 /**
  * Seçim değişince ya da kayıt tazelenince yerel alanları doldur.
@@ -211,16 +233,28 @@ function matchesDraft(d: StorePageDetail) {
   return draftFields.every(({ key, input }) => input.value === (d[key] ?? ""));
 }
 
-function loadDraft(d: StorePageDetail | null) {
+function loadDraft(d: StorePageDetail | null, local?: LocalStorePageDraft) {
   draftBase = d;
-  tBaslik.value = d?.draft_page_title ?? "";
-  tAciklama.value = d?.draft_meta_description ?? "";
-  tKelime.value = d?.draft_target_keyword ?? "";
-  tMetin.value = d?.draft_showcase ?? "";
+  const text = local?.draft ?? d;
+  tBaslik.value = text?.draft_page_title ?? "";
+  tAciklama.value = text?.draft_meta_description ?? "";
+  tKelime.value = text?.draft_target_keyword ?? "";
+  tMetin.value = text?.draft_showcase ?? "";
   draftChangedElsewhere.value = false;
 }
 
+function showLocalDraft(page: StorePageDetail, draft: LocalStorePageDraft) {
+  const selection = sharedSelection.value;
+  if (!selection || !samePage(page, veri.value)) return;
+  loadDraft(veri.value, draft);
+  localReview.value = { selection, draft, requested: inputValues(), writes: Promise.resolve(true) };
+}
+
 watch(() => store.storePage, (d) => {
+  if (d && localDraft.value && draftBase && samePage(d, draftBase)) {
+    draftBase = d;
+    return;
+  }
   if (d?.team_scope && draftBase && samePage(d, draftBase) && !matchesDraft(draftBase) && !matchesDraft(d)) {
     if (d.revision !== draftBase.revision) draftChangedElsewhere.value = true;
     return;
@@ -228,32 +262,59 @@ watch(() => store.storePage, (d) => {
   loadDraft(d);
 }, { immediate: true });
 
+watch(sharedSelection, async (selection) => {
+  const request = ++localDraftRequest;
+  localReview.value = null;
+  const page = veri.value;
+  localLoading.value = Boolean(selection && page);
+  if (!selection || !page) return;
+  try {
+    const draft = await readLocalTeamPageDraft(page);
+    if (draft && request === localDraftRequest && sharedSelection.value === selection) showLocalDraft(page, draft);
+  } catch (error) {
+    if (request === localDraftRequest && sharedSelection.value === selection) store.toast(String(error), "error");
+  } finally {
+    if (request === localDraftRequest) localLoading.value = false;
+  }
+}, { immediate: true });
+
+watch([tBaslik, tAciklama, tKelime, tMetin], () => {
+  const view = localReview.value;
+  const page = veri.value;
+  if (!view || view.selection !== sharedSelection.value || !page) return;
+  const edits = inputValues();
+  if (draftFields.every(({ key }) => view.requested[key] === edits[key])) return;
+  view.requested = edits;
+  const write = view.writes.then(async (previous) => {
+    if (!previous) return false;
+    try {
+      view.draft = await editLocalTeamPageDraft(page, view.draft, edits);
+      return true;
+    } catch (error) {
+      if (localReview.value === view) store.toast(String(error), "error");
+      return false;
+    }
+  });
+  view.writes = write;
+});
+
 async function uret() {
   const page = veri.value;
   if (!page || writing.value || hasDraftConflict.value) return;
-  const current = () => {
-    const selected = veri.value;
-    return selected && samePage(page, selected) && (!page.team_scope ||
-      (page.team_scope === teamStorePageScope() && page.revision === selected.revision && !hasDraftConflict.value)) ? selected : null;
-  };
   uretiliyor.value = true;
   try {
-    const draft = await generateCatalogDraft(page);
-    const selected = current();
-    if (!selected) {
-      if (samePage(page, veri.value)) store.toast("Üretim sırasında ortak SEO taslağı değişti. Güncel sürümü inceleyin.", "info");
-      return;
+    if (await localReview.value?.writes === false || !samePage(page, veri.value) || hasDraftConflict.value) return;
+    const result = await generateCatalogDraft(page);
+    if (result.local) {
+      showLocalDraft(page, result.local);
+      store.toast("Taslak üretildi ve bu cihaza kaydedildi.", "ok");
+    } else {
+      if (samePage(page, veri.value)) {
+        loadDraft(result.page);
+        store.patchStorePage(result.page);
+      }
+      store.toast("Taslak üretildi. Göndermeden önce okuyun.", "ok");
     }
-    const saved = page.team_scope ? await queueTeamPageDraft(selected, {
-      draft_page_title: draft.draft_page_title, draft_meta_description: draft.draft_meta_description,
-      draft_target_keyword: draft.draft_target_keyword, draft_showcase: draft.draft_showcase, draft_model: draft.draft_model,
-    }) : draft;
-    if (current()) {
-      loadDraft(saved);
-      store.patchStorePage(saved);
-    }
-    if (page.team_scope) void flushTeamStorePages().then(() => store.loadStorePages(page.kind)).catch(console.warn);
-    store.toast("Taslak üretildi — göndermeden önce okuyun.", "ok");
   } catch (e) {
     store.toast(String(e), "error");
   } finally {
@@ -267,14 +328,18 @@ async function kaydet(): Promise<boolean> {
   kaydediliyor.value = true;
   try {
     if (page.team_scope) {
-      const saved = await queueTeamPageDraft(page, {
-        draft_page_title: tBaslik.value, draft_meta_description: tAciklama.value,
-        draft_target_keyword: tKelime.value, draft_showcase: tMetin.value,
-      });
-      if (veri.value === page) store.patchStorePage(saved);
+      const view = localReview.value?.selection === sharedSelection.value ? localReview.value : null;
+      if (await view?.writes === false || !samePage(page, veri.value) || hasDraftConflict.value) return false;
+      const saved = await queueTeamPageDraft(page, inputValues(), view?.draft);
+      const updateSelected = veri.value === page;
+      if (localReview.value === view) localReview.value = null;
+      if (updateSelected) {
+        loadDraft(saved);
+        store.patchStorePage(saved);
+      }
       store.toast("Taslak kaydedildi ve eşitleme kuyruğuna alındı.", "ok");
       void flushTeamStorePages().then(() => store.loadStorePages(page.kind)).catch(console.warn);
-      return true;
+      return updateSelected;
     }
     store.patchStorePage(
       await api.saveStorePageDraft(
@@ -296,6 +361,28 @@ async function kaydet(): Promise<boolean> {
   }
 }
 
+async function discardDraft() {
+  const page = veri.value;
+  const view = localReview.value;
+  if (!page || !view || !localDraft.value || writing.value) return;
+  localDiscarding.value = true;
+  try {
+    if (await view.writes === false || localReview.value !== view) return;
+    const { ask } = await import("@tauri-apps/plugin-dialog");
+    if (!await ask("Bu cihazdaki taslak silinsin mi?", { title: "Yerel taslağı sil", kind: "warning" })) return;
+    if (localReview.value !== view || !samePage(page, veri.value)) return;
+    await discardLocalTeamPageDraft(page, view.draft);
+    if (localReview.value === view) {
+      localReview.value = null;
+      loadDraft(veri.value);
+    }
+  } catch (error) {
+    store.toast(String(error), "error");
+  } finally {
+    localDiscarding.value = false;
+  }
+}
+
 /**
  * 🔴 Mağazayı değiştiren tek düğme — ve bilerek tek tek, toplu değil (kullanıcı kısıtı).
  * Kaydedilmemiş değişiklik varsa önce kaydediliyor: yoksa ekranda görünen metin ile
@@ -306,7 +393,7 @@ async function gonder() {
   if (!page || writing.value || hasDraftConflict.value) return;
   gonderiliyor.value = true;
   try {
-    if (kirli.value && !(await kaydet())) return;
+    if ((kirli.value || localDraft.value) && !(await kaydet())) return;
     const latest = veri.value;
     if (!latest || latest.kind !== page.kind || latest.remote_id !== page.remote_id || latest.team_scope !== page.team_scope) return;
     const target = await checkStorePageDraft(latest);
@@ -382,7 +469,8 @@ const yayinTarihi = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeS
             <span class="gonderildi">GSC takibi başladı · {{ yayinTarihi.format(new Date(veri.published_at)) }}</span>
           </template>
         </div>
-        <button v-if="veri.status === 0" type="button" class="primary-action publish-action" :disabled="writing || hasDraftConflict" @click="yayimOnayi = true">
+        <button v-if="veri.status === 0" type="button" class="primary-action publish-action"
+          :disabled="writing || hasDraftConflict || !!localDraft" @click="yayimOnayi = true">
           <Icon name="upload" :size="15" /> Yayımla
         </button>
       </div>
@@ -403,7 +491,7 @@ const yayinTarihi = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeS
         </button>
       </div>
 
-      <SeoCard icon="type" title="Sayfa SEO" :model="veri.draft_model" stack>
+      <SeoCard icon="type" title="Sayfa SEO" :model="localDraft?.draft.draft_model ?? veri.draft_model" stack>
       <!-- Üretimin dayanağı. Boşsa bunu SÖYLÜYORUZ; sessizce zayıf metin üretmek,
            üretmemekten kötü. -->
       <div class="dayanak">
@@ -472,13 +560,17 @@ const yayinTarihi = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeS
         Taslak metin <b>doğrulanmadı</b>. Sayısal iddialar engelleniyor ama diğer bilgiler
         kontrol edilemiyor — göndermeden önce okuyun.
       </p>
+      <div v-if="localDraft" class="local-draft-note">
+        <span role="status">Yerel taslak · Kaydettiğinizde ekiple eşitlenir</span>
+        <button type="button" class="secondary-action" :disabled="writing" @click="discardDraft">Taslağı sil</button>
+      </div>
 
       <template #actions>
         <button class="primary-action" :disabled="writing || hasDraftConflict" @click="uret">
           <Icon name="sparkles" :size="14" :class="{ spin: uretiliyor }" />
           {{ uretiliyor ? "Üretiliyor…" : taslakVar ? "Yeniden üret" : "Taslak üret" }}
         </button>
-        <button class="secondary-action" :disabled="!kirli || writing || hasDraftConflict" @click="kaydet">Taslağı kaydet</button>
+        <button class="secondary-action" :disabled="(!kirli && !localDraft) || writing || hasDraftConflict" @click="kaydet">Taslağı kaydet</button>
         <button class="secondary-action" :disabled="!taslakVar || writing || hasDraftConflict" @click="gonder">
           <Icon name="upload" :size="14" />
           {{ gonderiliyor ? "Gönderiliyor…" : "Mağazaya gönder" }}
@@ -501,7 +593,7 @@ const yayinTarihi = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeS
           <p class="publish-note">Kayıt, IdeaSoft’taki mevcut içeriğiyle mağazada görünür olacak.</p>
           <template #footer>
             <button type="button" class="secondary-action" :disabled="yayimlaniyor" @click="yayimOnayi = false">Vazgeç</button>
-            <button type="button" class="primary-action" :disabled="yayimlaniyor || hasDraftConflict" @click="yayimla">
+            <button type="button" class="primary-action" :disabled="yayimlaniyor || hasDraftConflict || !!localDraft" @click="yayimla">
               <Icon :name="yayimlaniyor ? 'loader' : 'upload'" :size="15" :class="{ spin: yayimlaniyor }" />
               {{ yayimlaniyor ? "Yayımlanıyor…" : "Yayımla" }}
             </button>
@@ -522,6 +614,16 @@ const yayinTarihi = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeS
 </template>
 
 <style scoped>
+.local-draft-note {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--c-mid);
+  font-size: 12px;
+}
 .detay {
   flex: 1;
   overflow-y: auto;

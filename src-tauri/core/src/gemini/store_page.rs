@@ -171,14 +171,9 @@ pub fn violations(g: &GeneratedStorePage) -> u32 {
     n
 }
 
-enum StorePageTransport<'a> {
-    Direct(&'a str),
-    Workspace(&'a WorkspaceGemini),
-}
-
 async fn call_model(
-    client: &reqwest::Client,
-    transport: &StorePageTransport<'_>,
+    client: &GenerationClient,
+    transport: &GenerationTransport<'_>,
     model: &str,
     prompt: &str,
     kind: &str,
@@ -193,12 +188,9 @@ async fn call_model(
             "temperature": 0.6
         }
     });
-    let inner = match transport {
-        StorePageTransport::Direct(key) => post_generate(client, key, model, &body, chain).await,
-        StorePageTransport::Workspace(connection) => post_workspace_generate(client, connection, model, &body, chain).await,
-    }?;
+    let inner = transport.send(client, model, &body, chain).await?;
     serde_json::from_str::<GeneratedStorePage>(&inner)
-        .map_err(|e| (false, format!("Üretilen JSON okunamadı: {e}")))
+        .map_err(|_| (true, "Gemini sayfa taslağı beklenen biçimde dönmedi.".into()))
 }
 
 /// Mağaza sayfası için meta + tanıtım metni üretir.
@@ -211,11 +203,7 @@ pub async fn generate_store_page(
     ctx: &StorePageContext<'_>,
     chain: &ChainCtx<'_>,
 ) -> Result<Produced<GeneratedStorePage>, String> {
-    let key = api_key.trim();
-    if key.is_empty() {
-        return Err("Gemini API anahtarı ayarlı değil. Ayarlar'dan ekleyin.".to_string());
-    }
-    generate_with(StorePageTransport::Direct(key), ctx, chain).await
+    generate_with(GenerationTransport::direct(api_key)?, ctx, chain).await
 }
 
 pub async fn generate_team_store_page(
@@ -223,19 +211,15 @@ pub async fn generate_team_store_page(
     ctx: &StorePageContext<'_>,
     chain: &ChainCtx<'_>,
 ) -> Result<Produced<GeneratedStorePage>, String> {
-    generate_with(StorePageTransport::Workspace(connection), ctx, chain).await
+    generate_with(GenerationTransport::Workspace(connection), ctx, chain).await
 }
 
 async fn generate_with(
-    transport: StorePageTransport<'_>,
+    transport: GenerationTransport<'_>,
     ctx: &StorePageContext<'_>,
     chain: &ChainCtx<'_>,
 ) -> Result<Produced<GeneratedStorePage>, String> {
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(60))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .map_err(|e| format!("HTTP istemcisi oluşturulamadı: {e}"))?;
+    let client = transport.client(60)?;
 
     let prompt = build_prompt(ctx);
     let mut last_err = String::from("Bilinmeyen hata");

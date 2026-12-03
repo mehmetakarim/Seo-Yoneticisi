@@ -157,6 +157,7 @@ pub fn run() {
             commands::sync_store_pages,
             commands::local_health,
             commands::remote_health,
+            commands::device_gemini_health,
             commands::get_store_page,
             commands::create_store_page,
             commands::publish_store_page,

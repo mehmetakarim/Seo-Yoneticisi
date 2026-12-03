@@ -1,4 +1,5 @@
-import { teamUser, type TeamFunctionSession } from "./teamConnection";
+import { teamAccessIssue, teamProject, teamRestoring, teamUser, teamWorkspace, type TeamFunctionSession } from "./teamConnection";
+import { readCachedTeamCatalog } from "./teamCatalog";
 import { teamQuotes } from "./teamQuotes";
 import { teamContacts, type ContactDraft } from "./teamContacts";
 import type { TeamTodayInputs } from "./teamToday";
@@ -101,8 +102,23 @@ export const api = {
   gscSnapshotWindow: (measurementScope: string, sharedWindowEnd?: string) =>
     invoke<[string, string] | null>("gsc_snapshot_window", { measurementScope, sharedWindowEnd }),
   getOpportunityCache: () => invoke<OpportunityReport | null>("get_opportunity_cache"),
-  suggestEolSuccessor: (url: string) =>
-    invoke<SuccessorSuggestion>("suggest_eol_successor", { url }),
+  async suggestEolSuccessor(url: string) {
+    if (!teamUser.value && !teamWorkspace.value && !teamRestoring.value) {
+      return invoke<SuccessorSuggestion>("suggest_eol_successor", { url });
+    }
+    const scope = () => JSON.stringify([teamProject.value, teamUser.value, teamWorkspace.value]);
+    const initialScope = scope();
+    const snapshot = await readCachedTeamCatalog();
+    if (initialScope !== scope() || teamAccessIssue.value) throw new Error("Çalışma alanı değişti.");
+    if (!snapshot) throw new Error("Halef önermek için önce ortak ürün kataloğunu açın.");
+    const sharedCatalog = snapshot.products.flatMap(({ sku, name, facts }) => {
+      const address = facts.url?.trim();
+      return address ? [[sku, name, address]] : [];
+    });
+    const result = await invoke<SuccessorSuggestion>("suggest_eol_successor", { url, sharedCatalog });
+    if (initialScope !== scope() || teamAccessIssue.value) throw new Error("Çalışma alanı değişti.");
+    return result;
+  },
   syncIdeasoftCatalog: () => invoke<CatalogSyncResult>("sync_ideasoft_catalog"),
   /** ⚠️ Yalnızca SATIŞTAKİ (feed) ürünlerde arar — bkz. search_live_products. */
   searchLiveProducts: (term: string) =>
@@ -152,8 +168,8 @@ export const api = {
     invoke<string>("test_and_save_ideasoft_connection", { domain, token }),
   ideasoftPreview: (sku: string, parts: string[]) =>
     invoke<IdeasoftPreview>("ideasoft_preview", { sku, parts }),
-  ideasoftPush: (sku: string, parts: string[]) =>
-    invoke<ProductDetail>("ideasoft_push", { sku, parts }),
+  ideasoftPush: (sku: string, parts: string[], expectedId: number, expected: Record<string, unknown>) =>
+    invoke<ProductDetail>("ideasoft_push", { sku, parts, expectedId, expected }),
   ideasoftPullKeyword: (sku: string) =>
     invoke<IdeasoftPull>("ideasoft_pull_keyword", { sku }),
   needsSetup: () => invoke<boolean>("needs_setup"),
@@ -188,6 +204,7 @@ export const api = {
   localHealth: () => invoke<HealthCheck[]>("local_health"),
   /** Ucuz ağ kontrolleri: token geçerli mi, model listesi erişilebilir mi. */
   remoteHealth: () => invoke<HealthCheck[]>("remote_health"),
+  deviceGeminiHealth: () => invoke<HealthCheck>("device_gemini_health"),
   getStorePage: (kind: string, id: number) =>
     invoke<StorePageDetail>("get_store_page", { kind, id }),
   listStorePages: (kind: string, fetchedAt?: string) =>
@@ -195,7 +212,7 @@ export const api = {
   createStorePage: (kind: string, draft: NewStorePage) =>
     invoke<StorePageDetail>("create_store_page", { kind, draft }),
   /** Meta + tanıtım metni üretir; yalnızca taslağa yazar, mağazaya dokunmaz. */
-  generateStorePage: (kind: string, id: number, shared?: { page: StorePageDetail; session: TeamFunctionSession; products: string[] }) =>
+  generateStorePage: (kind: string, id: number, shared?: { page: StorePageDetail; session: TeamFunctionSession | null; products: string[] }) =>
     invoke<StorePageDetail>("generate_store_page", { kind, id, shared }),
   saveStorePageDraft: (
     kind: string, id: number, pageTitle: string, metaDescription: string,

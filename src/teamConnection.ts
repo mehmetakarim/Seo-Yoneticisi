@@ -45,6 +45,14 @@ export function getTeamFunctionSession(): TeamFunctionSession {
   return { project: connection.url, workspace, publishable_key: connection.key, access_token: session.access_token };
 }
 
+export function getAvailableTeamFunctionSession(): TeamFunctionSession | null {
+  try {
+    return getTeamFunctionSession();
+  } catch {
+    return null;
+  }
+}
+
 function sessionProfile(): string {
   const existing = localStorage.getItem(profileKey);
   if (existing && /^[\da-f-]{36}$/i.test(existing)) return existing;

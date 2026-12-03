@@ -8,7 +8,7 @@ import { createServer } from "vite";
 const project = "https://catalog.example.test";
 const workspace = "11111111-1111-4111-8111-111111111111";
 const user = "22222222-2222-4222-8222-222222222222";
-const product = (sku, name, quantity) => ({ sku, name, facts: { quantity } });
+const product = (sku, name, quantity) => ({ sku, name, facts: { quantity, url: `https://store.example.test/${sku}` } });
 let vite, connection, useStore;
 
 before(async () => {
@@ -30,6 +30,7 @@ function fixture(t) {
   let saved = { revision: remote.revision, products: structuredClone(remote.products) };
   const requests = [];
   const commands = [];
+  const generationInputs = [];
   const client = createClient(project, "test-project-key", {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     global: {
@@ -73,6 +74,10 @@ function fixture(t) {
             seo_revision: 9,
           };
         }
+        if (command === "suggest_eol_successor") {
+          generationInputs.push(args);
+          return { sku: "A", name: "İlk ad", url: "https://store.example.test/A" };
+        }
         assert.fail(`Unexpected command ${command}`);
       },
     },
@@ -100,8 +105,18 @@ function fixture(t) {
     sku: "A", name: "İlk ad", quantity: 3, draft_title: "Kaydedilmemiş meta",
     tech_source_text: "Kaydedilmemiş teknik metin", seo_revision: 2, team_catalog_revision: 4,
   };
-  return { remote, requests, commands, store };
+  return { remote, requests, commands, generationInputs, store };
 }
+
+test("Gemini successor suggestions use the cached workspace products without Supabase", async (t) => {
+  const { store, requests, generationInputs } = fixture(t);
+  const url = "https://store.example.test/old";
+  connection.teamReachable.value = false;
+  await store.suggestSuccessor(url);
+  assert.deepEqual(generationInputs, [{ url, sharedCatalog: [["A", "İlk ad", "https://store.example.test/A"]] }]);
+  assert.deepEqual(requests, []);
+  assert.equal(store.successors[url].sku, "A");
+});
 
 test("unchanged catalogue revision does not read rows or the SQLite cache", async (t) => {
   const { store, requests, commands } = fixture(t);

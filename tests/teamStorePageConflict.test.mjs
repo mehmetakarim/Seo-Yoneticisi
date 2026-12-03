@@ -9,7 +9,7 @@ const workspace = "10000000-0000-4000-8000-000000000001";
 const user = "20000000-0000-4000-8000-000000000001";
 const scope = JSON.stringify([project, user, workspace, "store-pages"]);
 const remoteId = 71;
-let vite, connection, pages;
+let vite, connection, pages, gemini;
 
 before(async () => {
   vite = await createServer({
@@ -18,6 +18,7 @@ before(async () => {
   });
   connection = await vite.ssrLoadModule("/src/teamConnection.ts");
   pages = await vite.ssrLoadModule("/src/teamStorePages.ts");
+  gemini = await vite.ssrLoadModule("/src/teamGemini.ts");
 });
 after(async () => { await vite?.close(); });
 
@@ -45,6 +46,8 @@ function fixture(t, kind = "category", hasDrafts = true) {
   } }, status: 200, reads: 0, beforeRead: null };
   const writes = [];
   const history = [];
+  const generated = [];
+  let localDraft = null;
   let cachedRows = [];
   const testClient = createClient(project, "test-key", {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -69,19 +72,43 @@ function fixture(t, kind = "category", hasDrafts = true) {
   });
   const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
   Object.defineProperty(globalThis, "window", { configurable: true, value: { __TAURI_INTERNALS__: {
-    invoke: async (command, { scope: actualScope, request }) => {
+    invoke: async (command, args) => {
+      if (command === "generate_store_page") {
+        generated.push(structuredClone(args));
+        return { ...page, draft_page_title: "Gemini başlığı", draft_meta_description: "Gemini açıklaması", draft_model: "gemini-test" };
+      }
+      const { scope: actualScope, request } = args;
       assert.equal(command, "team_cache");
+      if (request.key === "catalog") {
+        assert.equal(actualScope, JSON.stringify([project, user, workspace, "catalog"]));
+        return { revision: 3, products: [{ name: "Mağaza ürünü", facts: { category: page.name, brand: page.name } }] };
+      }
       assert.equal(actualScope, scope);
       switch (request.action) {
         case "pending": return structuredClone(operations);
         case "read":
           if (request.key === kind) return structuredClone(cachedRows);
+          if (request.key === "can-edit") return true;
+          if (request.key === `store-page-draft:${id}`) return structuredClone(localDraft);
           assert.equal(request.key, `store-page-conflict:${id}`);
           return structuredClone(history);
         case "write":
           if (request.key === kind) cachedRows = structuredClone(request.data);
           else assert.ok(["available", "can-edit"].includes(request.key));
           return null;
+        case "replace_local_seo_draft":
+          assert.equal(request.part, "store-page");
+          assert.equal(request.target, id);
+          assert.deepEqual(request.expected, localDraft);
+          localDraft = structuredClone(request.draft);
+          return true;
+        case "promote_local_seo_draft":
+          assert.equal(request.part, "store-page");
+          assert.equal(request.target, id);
+          assert.deepEqual(request.draft, localDraft);
+          operations.push({ id: request.id, contact: structuredClone(request.contact), payload: structuredClone(request.payload), conflict: null });
+          localDraft = null;
+          return true;
         case "resolve_store_page_conflict": {
           writes.push(structuredClone(request));
           assert.equal(request.kind, kind);
@@ -89,8 +116,10 @@ function fixture(t, kind = "category", hasDrafts = true) {
           assert.equal(request.remote.id, id);
           const matching = operations.filter((op) => op.contact.id === id && !("facts" in op.payload));
           if (JSON.stringify(matching.map((op) => op.id)) !== JSON.stringify(request.expected_ids)) return false;
+          assert.deepEqual(request.local_draft ?? null, localDraft);
           const local = structuredClone(matching.at(-1)?.contact ?? request.remote);
-          Object.assign(local, request.unsaved);
+          Object.assign(local, localDraft?.draft, request.unsaved);
+          localDraft = null;
           history.unshift({ saved_at: "2026-11-25T10:00:00Z", local, remote: request.remote, operations: matching });
           for (const index of matching.map((op) => operations.indexOf(op)).reverse()) operations.splice(index, 1);
           return true;
@@ -113,7 +142,7 @@ function fixture(t, kind = "category", hasDrafts = true) {
     if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
     else Reflect.deleteProperty(globalThis, "window");
   });
-  return { page, operations, draft, central, writes };
+  return { page, operations, draft, central, writes, generated };
 }
 
 test("compares and archives only the targeted draft queue and keeps a receipt and another kind", async (t) => {
@@ -204,4 +233,44 @@ test("keeps the newer snapshot when overlapping lists finish in reverse order", 
   assert.equal((await older)[0].revision, 6);
   connection.teamReachable.value = false;
   assert.equal((await pages.listTeamStorePages(page.kind))[0].revision, 6);
+});
+
+test("category, brand and blog generation stage locally and promote edited content only on Save", async (t) => {
+  for (const kind of ["category", "brand", "blog"]) await t.test(kind, async (t) => {
+    const { page, operations, central, generated } = fixture(t, kind, false);
+    connection.teamReachable.value = false;
+    const { local } = await gemini.generateCatalogDraft(page);
+    assert.equal(generated.length, 1);
+    assert.equal(generated[0].shared.session, null);
+    assert.deepEqual(generated[0].shared.products, kind === "blog" ? [] : ["Mağaza ürünü"]);
+    assert.equal(central.reads, 0);
+    assert.deepEqual(operations, []);
+    assert.deepEqual(await pages.readLocalTeamPageDraft({ ...page }), local);
+    assert.equal(page.draft_page_title, "Cihazdaki son başlık");
+    const edited = await pages.editLocalTeamPageDraft(page, local, { ...local.draft, draft_page_title: "Düzenlenen başlık" });
+    const { draft_at, ...approved } = edited.draft;
+    const saved = await pages.queueTeamPageDraft(page, approved, edited);
+    assert.equal(operations.length, 1);
+    assert.equal(operations[0].payload.expected_revision, page.revision);
+    assert.equal(saved.draft_page_title, "Düzenlenen başlık");
+    assert.equal(saved.draft_model, "gemini-test");
+    assert.equal(await pages.readLocalTeamPageDraft(page), null);
+  });
+});
+
+test("archives a staged draft if the shared draft changes while it awaits approval", async (t) => {
+  const { page, operations, central } = fixture(t, "category", false);
+  connection.teamReachable.value = false;
+  const { local } = await gemini.generateCatalogDraft(page);
+  connection.teamReachable.value = true;
+  await pages.listTeamStorePages(page.kind);
+  await assert.rejects(pages.queueTeamPageDraft(page, local.draft, local), /sürüm çakışması/);
+  assert.equal(operations.length, 0);
+  assert.deepEqual(await pages.readLocalTeamPageDraft(page), local);
+  const review = await pages.inspectTeamStorePageConflict(page);
+  assert.equal(review.local.draft_page_title, "Gemini başlığı");
+  assert.equal(review.remote.revision, central.row.revision);
+  assert.equal((await pages.acceptTeamStorePageConflict(review)).draft_page_title, central.row.details.draft_page_title);
+  assert.equal((await pages.teamStorePageConflictHistory(page))[0].local.draft_model, "gemini-test");
+  assert.equal(await pages.readLocalTeamPageDraft(page), null);
 });

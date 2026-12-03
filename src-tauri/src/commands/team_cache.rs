@@ -13,6 +13,15 @@ pub struct QuoteConflictRetry {
     payload: Value,
 }
 
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LocalSeoDraftPart {
+    ProductMeta,
+    ProductDetails,
+    ProductTech,
+    StorePage,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case", tag = "action")]
 pub enum CacheRequest {
@@ -28,6 +37,20 @@ pub enum CacheRequest {
         contacts: Vec<Value>,
     },
     Queue {
+        id: String,
+        contact: Value,
+        payload: Value,
+    },
+    ReplaceLocalSeoDraft {
+        part: LocalSeoDraftPart,
+        target: String,
+        expected: Value,
+        draft: Value,
+    },
+    PromoteLocalSeoDraft {
+        part: LocalSeoDraftPart,
+        target: String,
+        draft: Value,
         id: String,
         contact: Value,
         payload: Value,
@@ -81,6 +104,7 @@ pub enum CacheRequest {
         expected_ids: Vec<String>,
         remote: Value,
         unsaved: Value,
+        local_draft: Option<Value>,
     },
     QuoteConflictHistory {
         quote_id: String,
@@ -159,12 +183,24 @@ fn run(conn: &mut Connection, scope: &str, request: CacheRequest) -> rusqlite::R
             contact,
             payload,
         } => {
-            conn.execute(
-                "INSERT INTO outbox (scope, id, contact, payload) VALUES (?1, ?2, ?3, ?4)",
-                params![scope, id, contact.to_string(), payload.to_string()],
-            )?;
+            enqueue_operation(conn, scope, &id, &contact, &payload)?;
             Ok(Value::Null)
         }
+        CacheRequest::ReplaceLocalSeoDraft {
+            part,
+            target,
+            expected,
+            draft,
+        } => replace_local_seo_draft(conn, scope, part, &target, &expected, &draft).map(Value::Bool),
+        CacheRequest::PromoteLocalSeoDraft {
+            part,
+            target,
+            draft,
+            id,
+            contact,
+            payload,
+        } => promote_local_seo_draft(conn, scope, part, &target, &draft, &id, &contact, &payload)
+            .map(Value::Bool),
         CacheRequest::Pending => {
             let mut stmt = conn.prepare(
                 "SELECT id, contact, payload, conflict FROM outbox WHERE scope = ?1 ORDER BY seq",
@@ -250,6 +286,7 @@ fn run(conn: &mut Connection, scope: &str, request: CacheRequest) -> rusqlite::R
             expected_ids,
             remote,
             unsaved,
+            local_draft,
         } => resolve_store_page_conflict(
             conn,
             scope,
@@ -258,6 +295,7 @@ fn run(conn: &mut Connection, scope: &str, request: CacheRequest) -> rusqlite::R
             &expected_ids,
             &remote,
             &unsaved,
+            local_draft.as_ref(),
         )
         .map(Value::Bool),
         CacheRequest::QuoteConflictHistory { quote_id } => {
@@ -656,6 +694,105 @@ fn resolve_product_seo_conflict(
     Ok(true)
 }
 
+fn store_page_target(target: &str) -> Option<(&str, u64)> {
+    let (kind, remote_id) = target.split_once(':')?;
+    let id = remote_id.parse::<u64>().ok()?;
+    (matches!(kind, "category" | "brand" | "blog") && id > 0 && id.to_string() == remote_id)
+        .then_some((kind, id))
+}
+
+fn local_seo_draft_target(scope: &str, part: LocalSeoDraftPart, target: &str) -> Option<(String, String)> {
+    let [project, user, workspace, namespace] = serde_json::from_str::<[String; 4]>(scope).ok()?;
+    if [project.as_str(), user.as_str(), workspace.as_str(), target].iter().any(|value| value.trim().is_empty()) {
+        return None;
+    }
+    let slot = match (namespace.as_str(), part) {
+        ("product-seo", LocalSeoDraftPart::ProductMeta) => "product-meta-draft",
+        ("product-seo", LocalSeoDraftPart::ProductDetails) => "product-details-draft",
+        ("product-seo", LocalSeoDraftPart::ProductTech) => "product-tech-draft",
+        ("store-pages", LocalSeoDraftPart::StorePage) => {
+            store_page_target(target)?;
+            "store-page-draft"
+        }
+        _ => return None,
+    };
+    Some((workspace, format!("{slot}:{target}")))
+}
+
+fn replace_local_seo_draft(
+    conn: &mut Connection,
+    scope: &str,
+    part: LocalSeoDraftPart,
+    target: &str,
+    expected: &Value,
+    draft: &Value,
+) -> rusqlite::Result<bool> {
+    let Some((_, key)) = local_seo_draft_target(scope, part, target) else {
+        return Ok(false);
+    };
+    if !(draft.is_object() || draft.is_null()) {
+        return Ok(false);
+    }
+    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    if &read_cache(&tx, scope, &key)? != expected {
+        return Ok(false);
+    }
+    if draft.is_null() {
+        tx.execute("DELETE FROM cache WHERE scope = ?1 AND key = ?2", params![scope, key])?;
+    } else {
+        upsert(&tx, scope, &key, draft)?;
+    }
+    tx.commit()?;
+    Ok(true)
+}
+
+fn promote_local_seo_draft(
+    conn: &mut Connection,
+    scope: &str,
+    part: LocalSeoDraftPart,
+    target: &str,
+    draft: &Value,
+    id: &str,
+    contact: &Value,
+    payload: &Value,
+) -> rusqlite::Result<bool> {
+    let Some((workspace, key)) = local_seo_draft_target(scope, part, target) else {
+        return Ok(false);
+    };
+    if id.trim().is_empty()
+        || !draft.is_object()
+        || contact["id"].as_str() != Some(target)
+        || payload["target_workspace"].as_str() != Some(workspace.as_str())
+        || payload["operation_id"].as_str() != Some(id)
+    {
+        return Ok(false);
+    }
+    let matches_target = if let LocalSeoDraftPart::StorePage = part {
+        store_page_target(target).is_some_and(|(kind, id)| {
+            contact["kind"].as_str() == Some(kind) && contact["remote_id"].as_u64() == Some(id)
+                && payload["target_kind"].as_str() == Some(kind) && payload["target_id"].as_u64() == Some(id)
+        })
+    } else {
+        contact["sku"].as_str() == Some(target) && payload["target_sku"].as_str() == Some(target)
+    };
+    if !matches_target {
+        return Ok(false);
+    }
+
+    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    if &read_cache(&tx, scope, &key)? != draft {
+        return Ok(false);
+    }
+    if enqueue_operation(&tx, scope, id, contact, payload)? != 1 {
+        return Ok(false);
+    }
+    if tx.execute("DELETE FROM cache WHERE scope = ?1 AND key = ?2", params![scope, key])? != 1 {
+        return Ok(false);
+    }
+    tx.commit()?;
+    Ok(true)
+}
+
 fn resolve_store_page_conflict(
     conn: &mut Connection,
     scope: &str,
@@ -664,6 +801,7 @@ fn resolve_store_page_conflict(
     expected_ids: &[String],
     remote: &Value,
     unsaved: &Value,
+    local_draft: Option<&Value>,
 ) -> rusqlite::Result<bool> {
     let Ok([project, user, workspace, namespace]) = serde_json::from_str::<[String; 4]>(scope)
     else {
@@ -703,12 +841,20 @@ fn resolve_store_page_conflict(
     }
 
     let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let local_key = format!("store-page-draft:{record_id}");
+    if &read_cache(&tx, scope, &local_key)? != local_draft.unwrap_or(&Value::Null) {
+        return Ok(false);
+    }
+    let local_changes = local_draft.and_then(|draft| draft["draft"].as_object());
+    if local_draft.is_some() && local_changes.is_none() {
+        return Ok(false);
+    }
     let operations = record_outbox_operations(&tx, scope, &record_id, true)?;
     let current_ids = operations
         .iter()
         .filter_map(|operation| operation["id"].as_str());
     if !current_ids.eq(expected_ids.iter().map(String::as_str))
-        || (operations.is_empty() && unsaved.is_empty())
+        || (operations.is_empty() && unsaved.is_empty() && local_changes.is_none())
         || (!operations.is_empty()
             && !operations
                 .iter()
@@ -748,10 +894,20 @@ fn resolve_store_page_conflict(
         .map(|operation| &operation["contact"])
         .unwrap_or(remote)
         .clone();
-    local
+    let local_fields = local
         .as_object_mut()
-        .ok_or(rusqlite::Error::InvalidQuery)?
-        .extend(unsaved.clone());
+        .ok_or(rusqlite::Error::InvalidQuery)?;
+    if let Some(changes) = local_changes {
+        for field in [
+            "draft_page_title", "draft_meta_description", "draft_target_keyword",
+            "draft_showcase", "draft_model", "draft_at",
+        ] {
+            if let Some(text) = changes.get(field).and_then(Value::as_str) {
+                local_fields.insert(field.to_owned(), Value::String(text.to_owned()));
+            }
+        }
+    }
+    local_fields.extend(unsaved.clone());
     let recovery_key = format!("store-page-conflict:{record_id}");
     let mut recovery = match read_cache(&tx, scope, &recovery_key)? {
         Value::Null => Vec::new(),
@@ -765,6 +921,11 @@ fn resolve_store_page_conflict(
     );
     upsert(&tx, scope, &recovery_key, &Value::Array(recovery))?;
     upsert(&tx, scope, kind, &Value::Array(pages))?;
+    if local_draft.is_some()
+        && tx.execute("DELETE FROM cache WHERE scope = ?1 AND key = ?2", params![scope, local_key])? != 1
+    {
+        return Ok(false);
+    }
     for operation_id in expected_ids {
         let removed = tx.execute(
             "DELETE FROM outbox WHERE scope = ?1 AND id = ?2",
@@ -883,13 +1044,23 @@ fn resolve_quote_conflict(
         params![scope, quote_id],
     )?;
     if let Some(retry) = retry {
-        tx.execute(
-            "INSERT INTO outbox (scope, id, contact, payload) VALUES (?1, ?2, ?3, ?4)",
-            params![scope, retry.id, retry.contact.to_string(), retry.payload.to_string()],
-        )?;
+        enqueue_operation(&tx, scope, &retry.id, &retry.contact, &retry.payload)?;
     }
     tx.commit()?;
     Ok(true)
+}
+
+fn enqueue_operation(
+    conn: &Connection,
+    scope: &str,
+    id: &str,
+    contact: &Value,
+    payload: &Value,
+) -> rusqlite::Result<usize> {
+    conn.execute(
+        "INSERT INTO outbox (scope, id, contact, payload) VALUES (?1, ?2, ?3, ?4)",
+        params![scope, id, contact.to_string(), payload.to_string()],
+    )
 }
 
 fn read_cache(conn: &Connection, scope: &str, key: &str) -> rusqlite::Result<Value> {
@@ -1376,6 +1547,30 @@ fn review_store_page_test(
 
 #[cfg(test)]
 #[test]
+fn store_page_conflict_archives_only_the_reviewed_device_draft() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    let scope = STORE_PAGE_SCOPE;
+    let key = "store-page-draft:brand:3";
+    let remote = store_page_record("brand", 3, 2, "Shared title", scope);
+    let draft = json!({ "base": {}, "draft": { "draft_page_title": "Device title", "draft_model": "gemini-test" } });
+    run(&mut conn, scope, CacheRequest::Write { key: key.into(), data: draft.clone() }).unwrap();
+    let resolve = |expected: &Value| serde_json::from_value(json!({
+        "action": "resolve_store_page_conflict", "kind": "brand", "remote_id": 3,
+        "expected_ids": [], "remote": remote, "unsaved": {}, "local_draft": expected,
+    })).unwrap();
+
+    assert_eq!(run(&mut conn, scope, resolve(&json!({}))).unwrap(), json!(false));
+    assert_eq!(read_cache(&conn, scope, key).unwrap(), draft);
+    assert_eq!(run(&mut conn, scope, resolve(&draft)).unwrap(), json!(true));
+    assert_eq!(read_cache(&conn, scope, key).unwrap(), Value::Null);
+    let archive = read_cache(&conn, scope, "store-page-conflict:brand:3").unwrap();
+    assert_eq!(archive[0]["local"]["draft_page_title"], "Device title");
+    assert_eq!(archive[0]["local"]["draft_model"], "gemini-test");
+    assert_eq!(archive[0]["remote"]["draft_page_title"], "Shared title");
+}
+
+#[cfg(test)]
+#[test]
 fn store_page_conflict_keeps_facts_and_receipts_separate_from_the_ordered_draft_archive() {
     let mut conn = Connection::open_in_memory().unwrap();
     let scope = STORE_PAGE_SCOPE;
@@ -1578,6 +1773,76 @@ fn store_page_conflict_rolls_back_if_a_reviewed_draft_cannot_be_removed() {
 #[cfg(test)]
 fn product_seo_record(sku: &str, revision: u64, title: &str) -> Value {
     json!({ "id": sku, "sku": sku, "revision": revision, "draft": { "draft_title": title } })
+}
+
+#[cfg(test)]
+#[test]
+fn replacing_product_meta_draft_checks_expected_value() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    let scope = PRODUCT_SEO_SCOPE;
+    let key = "product-meta-draft:SKU";
+    let original = json!({ "changes": { "draft_title": "Original" } });
+    let edited = json!({ "changes": { "draft_title": "Edited" } });
+    let replace = |conn: &mut Connection, expected: &Value, draft: &Value| {
+        let request = serde_json::from_value(json!({
+            "action": "replace_local_seo_draft", "part": "product-meta", "target": "SKU", "expected": expected, "draft": draft,
+        })).unwrap();
+        run(conn, scope, request).unwrap()
+    };
+
+    assert_eq!(replace(&mut conn, &Value::Null, &original), true);
+    assert_eq!(replace(&mut conn, &original, &edited), true);
+    assert_eq!(replace(&mut conn, &original, &Value::Null), false);
+    assert_eq!(read_cache(&conn, scope, key).unwrap(), edited);
+    assert_eq!(replace(&mut conn, &edited, &Value::Null), true);
+    assert_eq!(read_cache(&conn, scope, key).unwrap(), Value::Null);
+}
+
+#[cfg(test)]
+#[test]
+fn promoting_product_meta_draft_moves_only_the_exact_draft_into_the_outbox() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    let scope = PRODUCT_SEO_SCOPE;
+    let other_scope = r#"["project","other-user","other-workspace","product-seo"]"#;
+    let key = "product-meta-draft:SKU";
+    let changes = json!({ "draft_title": "Local meta", "meta_status": "done" });
+    let draft = json!({ "changes": { "draft_title": "Local meta" } });
+    let contact = json!({ "id": "SKU", "sku": "SKU", "revision": 2, "draft": changes });
+    let payload = json!({
+        "target_workspace": "workspace", "operation_id": "op", "target_sku": "SKU",
+        "expected_revision": 1, "changes": changes,
+    });
+    let request = |expected: &Value| {
+        serde_json::from_value(json!({
+            "action": "promote_local_seo_draft", "part": "product-meta", "target": "SKU", "draft": expected,
+            "id": "op", "contact": contact, "payload": payload,
+        })).unwrap()
+    };
+
+    for draft_scope in [scope, other_scope] {
+        run(&mut conn, draft_scope, CacheRequest::Write { key: key.into(), data: draft.clone() }).unwrap();
+    }
+    assert_eq!(run(&mut conn, scope, request(&json!({}))).unwrap(), false);
+    assert_eq!(run(&mut conn, other_scope, request(&draft)).unwrap(), false);
+    assert_eq!(run(&mut conn, scope, CacheRequest::Pending).unwrap(), json!([]));
+
+    conn.execute_batch(
+        "CREATE TRIGGER protect_meta_draft BEFORE DELETE ON cache
+         BEGIN SELECT RAISE(ABORT, 'draft could not be removed'); END;",
+    ).unwrap();
+    assert!(run(&mut conn, scope, request(&draft)).is_err());
+    assert_eq!(run(&mut conn, scope, CacheRequest::Pending).unwrap(), json!([]));
+    assert_eq!(read_cache(&conn, scope, key).unwrap(), draft);
+    conn.execute_batch("DROP TRIGGER protect_meta_draft;").unwrap();
+
+    assert_eq!(run(&mut conn, scope, request(&draft)).unwrap(), true);
+    assert_eq!(run(&mut conn, scope, request(&draft)).unwrap(), false);
+    assert_eq!(read_cache(&conn, scope, key).unwrap(), Value::Null);
+    assert_eq!(read_cache(&conn, other_scope, key).unwrap(), draft);
+    assert_eq!(
+        run(&mut conn, scope, CacheRequest::Pending).unwrap(),
+        json!([{ "id": "op", "contact": contact, "payload": payload, "conflict": null }])
+    );
 }
 
 #[cfg(test)]

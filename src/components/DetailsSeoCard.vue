@@ -14,6 +14,8 @@ const props = defineProps<{
   detailsHtml: string;
   keyword: string;
   detailsDone: boolean;
+  localDraft: boolean;
+  locked: boolean;
   badge: MetaBadge;
   imageCount: number;
   conflicted?: boolean;
@@ -26,6 +28,7 @@ const props = defineProps<{
 const histOpen = ref(false);
 
 const store = useStore();
+const canComplete = computed(() => props.detailsDone || store.canCompleteProductDraft("details"));
 
 // Faz 7: en az 3 galeri görseli yoksa üretim engellenir.
 const imageGateOk = computed(() => props.imageCount >= 3);
@@ -37,10 +40,10 @@ const genTip = computed(() =>
     : `En az 3 görsel gerekli — şu an ${props.imageCount}/4`,
 );
 
-const badgeStyle = computed(() => ({
-  background: `var(--badge-${props.badge}-bg)`,
-  color: `var(--badge-${props.badge}-c)`,
-}));
+const badgeStyle = computed(() => {
+  const variant = props.localDraft ? "bekliyor" : props.badge;
+  return { background: `var(--badge-${variant}-bg)`, color: `var(--badge-${variant}-c)` };
+});
 
 const words = computed(() => wordCount(props.detailsHtml));
 const hasContent = computed(() => !!props.detailsHtml && props.detailsHtml.trim().length > 0);
@@ -94,7 +97,7 @@ function genDetails() {
     icon="fileText"
     title="Açıklama SEO"
     sub="Ürün detay sayfası uzun içeriği"
-    :badge-label="BADGE_LABEL[badge]"
+    :badge-label="localDraft ? 'Yerel taslak' : BADGE_LABEL[badge]"
     :badge-style="badgeStyle"
     :model="model"
   >
@@ -111,7 +114,7 @@ function genDetails() {
 
     <div class="preview om-scroll">
       <iframe v-if="hasContent && store.detail?.team_seo_scope" class="shared-html-preview" sandbox=""
-        title="Ortak ürün açıklaması"
+        :title="localDraft ? 'Yerel ürün açıklaması taslağı' : 'Ortak ürün açıklaması'"
         :srcdoc="`<meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; img-src https:; style-src 'unsafe-inline'&quot;><meta charset=&quot;utf-8&quot;><style>body{font:14px system-ui;margin:12px;color:#242424;background:#fff}</style>${detailsHtml}`"></iframe>
       <div v-else-if="hasContent" class="seo-html-preview" v-html="safeHtml"></div>
       <div v-else class="preview-empty">
@@ -159,6 +162,14 @@ function genDetails() {
       İçerik boş değil
     </div>
 
+    <div v-if="localDraft" class="local-draft">
+      <span role="status">{{ canComplete
+        ? "IdeaSoft’ta doğrulandı. Tamamlandığında ekiple eşitlenir."
+        : "Tamamlamadan önce IdeaSoft’a gönderin." }}</span>
+      <button type="button" class="link" :disabled="locked"
+        @click="store.detail && store.discardProductDraft(store.detail, 'details')">Taslağı sil</button>
+    </div>
+
     <div v-if="history.length" class="hist-line">
       <button type="button" class="link" :aria-expanded="histOpen" @click="histOpen = !histOpen">
         Önceki sürümler ({{ history.length }})
@@ -168,7 +179,7 @@ function genDetails() {
       v-if="histOpen && history.length && !conflicted"
       :items="history.map((v) => ({ at: v.at, summary: `${v.words} kelime`, model: v.model }))"
       noun="açıklama"
-      @restore="store.restoreDetailsVersion($event)"
+      @restore="!locked && store.restoreDetailsVersion($event)"
     />
 
     <template #actions>
@@ -177,7 +188,7 @@ function genDetails() {
         <button
           class="gen"
           :class="{ busy: store.generatingDetails }"
-          :disabled="conflicted || store.generatingDetails || !imageGateOk"
+          :disabled="locked || !imageGateOk"
           @click="genDetails"
         >
           <Icon :name="store.generatingDetails ? 'loader' : 'sparkles'" :size="15" :stroke-width="store.generatingDetails ? 2.2 : 1.9" :class="{ spin: store.generatingDetails }" />
@@ -187,15 +198,16 @@ function genDetails() {
       <button
         v-if="store.productIdeasoftAvailable"
         class="is-push"
-        :disabled="conflicted || store.ideasoftBusy"
-        title="Bu kartın içeriğini IdeaSoft'a gönder"
+        :disabled="locked || !hasContent"
+        title="Bu kartın içeriğini IdeaSoft’a gönder"
         @click="store.openIdeasoftPreview(['details'])"
       >
         <Icon name="upload" :size="14" />
         IdeaSoft'a Gönder
       </button>
       <div style="flex:1"></div>
-      <button class="done" :class="{ active: detailsDone }" :disabled="conflicted || store.generatingDetails" @click="store.toggleDetailsDone()">
+      <button class="done" :class="{ active: detailsDone }" :disabled="locked || !canComplete"
+        :title="!canComplete ? 'Önce IdeaSoft’a gönderin' : undefined" @click="store.toggleDetailsDone()">
         <Icon name="badgeCheck" :size="15" :stroke-width="2.2" />
         {{ detailsDone ? "Açıklama tamamlandı ✓" : "Açıklamayı Tamamlandı işaretle" }}
       </button>
@@ -439,5 +451,9 @@ function genDetails() {
 }
 .done:hover {
   filter: brightness(0.98);
+}
+.done:disabled {
+  opacity: .55;
+  cursor: default;
 }
 </style>

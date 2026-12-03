@@ -37,6 +37,13 @@ export interface ProductRow {
 
 export interface ProductDetail {
   catalog_only?: boolean;
+  ideasoft_verification?: {
+    scope: string;
+    parts: Partial<Record<"meta" | "details" | "tech", string>>;
+  };
+  local_meta_draft?: boolean;
+  local_details_draft?: boolean;
+  local_tech_draft?: boolean;
   seo_revision?: number | null;
   team_seo_scope?: string;
   team_catalog_revision?: number;

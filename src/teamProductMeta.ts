@@ -1,16 +1,15 @@
 import { invoke } from "@tauri-apps/api/core";
-import { getTeamFunctionSession } from "./teamConnection";
-import type { TeamSeoRecord } from "./teamProductSeo";
+import { getAvailableTeamFunctionSession } from "./teamConnection";
 import type { ProductDetail } from "./types";
 
-export function generateTeamProductMeta(product: ProductDetail, record: TeamSeoRecord | null) {
+export function generateTeamProductMeta(product: ProductDetail, draft: Record<string, unknown>) {
   return invoke<Record<string, unknown>>("generate_shared_product_meta", {
     product: { name: product.name, brand: product.brand, category: product.category, main_category: product.main_category },
-    draft: record?.draft ?? {},
-    session: getTeamFunctionSession(),
+    draft,
+    session: getAvailableTeamFunctionSession(),
   });
 }
 
-export function restoreTeamProductMeta(record: TeamSeoRecord, index: number) {
-  return invoke<Record<string, unknown>>("restore_shared_product_meta", { draft: record.draft, index });
+export function restoreTeamProductMeta(draft: Record<string, unknown>, index: number) {
+  return invoke<Record<string, unknown>>("restore_shared_product_meta", { draft, index });
 }

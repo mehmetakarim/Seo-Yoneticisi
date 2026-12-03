@@ -24,7 +24,7 @@ pub use details::{
     generate_details, generate_details_scratch, generate_product_details, generate_team_product_details,
     has_rewritable_content, optimize_details,
 };
-pub use meta::{generate_meta, generate_team_meta, GeneratedMeta};
+pub use meta::{generate_meta, generate_team_meta, generate_team_meta_with_device_key, GeneratedMeta};
 pub use store_page::{
     build_prompt as store_page_prompt, generate_store_page, generate_team_store_page,
     verify_no_invented_numbers, GeneratedStorePage, StorePageContext,
@@ -88,18 +88,24 @@ pub const DEFAULT_MODEL_CHAIN: &[&str] = &[
 /// durdu — oysa "bu model artık yok" tam da sıradakini denemek için sebep.
 fn classify_error(code: u16, text: &str, model: &str) -> (bool, String) {
     // Anahtar/yetki hataları her modelde aynı sonucu verir → zinciri gezmek zaman kaybı.
-    if code == 400 && text.contains("API_KEY_INVALID") {
+    if code == 401
+        || (code == 400
+            && ["API_KEY_INVALID", "API_KEY_EXPIRED", "API_KEY_SERVICE_BLOCKED"]
+                .iter()
+                .any(|reason| text.contains(reason)))
+    {
         return (false, "Gemini API anahtarı geçersiz.".to_string());
     }
     if code == 403 {
-        return (
-            false,
-            format!("Gemini erişimi reddedildi (HTTP 403): {}", short(text)),
-        );
+        return (false, "Gemini cihaz anahtarının erişimini reddetti (HTTP 403).".to_string());
+    }
+    if code == 402 {
+        return (false, "Gemini faturalandırma ayarlarını kontrol edin (HTTP 402).".to_string());
     }
     match code {
-        429 | 503 => (true, format!("{model} kotası/limiti doldu (HTTP {code}).")),
-        500 => (true, format!("{model} geçici sunucu hatası (HTTP 500).")),
+        408 | 504 => (true, format!("{model} Gemini isteği zaman aşımına uğradı (HTTP {code}).")),
+        429 => (true, format!("{model} kota veya istek sınırına ulaştı (HTTP 429).")),
+        500..=599 => (true, format!("{model} geçici olarak kullanılamıyor (HTTP {code}).")),
         404 => (
             true,
             format!("{model} artık mevcut değil (HTTP 404) — emekliye ayrılmış olabilir."),
@@ -109,10 +115,7 @@ fn classify_error(code: u16, text: &str, model: &str) -> (bool, String) {
         // veriyor ve bu tam olarak modele özgü bir durum — burada durmak, düzelttiğimiz
         // hatanın aynısını üretirdi. Bedeli: gerçekten bozuk bir istekte zincir boşuna
         // gezilir; bunu telafi etmek için çağıran, son hatayı mesaja ekliyor.
-        _ => (
-            true,
-            format!("Gemini hatası (HTTP {code}): {}", short(text)),
-        ),
+        _ => (true, format!("{model} Gemini isteğini kabul etmedi (HTTP {code}).")),
     }
 }
 
@@ -175,6 +178,79 @@ impl WorkspaceGemini {
     }
 }
 
+enum GenerationTransport<'a> {
+    Direct(&'a str),
+    Workspace(&'a WorkspaceGemini),
+}
+
+const GENERATION_BUDGET: std::time::Duration = std::time::Duration::from_secs(150);
+const GENERATION_DEADLINE_MESSAGE: &str = "Gemini model zinciri için ayrılan toplam süre doldu.";
+
+struct GenerationClient {
+    http: reqwest::Client,
+    deadline: tokio::time::Instant,
+}
+
+impl GenerationClient {
+    async fn within_budget<T>(
+        &self,
+        model: &str,
+        chain: &ChainCtx<'_>,
+        attempt: impl std::future::Future<Output = Result<T, (bool, String)>>,
+    ) -> Result<T, (bool, String)> {
+        if tokio::time::Instant::now() >= self.deadline {
+            return Err((false, GENERATION_DEADLINE_MESSAGE.to_owned()));
+        }
+        match tokio::time::timeout_at(self.deadline, attempt).await {
+            Ok(result) => result,
+            Err(_) => {
+                chain.kaydet(model, 0, false);
+                Err((false, GENERATION_DEADLINE_MESSAGE.to_owned()))
+            }
+        }
+    }
+}
+
+impl<'a> GenerationTransport<'a> {
+    fn direct(key: &'a str) -> Result<Self, String> {
+        let key = key.trim();
+        if key.is_empty() {
+            return Err("Gemini API anahtarı ayarlı değil. Ayarlar'dan ekleyin.".into());
+        }
+        Ok(Self::Direct(key))
+    }
+
+    fn client(&self, direct_timeout_seconds: u64) -> Result<GenerationClient, String> {
+        let timeout_seconds = match self {
+            Self::Direct(_) => direct_timeout_seconds,
+            // Üyelik ve Vault kontrolleri, Google'ın 45 saniyelik süresinden önce yapılır.
+            Self::Workspace(_) => 75,
+        };
+        let http = reqwest::Client::builder()
+            .connect_timeout(std::time::Duration::from_secs(12))
+            .timeout(std::time::Duration::from_secs(timeout_seconds))
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .map_err(|_| "Gemini HTTP istemcisi oluşturulamadı.".to_owned())?;
+        Ok(GenerationClient { http, deadline: tokio::time::Instant::now() + GENERATION_BUDGET })
+    }
+
+    async fn send(
+        &self,
+        client: &GenerationClient,
+        model: &str,
+        body: &serde_json::Value,
+        chain: &ChainCtx<'_>,
+    ) -> Result<String, (bool, String)> {
+        client.within_budget(model, chain, async {
+            match self {
+                Self::Direct(key) => post_generate(&client.http, key, model, body, chain).await,
+                Self::Workspace(connection) => post_workspace_generate(&client.http, connection, model, body, chain).await,
+            }
+        }).await
+    }
+}
+
 fn valid_workspace_model(model: &str) -> bool {
     let suffix = model.strip_prefix("gemini-").or_else(|| model.strip_prefix("gemma-"));
     suffix.is_some_and(|suffix| {
@@ -206,17 +282,18 @@ pub(crate) async fn post_workspace_generate(
         .header("apikey", &connection.publishable_key)
         .bearer_auth(&connection.access_token)
         .json(&serde_json::json!({ "workspace": connection.workspace, "operation": "generate", "model": model, "request": body }))
-        .send().await.map_err(|_| {
+        .send().await.map_err(|error| {
             chain.kaydet(model, 0, false);
-            (false, "Ortak Gemini servisine ulaşılamadı. Bağlantıyı kontrol edip yeniden deneyin.".to_string())
+            let message = if error.is_timeout() {
+                "Ortak Gemini isteği zaman aşımına uğradı. Yeniden deneyin."
+            } else {
+                "Ortak Gemini servisine ulaşılamadı. Bağlantıyı kontrol edip yeniden deneyin."
+            };
+            (retryable_request_timeout(&error), message.to_string())
         })?;
     let status = response.status();
     if status.is_success() {
-        chain.kaydet(model, status.as_u16(), true);
-        let data: serde_json::Value = response.json().await
-            .map_err(|_| (false, "Ortak Gemini yanıtı okunamadı.".to_string()))?;
-        return data["candidates"][0]["content"]["parts"][0]["text"].as_str().map(str::to_owned)
-            .ok_or_else(|| (false, "Ortak Gemini metin yanıtı üretmedi.".to_string()));
+        return read_generation_response(response, model, chain).await;
     }
 
     #[derive(Deserialize)]
@@ -228,20 +305,43 @@ pub(crate) async fn post_workspace_generate(
     let failure = response.json::<FunctionError>().await.ok();
     let upstream = failure.as_ref().and_then(|e| e.upstream_status).unwrap_or(0);
     chain.kaydet(model, upstream, false);
-    let retry = failure.as_ref().and_then(|e| e.retry_with_another_model).unwrap_or(false);
-    let message = match failure.as_ref().map(|e| e.error.as_str()) {
+    let error = failure.as_ref().map(|e| e.error.as_str());
+    let retry = match error {
+        Some("gemini_timeout" | "invalid_gemini_response" | "gemini_rate_limited") => true,
+        // Eski Edge sürümü, Google yanıtını beklerken süre dolduğunda upstream kodu göndermiyor.
+        Some("gemini_unavailable") => matches!(upstream, 0 | 408 | 429 | 500..=599),
+        Some("sign_in_required" | "integration_access_denied" | "gemini_credentials_rejected" |
+            "gemini_not_configured" | "invalid_configuration" | "gemini_credentials_store_unavailable" |
+            "gemini_prompt_blocked" | "request_too_large") => false,
+        None => matches!(status.as_u16(), 408 | 429 | 500..=599),
+        _ => failure.as_ref().and_then(|e| e.retry_with_another_model).unwrap_or(false),
+    };
+    let message = match error {
         Some("sign_in_required") => "Ekip oturumu doğrulanamadı. Sistem → Ekip'ten oturumu kontrol edin.".into(),
         Some("integration_access_denied") => "Ortak Gemini üretimi için çalışma alanında düzenleme yetkisi gerekli.".into(),
         Some("gemini_not_configured" | "invalid_configuration") => "Bu çalışma alanı için ortak Gemini bağlantısı hazır değil.".into(),
+        Some("gemini_credentials_store_unavailable") => "Ortak Gemini ayarlarına ulaşılamadı.".into(),
         Some("gemini_credentials_rejected") => "Gemini sunucudaki ortak anahtarı reddetti.".into(),
         Some("gemini_model_not_allowed") => format!("{model} ortak çalışma alanında etkin değil."),
         Some("gemini_model_unavailable") => format!("{model} Gemini'de artık kullanılabilir değil."),
         Some("gemini_rate_limited") => format!("{model} Gemini kota sınırına ulaştı."),
+        Some("gemini_timeout") => format!("{model} Gemini yanıtı zaman aşımına uğradı."),
+        Some("gemini_unavailable") if matches!(upstream, 408 | 504) => {
+            format!("{model} Gemini yanıtı zaman aşımına uğradı.")
+        }
+        Some("gemini_unavailable") if upstream == 402 => "Gemini faturalandırma ayarlarını kontrol edin (HTTP 402).".into(),
+        Some("invalid_gemini_response") => "Gemini yanıtı okunamadı.".into(),
+        Some("gemini_unavailable") if upstream >= 500 => {
+            format!("Gemini geçici olarak kullanılamıyor (HTTP {upstream}).")
+        }
+        Some("gemini_unavailable") => "Ortak Gemini üzerinden Google yanıtı alınamadı.".into(),
         Some("gemini_prompt_blocked") => "Gemini bu taslağın üretimini engelledi.".into(),
         Some("gemini_request_rejected") => format!("{model} taslak üretme isteğini kabul etmedi."),
         Some("request_too_large") => "Bu sayfanın üretim bağlamı çok büyük.".into(),
         _ if status.as_u16() == 401 => "Ekip oturumu doğrulanamadı. Sistem → Ekip'ten oturumu kontrol edin.".into(),
+        _ if status.as_u16() == 403 => "Ortak Gemini üretimine erişim reddedildi.".into(),
         _ if status.as_u16() == 404 => "Ortak Gemini servisi bu Supabase projesinde henüz kurulu değil.".into(),
+        _ if matches!(status.as_u16(), 408 | 504) => format!("Ortak Gemini isteği zaman aşımına uğradı (HTTP {}).", status.as_u16()),
         _ => format!("Ortak Gemini isteği tamamlanamadı (HTTP {}).", status.as_u16()),
     };
     Err((retry, message))
@@ -282,8 +382,7 @@ pub struct Produced<T> {
 /// kullanılırsa sayı eksik kalır. Eksik sayıyı "kalan hak" diye sunmak yanlış güven verir.
 pub struct CallRecord<'a> {
     pub model: &'a str,
-    /// HTTP durum kodu. **0 = istek hiç gitmedi** (ağ hatası) — kotadan düşmez, ama
-    /// "denendi mi?" sorusunun cevabı olduğu için yine kaydedilir.
+    /// Sağlayıcı HTTP durum kodu. 0 olduğunda Gemini'nin isteği alıp almadığı doğrulanamadı.
     pub http_code: u16,
     pub ok: bool,
 }
@@ -363,35 +462,85 @@ async fn post_generate(
     chain: &ChainCtx<'_>,
 ) -> Result<String, (bool, String)> {
     let url = format!("{API_BASE}/{model}:generateContent");
-    let resp = match client.post(&url).query(&[("key", api_key)]).json(body).send().await {
+    let key = gemini_key_header(api_key).map_err(|message| (false, message))?;
+    let resp = match client.post(&url).header("x-goog-api-key", key).json(body).send().await {
         Ok(r) => r,
         Err(e) => {
-            // İstek hiç gitmedi: kotadan düşmez ama denendi. `http_code = 0`.
+            // HTTP yanıtı alınamadı. Zaman aşımında Gemini isteği almış olabilir.
             chain.kaydet(model, 0, false);
-            return Err((false, format!("İstek gönderilemedi: {e}")));
+            return Err((retryable_request_timeout(&e), direct_gemini_network_error(&e)));
         }
     };
     let status = resp.status();
-    let text = resp.text().await.unwrap_or_default();
-    chain.kaydet(model, status.as_u16(), status.is_success());
-
-    if !status.is_success() {
-        return Err(classify_error(status.as_u16(), &text, model));
+    if status.is_success() {
+        return read_generation_response(resp, model, chain).await;
     }
-    let v: serde_json::Value =
-        serde_json::from_str(&text).map_err(|e| (false, format!("Yanıt çözümlenemedi: {e}")))?;
-    v["candidates"][0]["content"]["parts"][0]["text"]
-        .as_str()
-        .map(|s| s.to_string())
-        .ok_or_else(|| (false, format!("Beklenmeyen yanıt biçimi: {}", short(&text))))
+    let body = resp.text().await.unwrap_or_default();
+    chain.kaydet(model, status.as_u16(), false);
+    Err(classify_error(status.as_u16(), &body, model))
 }
 
-fn short(s: &str) -> String {
-    let t = s.trim();
-    if t.len() > 240 {
-        format!("{}…", &t[..240])
+async fn read_generation_response(
+    response: reqwest::Response,
+    model: &str,
+    chain: &ChainCtx<'_>,
+) -> Result<String, (bool, String)> {
+    let status = response.status().as_u16();
+    let result = match response.json::<serde_json::Value>().await {
+        Ok(data) => generated_text(&data),
+        Err(error) if error.is_decode() => Err((true, "Gemini yanıtı okunamadı.".to_owned())),
+        Err(error) => Err((retryable_request_timeout(&error), direct_gemini_network_error(&error))),
+    };
+    chain.kaydet(model, status, result.is_ok());
+    result
+}
+
+fn generated_text(data: &serde_json::Value) -> Result<String, (bool, String)> {
+    let candidate = &data["candidates"][0];
+    match candidate["finishReason"].as_str() {
+        Some("SAFETY" | "BLOCKLIST" | "PROHIBITED_CONTENT" | "SPII" | "RECITATION") => {
+            return Err((false, "Gemini bu taslağın üretimini engelledi.".into()));
+        }
+        Some("MAX_TOKENS") => {
+            return Err((true, "Gemini yanıtı tamamlanmadan çıktı sınırına ulaştı.".into()));
+        }
+        _ => {}
+    }
+    if data["promptFeedback"]["blockReason"].as_str().is_some_and(|reason| !reason.is_empty()) {
+        return Err((false, "Gemini bu taslağın üretimini engelledi.".into()));
+    }
+    let mut output = String::new();
+    if let Some(parts) = candidate["content"]["parts"].as_array() {
+        for part in parts {
+            if part["thought"].as_bool() != Some(true) {
+                if let Some(text) = part["text"].as_str() {
+                    output.push_str(text);
+                }
+            }
+        }
+    }
+    if output.trim().is_empty() {
+        return Err((true, "Gemini metin yanıtı üretmedi.".into()));
+    }
+    Ok(output)
+}
+
+fn retryable_request_timeout(error: &reqwest::Error) -> bool {
+    error.is_timeout() && !error.is_connect()
+}
+
+fn gemini_key_header(api_key: &str) -> Result<reqwest::header::HeaderValue, String> {
+    let mut key = reqwest::header::HeaderValue::from_str(api_key)
+        .map_err(|_| "Gemini API anahtarı geçersiz.".to_string())?;
+    key.set_sensitive(true);
+    Ok(key)
+}
+
+fn direct_gemini_network_error(error: &reqwest::Error) -> String {
+    if error.is_timeout() {
+        "Gemini yanıtı beklenirken zaman aşımı oluştu. Yeniden deneyin.".to_string()
     } else {
-        t.to_string()
+        "Bu cihaz Gemini'ye ulaşamadı. İnternet bağlantınızı kontrol edip yeniden deneyin.".to_string()
     }
 }
 
@@ -408,15 +557,16 @@ pub async fn test_key(api_key: &str) -> Result<String, String> {
     }
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(20))
+        .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|e| format!("HTTP istemcisi oluşturulamadı: {e}"))?;
     // models listesini çekerek anahtarı doğrula (üretim tüketmez)
-    let url = format!("{API_BASE}?key={key}");
     let resp = client
-        .get(&url)
+        .get(API_BASE)
+        .header("x-goog-api-key", gemini_key_header(key)?)
         .send()
         .await
-        .map_err(|e| format!("Gemini'ye ulaşılamadı: {e}"))?;
+        .map_err(|error| direct_gemini_network_error(&error))?;
     if resp.status().is_success() {
         Ok("Anahtar geçerli · Gemini bağlantısı doğrulandı.".to_string())
     } else if resp.status().as_u16() == 400 || resp.status().as_u16() == 403 {
@@ -446,24 +596,29 @@ pub async fn list_models(api_key: &str) -> Result<Vec<String>, String> {
     }
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(20))
+        .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|e| format!("HTTP istemcisi oluşturulamadı: {e}"))?;
 
+    let key = gemini_key_header(key)?;
     let mut out: Vec<String> = Vec::new();
     let mut sayfa: Option<String> = None;
     // Uç nokta sayfalı; tek sayfa okumak listeyi sessizce eksik gösterirdi.
     loop {
-        let mut req = client.get(API_BASE).query(&[("key", key), ("pageSize", "200")]);
+        let mut req = client
+            .get(API_BASE)
+            .header("x-goog-api-key", key.clone())
+            .query(&[("pageSize", "200")]);
         if let Some(t) = &sayfa {
             req = req.query(&[("pageToken", t.as_str())]);
         }
-        let resp = req.send().await.map_err(|e| format!("Gemini'ye ulaşılamadı: {e}"))?;
+        let resp = req.send().await.map_err(|error| direct_gemini_network_error(&error))?;
         let status = resp.status();
         let text = resp.text().await.unwrap_or_default();
         if !status.is_success() {
             return Err(match status.as_u16() {
                 400 | 403 => "Anahtar reddedildi · geçersiz veya yetkisiz.".to_string(),
-                c => format!("Model listesi alınamadı (HTTP {c}): {}", short(&text)),
+                c => format!("Gemini model listesi alınamadı (HTTP {c})."),
             });
         }
         let v: serde_json::Value =
@@ -510,10 +665,8 @@ pub async fn probe_model(
     if key.is_empty() {
         return Err("Gemini API anahtarı ayarlı değil.".to_string());
     }
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(30))
-        .build()
-        .map_err(|e| format!("HTTP istemcisi oluşturulamadı: {e}"))?;
+    let transport = GenerationTransport::Direct(key);
+    let client = transport.client(30)?;
 
     let body = serde_json::json!({
         "system_instruction": { "parts": [{ "text": "Yalnızca istenen JSON'u döndür." }] },
@@ -529,7 +682,7 @@ pub async fn probe_model(
         }
     });
 
-    match post_generate(&client, key, model, &body, chain).await {
+    match transport.send(&client, model, &body, chain).await {
         Ok(inner) => {
             // Şemaya uyan bir JSON dönmeli; dönmüyorsa model bu biçimi kaldırmıyor demektir.
             serde_json::from_str::<serde_json::Value>(&inner)
@@ -544,6 +697,60 @@ pub async fn probe_model(
 mod tests {
     //! Zincir ve anahtar doğrulama testleri — modüller arası ortak davranış.
     use super::*;
+
+    #[tokio::test]
+    async fn temporarily_failed_model_can_yield_to_the_next_attempt() {
+        let client = GenerationClient {
+            http: reqwest::Client::new(),
+            deadline: tokio::time::Instant::now() + std::time::Duration::from_secs(5),
+        };
+        let chain = ChainCtx::defaults();
+        let result: Result<(), _> = client.within_budget("gemini-first", &chain, async {
+            Err(classify_error(408, "", "gemini-first"))
+        }).await;
+        let error = result.unwrap_err();
+        assert!(error.0 && error.1.contains("zaman aşımı"));
+        assert_eq!(
+            client.within_budget("gemini-next", &chain, async { Ok("sonraki yanıt") }).await,
+            Ok("sonraki yanıt")
+        );
+    }
+
+    #[tokio::test]
+    async fn model_chain_budget_cancels_waiting_and_does_not_start_another_attempt() {
+        let log = std::sync::Mutex::new(Vec::new());
+        let record = |call: CallRecord<'_>| log.lock().unwrap().push((call.model.to_owned(), call.http_code));
+        let chain = ChainCtx::defaults().with_log(&record);
+        let client = GenerationClient {
+            http: reqwest::Client::new(),
+            deadline: tokio::time::Instant::now() + std::time::Duration::from_millis(150),
+        };
+        let timeout: Result<(), _> = client.within_budget("gemini-first", &chain, std::future::pending()).await;
+        assert_eq!(timeout, Err((false, GENERATION_DEADLINE_MESSAGE.to_owned())));
+        assert_eq!(*log.lock().unwrap(), [("gemini-first".to_owned(), 0)]);
+        let skipped: Result<(), _> = client.within_budget("gemini-next", &chain, async {
+            panic!("expired model chain polled another request")
+        }).await;
+        assert_eq!(skipped, timeout);
+    }
+
+    #[test]
+    fn model_output_joins_text_and_keeps_policy_blocks_terminal() {
+        let output = serde_json::json!({ "candidates": [{ "content": { "parts": [
+            { "thought": true, "text": "ignored" }, { "text": "A" }, { "text": "B" },
+        ] } }] });
+        assert_eq!(generated_text(&output), Ok("AB".to_owned()));
+        assert!(generated_text(&serde_json::json!({})).unwrap_err().0);
+        assert!(generated_text(&serde_json::json!({
+            "candidates": [{ "finishReason": "MAX_TOKENS" }],
+        })).unwrap_err().0);
+        assert!(!generated_text(&serde_json::json!({
+            "promptFeedback": { "blockReason": "SAFETY" },
+        })).unwrap_err().0);
+        assert!(classify_error(408, "", "gemini-first").0);
+        assert!(!classify_error(402, "", "gemini-first").0);
+        assert!(!classify_error(400, "API_KEY_EXPIRED", "gemini-first").0);
+    }
 
     #[test]
     fn workspace_gemini_binds_the_session_to_the_hosted_project() {
@@ -585,6 +792,22 @@ mod tests {
         assert!(!try_next, "geçersiz anahtarda zincir denenmemeli");
         assert!(msg.contains("geçersiz"));
         assert!(!classify_error(403, "yasak", "m").0, "403'te zincir denenmemeli");
+    }
+
+    #[test]
+    fn device_gemini_request_keeps_key_out_of_urls_and_error_messages() {
+        let api_key = "synthetic-device-key";
+        let request = reqwest::Client::new().post(format!("{API_BASE}/gemini-test:generateContent"))
+            .header("x-goog-api-key", gemini_key_header(api_key).unwrap())
+            .build().unwrap();
+        assert!(request.url().query().is_none());
+        assert!(request.headers()["x-goog-api-key"].is_sensitive());
+        for status in [400, 401, 403, 404, 429, 503] {
+            let (_, message) = classify_error(status, api_key, "gemini-test");
+            assert!(!message.contains(api_key));
+        }
+        assert!(classify_error(429, "", "gemini-test").1.contains("kota"));
+        assert!(classify_error(503, "", "gemini-test").1.contains("geçici"));
     }
 
     /// Zincirde `-preview` model bulunmamalı: habersiz emekliye ayrılıp üretimi durduruyorlar.

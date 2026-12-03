@@ -14,6 +14,7 @@ const props = defineProps<{
   searchKw: string;
   keyword: string;
   metaDone: boolean;
+  localDraft: boolean;
   badge: MetaBadge;
   locked: boolean;
   /** İçeriği üreten Gemini modeli (null = henüz üretilmedi). */
@@ -32,6 +33,7 @@ const emit = defineEmits<{
 }>();
 
 const store = useStore();
+const canComplete = computed(() => props.metaDone || store.canCompleteProductDraft("meta"));
 
 const tLen = computed(() => glen(props.title.trim()));
 const dLen = computed(() => glen(props.desc.trim()));
@@ -50,10 +52,10 @@ function lenColor(len: number, lo: number, hi: number) {
   return len >= lo && len <= hi ? "var(--green)" : "var(--red)";
 }
 
-const badgeStyle = computed(() => ({
-  background: `var(--badge-${props.badge}-bg)`,
-  color: `var(--badge-${props.badge}-c)`,
-}));
+const badgeStyle = computed(() => {
+  const variant = props.localDraft ? "bekliyor" : props.badge;
+  return { background: `var(--badge-${variant}-bg)`, color: `var(--badge-${variant}-c)` };
+});
 
 // Kopyala butonları
 const copied = ref<Record<string, boolean>>({});
@@ -73,7 +75,7 @@ async function copy(field: string, text: string) {
   <SeoCard
     icon="type"
     title="Meta SEO"
-    :badge-label="BADGE_LABEL[badge]"
+    :badge-label="localDraft ? 'Yerel taslak' : BADGE_LABEL[badge]"
     :badge-style="badgeStyle"
     :model="model"
   >
@@ -160,6 +162,14 @@ async function copy(field: string, text: string) {
         <span class="hint">{{ searchWords }} kelime · karakter sınırı yok</span>
       </div>
 
+      <div v-if="localDraft" class="local-draft">
+        <span role="status">{{ canComplete
+          ? "IdeaSoft’ta doğrulandı. Tamamlandığında ekiple eşitlenir."
+          : "Tamamlamadan önce IdeaSoft’a gönderin." }}</span>
+        <button type="button" class="link" :disabled="locked"
+          @click="store.detail && store.discardProductDraft(store.detail, 'meta')">Taslağı sil</button>
+      </div>
+
       <div v-if="history.length" class="hist-line">
         <a class="link" @click="histOpen = !histOpen">önceki sürümler ({{ history.length }})</a>
       </div>
@@ -167,7 +177,7 @@ async function copy(field: string, text: string) {
         v-if="histOpen && history.length"
         :items="history.map((v) => ({ at: v.at, summary: v.title || '(başlık yok)', model: v.model }))"
         noun="meta"
-        @restore="store.restoreMetaVersion($event)"
+        @restore="!locked && store.restoreMetaVersion($event)"
       />
 
     <template #actions>
@@ -178,15 +188,16 @@ async function copy(field: string, text: string) {
         <button
           v-if="store.productIdeasoftAvailable"
           class="is-push"
-          :disabled="store.ideasoftBusy"
-          title="Bu kartın içeriğini IdeaSoft'a gönder"
+          :disabled="locked"
+          title="Bu kartın içeriğini IdeaSoft’a gönder"
           @click="store.openIdeasoftPreview(['meta'])"
         >
           <Icon name="upload" :size="14" />
           IdeaSoft'a Gönder
         </button>
       <div style="flex:1"></div>
-      <button class="done" :class="{ active: metaDone }" @click="emit('toggleDone')">
+      <button class="done" :class="{ active: metaDone }" :disabled="locked || !canComplete"
+        :title="!canComplete ? 'Önce IdeaSoft’a gönderin' : undefined" @click="emit('toggleDone')">
         <Icon name="badgeCheck" :size="15" :stroke-width="2.2" />
         {{ metaDone ? "Meta tamamlandı ✓" : "Meta'yı Tamamlandı işaretle" }}
       </button>
@@ -336,6 +347,10 @@ async function copy(field: string, text: string) {
   opacity: 0.75;
   cursor: default;
 }
+.gen:disabled:not(.busy) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .is-push {
   display: inline-flex;
   align-items: center;
@@ -374,5 +389,9 @@ async function copy(field: string, text: string) {
 }
 .done:hover {
   filter: brightness(0.98);
+}
+.done:disabled {
+  opacity: .55;
+  cursor: default;
 }
 </style>

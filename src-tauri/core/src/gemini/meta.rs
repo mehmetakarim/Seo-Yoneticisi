@@ -1,8 +1,4 @@
 //! Meta üretimi: başlık, açıklama, anahtar kelimeler.
-//!
-//! Ortak parçalar (`MODEL_CHAIN`, `classify_error`, `ProductContext`, `short`) üst
-//! modülde; `use super::*` ile geliyorlar — Rust'ta çocuk modül atasının private
-//! öğelerini görebilir.
 
 use super::*;
 
@@ -66,15 +62,10 @@ fn response_schema() -> serde_json::Value {
     })
 }
 
-enum MetaTransport<'a> {
-    Direct(&'a str),
-    Workspace(&'a WorkspaceGemini),
-}
-
 /// Tek bir modele istek atar. Ok → üretilen metin; Err → (kota_mı, mesaj).
 async fn call_model(
-    client: &reqwest::Client,
-    transport: &MetaTransport<'_>,
+    client: &GenerationClient,
+    transport: &GenerationTransport<'_>,
     model: &str,
     prompt: &str,
     chain: &ChainCtx<'_>,
@@ -89,12 +80,9 @@ async fn call_model(
         }
     });
 
-    let inner = match transport {
-        MetaTransport::Direct(key) => post_generate(client, key, model, &body, chain).await,
-        MetaTransport::Workspace(connection) => post_workspace_generate(client, connection, model, &body, chain).await,
-    }?;
+    let inner = transport.send(client, model, &body, chain).await?;
     let meta: GeneratedMeta = serde_json::from_str(&inner)
-        .map_err(|e| (false, format!("Üretilen JSON okunamadı: {e}")))?;
+        .map_err(|_| (true, "Gemini meta çıktısı beklenen biçimde dönmedi.".into()))?;
     Ok(meta)
 }
 
@@ -193,11 +181,25 @@ pub async fn generate_meta(
     ctx: &ProductContext<'_>,
     chain: &ChainCtx<'_>,
 ) -> Result<Produced<GeneratedMeta>, String> {
-    let key = api_key.trim();
-    if key.is_empty() {
-        return Err("Gemini API anahtarı ayarlı değil. Ayarlar'dan ekleyin.".to_string());
-    }
-    generate_with(MetaTransport::Direct(key), ctx, chain).await
+    generate_direct_meta(api_key, ctx, chain, false).await
+}
+
+/// Cihaz anahtarıyla üretilen ortak taslakta onaylı hedef kelimeyi korur.
+pub async fn generate_team_meta_with_device_key(
+    api_key: &str,
+    ctx: &ProductContext<'_>,
+    chain: &ChainCtx<'_>,
+) -> Result<Produced<GeneratedMeta>, String> {
+    generate_direct_meta(api_key, ctx, chain, true).await
+}
+
+async fn generate_direct_meta(
+    api_key: &str,
+    ctx: &ProductContext<'_>,
+    chain: &ChainCtx<'_>,
+    preserve_keyword: bool,
+) -> Result<Produced<GeneratedMeta>, String> {
+    generate_with(GenerationTransport::direct(api_key)?, ctx, chain, preserve_keyword).await
 }
 
 pub async fn generate_team_meta(
@@ -205,24 +207,19 @@ pub async fn generate_team_meta(
     ctx: &ProductContext<'_>,
     chain: &ChainCtx<'_>,
 ) -> Result<Produced<GeneratedMeta>, String> {
-    generate_with(MetaTransport::Workspace(connection), ctx, chain).await
+    generate_with(GenerationTransport::Workspace(connection), ctx, chain, true).await
 }
 
 async fn generate_with(
-    transport: MetaTransport<'_>,
+    transport: GenerationTransport<'_>,
     ctx: &ProductContext<'_>,
     chain: &ChainCtx<'_>,
+    preserve_keyword: bool,
 ) -> Result<Produced<GeneratedMeta>, String> {
-    let mut builder = reqwest::Client::builder().timeout(std::time::Duration::from_secs(45));
-    let approved = if matches!(transport, MetaTransport::Workspace(_)) {
-        builder = builder.redirect(reqwest::redirect::Policy::none());
-        ctx.target_keyword.map(str::trim).filter(|keyword| !keyword.is_empty())
-    } else {
-        None
-    };
-    let client = builder
-        .build()
-        .map_err(|e| format!("HTTP istemcisi oluşturulamadı: {e}"))?;
+    let client = transport.client(60)?;
+    let approved = ctx.target_keyword
+        .map(str::trim)
+        .filter(|keyword| preserve_keyword && !keyword.is_empty());
     let keep_approved = |mut meta: GeneratedMeta| {
         if let Some(keyword) = approved {
             meta.target_keyword = keyword.to_owned();
@@ -254,7 +251,7 @@ async fn generate_with(
             }
             Err((try_next, msg)) => {
                 last_err = msg;
-                // Kota değilse (anahtar/ağ/biçim hatası) fallback anlamsız, hemen dön
+                // Anahtar ve bağlantı sorunlarında sıradaki modele geçmek yardımcı olmaz.
                 if !try_next {
                     return Err(last_err);
                 }

@@ -475,11 +475,13 @@ fn icerik_acigi(
 pub async fn suggest_eol_successor(
     state: State<'_, AppState>,
     url: String,
+    shared_catalog: Option<Vec<(String, String, String)>>,
 ) -> Result<SuccessorSuggestion, String> {
     let (api_key, catalog, zincir) = {
         let conn = state.conn.lock().unwrap();
         let key = db::get_setting(&conn, "gemini_api_key")?.unwrap_or_default();
-        (key, super::live_catalog(&conn), super::uretim_zinciri(&conn))
+        let catalog = shared_catalog.unwrap_or_else(|| super::live_catalog(&conn));
+        (key, catalog, super::uretim_zinciri(&conn))
     };
 
     // Kod adayları daraltır (262 → 5), model karar verir. Bkz. successor_candidates dokümanı.

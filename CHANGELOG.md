@@ -13,6 +13,12 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.22.6
+
+- **Gemini’ye doğrudan bağlantı.** Cihazda kayıtlı bir anahtar varsa üretim doğrudan Gemini’ye bağlanır. Cihaz anahtarı yoksa ortak bağlantı kullanılır. Geçici model hatalarında zincirdeki sonraki model denenir.
+- **Ürün SEO taslaklarını yerelde inceleyin.** Meta, açıklama ve teknik tabloyu cihazda düzenleyebilir, ardından tamamlayarak ekip alanıyla eşitleyebilirsiniz.
+- **Önce mağazaya gönderin, sonra tamamlayın.** Ürün kartlarında IdeaSoft gönderim önizlemesi taslak hazırken açılır. Uygulama ilgili içeriğin mağazada göründüğünü doğruladığında **Tamamlandı** kullanılabilir.
+
 ## v0.22.5
 
 - **Yeni Inside Manager ikonu.** Görev çubuğunda ve uygulama paketlerinde yeni ikon görünür.

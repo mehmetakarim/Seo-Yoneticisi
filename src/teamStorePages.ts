@@ -9,6 +9,7 @@ import { storeKinds, type StoreKind } from "./ideasoftInventory";
 const draftFields = ["draft_page_title", "draft_meta_description", "draft_target_keyword", "draft_showcase"] as const;
 type DraftValues = Pick<StorePageDetail, typeof draftFields[number]>;
 type Draft = DraftValues & Partial<Pick<StorePageDetail, "draft_model">>;
+export type LocalStorePageDraft = { base: Required<Draft>; draft: Required<Draft> & { draft_at: string } };
 type Page = StorePageDetail & { id: string; revision: number; team_scope: string };
 type Facts = Partial<Pick<StorePageDetail, "name" | "slug" | "status" | "page_title" | "meta_description" | "target_keyword" | "showcase_content" | "pushed_at">> & { meta_keywords?: string };
 type Pending = { id: string; contact: Page; payload: object; conflict: string | null };
@@ -26,12 +27,14 @@ export type TeamStorePageConflict = ConflictRemote & {
   operationIds: string[];
   local: StorePageDetail;
   unsaved: Partial<DraftValues>;
+  localDraft?: LocalStorePageDraft;
 };
 export type TeamStorePageConflictArchive = { saved_at: string; local: Page; remote: Page; operations: Pending[] };
 export type TeamStorePageWriteTarget = { key: string; workspace: string };
 export const teamStorePageScope = () => JSON.stringify([teamProject.value, teamUser.value, teamWorkspace.value, "store-pages"]);
 const scope = teamStorePageScope;
 const rowId = (kind: string, id: number) => `${kind}:${id}`;
+const localDraftKey = (kind: string, id: number) => `store-page-draft:${rowId(kind, id)}`;
 const client = () => teamSession.value && (teamReachable.value ?? navigator.onLine) ? teamClient.value : null;
 const cache = <T>(key: string, request: object) => invoke<T>("team_cache", { scope: key, request });
 const pending = (key: string) => cache<Pending[]>(key, { action: "pending" });
@@ -178,6 +181,67 @@ function conflictContext(page: Pick<StorePageDetail, "kind" | "remote_id" | "tea
   return { ctx, kind };
 }
 
+function pageDraftValues(page: StorePageDetail): Required<Draft> {
+  return {
+    draft_page_title: page.draft_page_title ?? "", draft_meta_description: page.draft_meta_description ?? "",
+    draft_target_keyword: page.draft_target_keyword ?? "", draft_showcase: page.draft_showcase ?? "",
+    draft_model: page.draft_model ?? "",
+  };
+}
+
+export function matchesLocalTeamPageBase(page: StorePageDetail, local: LocalStorePageDraft) {
+  const current = pageDraftValues(page);
+  return [...draftFields, "draft_model" as const].every((key) => current[key] === local.base[key]);
+}
+
+export async function readLocalTeamPageDraft(page: StorePageDetail) {
+  const { ctx, kind } = conflictContext(page);
+  const draft = await cache<LocalStorePageDraft | null>(ctx.key, { action: "read", key: localDraftKey(kind, page.remote_id) });
+  assertCurrent(ctx);
+  return draft;
+}
+
+async function replaceLocalDraft(ctx: ReadContext, target: string, expected: LocalStorePageDraft | null, draft: LocalStorePageDraft | null) {
+  assertCurrent(ctx);
+  const applied = await cache<boolean>(ctx.key, { action: "replace_local_seo_draft", part: "store-page", target, expected, draft });
+  assertCurrent(ctx);
+  if (!applied) throw new Error("Bu cihazdaki taslak başka bir pencerede değişti. Sayfayı yeniden açın.");
+}
+
+export async function editLocalTeamPageDraft(page: StorePageDetail, expected: LocalStorePageDraft, changes: DraftValues) {
+  const { ctx, kind } = conflictContext(page);
+  const draft = { ...expected, draft: { ...expected.draft, ...changes } };
+  await replaceLocalDraft(ctx, rowId(kind, page.remote_id), expected, draft);
+  return draft;
+}
+
+export async function discardLocalTeamPageDraft(page: StorePageDetail, expected: LocalStorePageDraft) {
+  const { ctx, kind } = conflictContext(page);
+  await replaceLocalDraft(ctx, rowId(kind, page.remote_id), expected, null);
+}
+
+export async function stageTeamPageDraft(page: StorePageDetail, generate: () => Promise<StorePageDetail>) {
+  const { ctx, kind } = conflictContext(page);
+  const target = rowId(kind, page.remote_id);
+  const [existing, canEdit] = await Promise.all([
+    cache<LocalStorePageDraft | null>(ctx.key, { action: "read", key: localDraftKey(kind, page.remote_id) }),
+    cache<boolean>(ctx.key, { action: "read", key: "can-edit" }),
+  ]);
+  assertCurrent(ctx);
+  if (!canEdit) throw new Error("Düzenleme yetkinizi doğrulamak için sayfayı Supabase bağlantısı varken açın.");
+  if (page.team_draft_conflict || (existing && !matchesLocalTeamPageBase(page, existing))) {
+    throw new Error("Ortak taslak değişti. Yeniden üretmeden önce sürümleri karşılaştırın.");
+  }
+  const generated = await generate();
+  if (generated.kind !== kind || generated.remote_id !== page.remote_id) throw new Error("Üretilen taslak sayfayla eşleşmiyor.");
+  const draft: LocalStorePageDraft = {
+    base: existing?.base ?? pageDraftValues(page),
+    draft: { ...pageDraftValues(generated), draft_at: generated.draft_at },
+  };
+  await replaceLocalDraft(ctx, target, existing, draft);
+  return draft;
+}
+
 async function readConflictRemote(ctx: ReadContext, kind: StoreKind, id: number, signal?: AbortSignal): Promise<ConflictRemote> {
   assertCurrent(ctx, signal);
   if (!ctx.remote || !client()) return { remote: null, remoteState: "offline" };
@@ -206,17 +270,18 @@ export async function inspectTeamStorePageConflict(page: StorePageDetail, unsave
   const id = rowId(kind, page.remote_id);
   const buffered: Partial<DraftValues> = {};
   for (const key of draftFields) if (typeof unsaved[key] === "string") buffered[key] = unsaved[key];
+  const localDraft = await cache<LocalStorePageDraft | null>(ctx.key, { action: "read", key: localDraftKey(kind, page.remote_id) });
   const operations = (await pending(ctx.key)).filter((op) => op.contact.id === id && draftOperation(op));
   assertCurrent(ctx, signal);
   const queued = operations[operations.length - 1]?.contact;
-  if (queued ? !operations.some((op) => op.conflict) : !Object.keys(buffered).length) {
+  if (queued ? !operations.some((op) => op.conflict) : !localDraft && !Object.keys(buffered).length) {
     throw new Error("Bu sayfa için incelenecek bir taslak çakışması kalmadı.");
   }
   const shared = await readConflictRemote(ctx, kind, page.remote_id, signal);
   return {
     ...shared, scope: ctx.key, kind, remoteId: page.remote_id,
-    operationIds: operations.map((op) => op.id), unsaved: buffered,
-    local: { ...(queued ?? shared.remote ?? page), ...buffered },
+    operationIds: operations.map((op) => op.id), unsaved: buffered, localDraft: localDraft ?? undefined,
+    local: { ...(queued ?? shared.remote ?? page), ...localDraft?.draft, ...buffered },
   };
 }
 
@@ -239,7 +304,7 @@ export async function acceptTeamStorePageConflict(review: TeamStorePageConflict,
     assertCurrent(ctx, signal);
     const accepted = await cache<boolean>(ctx.key, {
       action: "resolve_store_page_conflict", kind, remote_id: review.remoteId,
-      expected_ids: review.operationIds, remote: fresh, unsaved: review.unsaved,
+      expected_ids: review.operationIds, remote: fresh, unsaved: review.unsaved, local_draft: review.localDraft,
     }).catch((error: unknown) => {
       if (String(error).includes("unknown variant `resolve_store_page_conflict`")) {
         throw new Error("Ortak sürümü seçmek için güncel masaüstü sürümü gerekiyor.");
@@ -364,29 +429,40 @@ async function syncSharedInventory() {
   return { total: pages.length, by_kind: summary, synced_at: new Date().toISOString(), shared_pending };
 }
 
-export async function queueTeamPageDraft(page: StorePageDetail, draft: Draft): Promise<StorePageDetail> {
+export async function queueTeamPageDraft(page: StorePageDetail, draft: Draft, local?: LocalStorePageDraft): Promise<StorePageDetail> {
   const ctx = readContext();
   const { key, workspace } = ctx;
   if (!workspace || !ctx.user || page.team_scope !== key || page.revision == null || teamAccessIssue.value) {
     throw new Error("Ortak sayfanın çalışma alanı değişti.");
   }
-  const revision = page.revision;
+  const id = rowId(page.kind, page.remote_id);
+  const selected: Page = { ...page, id, revision: page.revision, team_scope: key };
   return serializeCacheWrite(async () => {
     assertCurrent(ctx);
     if (!await cache<boolean>(key, { action: "read", key: "can-edit" })) throw new Error("Ortak taslak düzenleme yetkisi yok.");
-    const id = rowId(page.kind, page.remote_id);
     const ops = (await pending(key)).filter((op) => op.contact.id === id && draftOperation(op));
-    if (ops.some((op) => op.conflict) || (ops.length && ops[ops.length - 1].contact.revision !== revision)) {
+    const cached = local ? (await cache<Page[] | null>(key, { action: "read", key: page.kind }))?.find((row) => row.id === id) : undefined;
+    const facts = cached && cached.revision >= selected.revision ? cached : selected;
+    const latest = local ? ops.reduce(overlayStorePage, facts) : (ops[ops.length - 1]?.contact ?? selected);
+    if (ops.some((op) => op.conflict) || (local ? !matchesLocalTeamPageBase(latest, local)
+      : ops.length && latest.revision !== selected.revision)) {
       throw new Error("Ortak taslakta sürüm çakışması var.");
     }
     assertCurrent(ctx);
-    const changes = { ...draft, draft_at: new Date().toISOString().slice(0, 19) };
+    const revision = local ? latest.revision : selected.revision;
+    const changes = { ...local?.draft, ...draft, draft_at: new Date().toISOString().slice(0, 19) };
     const operation = crypto.randomUUID();
-    const saved: Page = { ...page, ...changes, id, revision: revision + 1, team_scope: key };
-    await cache(key, { action: "queue", id: operation, contact: saved, payload: {
+    const saved: Page = { ...(local ? latest : selected), ...changes, revision: revision + 1 };
+    const payload = {
       target_workspace: workspace, target_kind: page.kind, target_id: page.remote_id,
       operation_id: operation, expected_revision: revision, changes,
-    } });
+    };
+    if (local) {
+      const applied = await cache<boolean>(key, {
+        action: "promote_local_seo_draft", part: "store-page", target: id, draft: local, id: operation, contact: saved, payload,
+      });
+      if (!applied) throw new Error("Bu cihazdaki taslak başka bir pencerede değişti. Sayfayı yeniden açın.");
+    } else await cache(key, { action: "queue", id: operation, contact: saved, payload });
     return { ...saved, team_pending: true };
   });
 }

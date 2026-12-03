@@ -23,10 +23,7 @@ pub async fn suggest_successor(
     candidates: &[(String, String)],
     chain: &ChainCtx<'_>,
 ) -> Result<Produced<Option<(String, String)>>, String> {
-    let key = api_key.trim();
-    if key.is_empty() {
-        return Err("Gemini API anahtarı ayarlı değil. Ayarlar'dan ekleyin.".to_string());
-    }
+    let transport = GenerationTransport::direct(api_key)?;
     if candidates.is_empty() {
         return Ok(Produced { value: None, model: String::new() });
     }
@@ -60,10 +57,7 @@ pub async fn suggest_successor(
         "required": ["successor_sku", "reason"]
     });
 
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(45))
-        .build()
-        .map_err(|e| format!("HTTP istemcisi oluşturulamadı: {e}"))?;
+    let client = transport.client(45)?;
 
     let mut last_err = String::from("Bilinmeyen hata");
     for model in &chain.models {
@@ -75,7 +69,7 @@ pub async fn suggest_successor(
                 "temperature": 0.2
             }
         });
-        let inner = match post_generate(&client, key, model, &body, chain).await {
+        let inner = match transport.send(&client, model, &body, chain).await {
             Ok(t) => t,
             Err((try_next, msg)) => {
                 last_err = msg;
@@ -87,8 +81,8 @@ pub async fn suggest_successor(
         };
         let parsed: serde_json::Value = match serde_json::from_str(&inner) {
             Ok(p) => p,
-            Err(e) => {
-                last_err = format!("Üretilen JSON okunamadı: {e}");
+            Err(_) => {
+                last_err = "Gemini halef önerisi beklenen biçimde dönmedi.".into();
                 continue;
             }
         };

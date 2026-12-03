@@ -8,6 +8,7 @@
 //! gönderim öncesi farkı göstermek burada ürün akışındakinden daha da önemli.
 
 use super::*;
+use super::generation::{shared_gemini_route, SharedGeminiRoute};
 
 /// Ekrana giden mağaza sayfası: mağazadaki hâli + üretilmiş taslak + ölçüm.
 #[derive(Serialize, serde::Deserialize)]
@@ -273,15 +274,7 @@ pub fn list_store_pages(
 pub struct SharedStorePageGeneration {
     page: StorePageDetail,
     products: Vec<String>,
-    session: StorePageGeminiSession,
-}
-
-#[derive(serde::Deserialize)]
-struct StorePageGeminiSession {
-    project: String,
-    workspace: String,
-    publishable_key: String,
-    access_token: String,
+    session: Option<SharedProductGeminiSession>,
 }
 
 /// Meta + tanıtım metni üretir ve **taslağa** yazar. Mağazaya dokunmaz.
@@ -292,27 +285,26 @@ pub async fn generate_store_page(
     id: i64,
     shared: Option<SharedStorePageGeneration>,
 ) -> Result<StorePageDetail, String> {
-    enum Transport {
-        Local(String),
-        Shared(gemini::WorkspaceGemini),
-    }
-    let (transport, mut page, products) = match shared {
-        Some(SharedStorePageGeneration { page, products, session }) => {
-            if page.kind != kind || page.remote_id != id || id <= 0 || !matches!(kind.as_str(), "category" | "brand" | "blog") {
-                return Err("Ortak sayfa kimliği uyuşmuyor.".into());
+    let is_shared = shared.is_some();
+    let (route, mut page, products, models) = {
+        let conn = state.conn.lock().unwrap();
+        let models = uretim_zinciri(&conn);
+        match shared {
+            Some(SharedStorePageGeneration { page, products, session }) => {
+                if page.kind != kind || page.remote_id != id || id <= 0 || !matches!(kind.as_str(), "category" | "brand" | "blog") {
+                    return Err("Ortak sayfa kimliği uyuşmuyor.".into());
+                }
+                if products.len() > 8 {
+                    return Err("Ortak sayfa üretim bağlamı geçersiz.".into());
+                }
+                (shared_gemini_route(&conn, session)?, page, products, models)
             }
-            if products.len() > 8 {
-                return Err("Ortak sayfa üretim bağlamı geçersiz.".into());
+            None => {
+                let page = read_detail(&conn, &kind, id)?;
+                let products = products_of(&conn, &kind, &page.name, 8);
+                let key = db::get_setting(&conn, "gemini_api_key")?.unwrap_or_default();
+                (SharedGeminiRoute::Device(key), page, products, models)
             }
-            let connection = gemini::WorkspaceGemini::new(&session.project, session.workspace, session.publishable_key, session.access_token)?;
-            (Transport::Shared(connection), page, products)
-        }
-        None => {
-            let conn = state.conn.lock().unwrap();
-            let page = read_detail(&conn, &kind, id)?;
-            let products = products_of(&conn, &kind, &page.name, 8);
-            let key = db::get_setting(&conn, "gemini_api_key")?.unwrap_or_default();
-            (Transport::Local(key), page, products)
         }
     };
 
@@ -323,20 +315,19 @@ pub async fn generate_store_page(
         products: &products,
         existing: page.showcase_content.as_deref(),
     };
-    let models = uretim_zinciri(&state.conn.lock().unwrap());
     let calls = CallToplayici::default();
     let log = calls.kanal();
     let chain = gemini::ChainCtx { models, log: Some(&log) };
-    let result = match &transport {
-        Transport::Local(key) => gemini::generate_store_page(key, &ctx, &chain).await,
-        Transport::Shared(connection) => gemini::generate_team_store_page(connection, &ctx, &chain).await,
+    let result = match &route {
+        SharedGeminiRoute::Device(key) => gemini::generate_store_page(key, &ctx, &chain).await,
+        SharedGeminiRoute::Workspace(connection) => gemini::generate_team_store_page(connection, &ctx, &chain).await,
     };
 
     let conn = state.conn.lock().unwrap();
     calls.yaz(&conn, "store_page");
     let produced = result?;
     let v = produced.value;
-    if matches!(transport, Transport::Shared(_)) {
+    if is_shared {
         page.draft_page_title = v.page_title;
         page.draft_meta_description = v.meta_description;
         page.draft_target_keyword = v.target_keyword;

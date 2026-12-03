@@ -25,11 +25,14 @@ import {
 const store = useStore();
 const detail = computed(() => store.detail);
 const sharedWithoutDraft = computed(() => Boolean(detail.value?.team_seo_scope && detail.value.seo_revision == null));
+const hasMetaDraft = computed(() => Boolean(detail.value?.local_meta_draft) || !sharedWithoutDraft.value);
+const hasDetailsDraft = computed(() => Boolean(detail.value?.local_details_draft) || !sharedWithoutDraft.value);
+const metaDone = computed(() => !sharedWithoutDraft.value && !detail.value?.local_meta_draft && detail.value?.meta_status === "done");
 const sharedSku = computed(() => detail.value?.sku === store.selectedSku && detail.value?.team_seo_scope === teamProductSeoScope()
   ? detail.value.sku : null);
 const hasSeoConflict = computed(() => Boolean(sharedSku.value && productSeoHasConflict(sharedSku.value)));
-const metaLocked = computed(() => hasSeoConflict.value || store.generating || Boolean(detail.value?.team_seo_scope &&
-  (store.generatingDetails || store.techStructuring || store.techTableSaving || store.ideasoftBusy)));
+const productActionsLocked = computed(() => hasSeoConflict.value || store.generating || store.generatingDetails ||
+  store.techStructuring || store.techTableSaving || store.productDraftBusy || store.ideasoftBusy || !!store.ideasoftPreview);
 const showResearch = ref(false);
 const showComparison = ref(false);
 const comparisonButton = ref<HTMLButtonElement | null>(null);
@@ -126,7 +129,7 @@ watch(
   () => store.detail,
   (d) => {
     if (!d) return;
-    const useDraft = !d.team_seo_scope || d.seo_revision != null;
+    const useDraft = !d.team_seo_scope || d.seo_revision != null || d.local_meta_draft;
     title.value = (useDraft ? d.draft_title : null) ?? d.title ?? "";
     desc.value = (useDraft ? d.draft_descriptions : null) ?? d.descriptions ?? "";
     searchKw.value = (useDraft ? d.draft_search_keywords : null) ?? d.search_keywords ?? "";
@@ -148,14 +151,14 @@ watch(() => detail.value?.target_keyword ?? "", (value, previous) => {
   if (keyword.value.trim() === previous) keyword.value = value;
 });
 watch(
-  () => sharedWithoutDraft.value ? "" : detail.value?.target_keyword ?? "",
+  () => hasMetaDraft.value ? detail.value?.target_keyword ?? "" : "",
   (next, previous) => {
     if (keyword.value.trim() === previous) keyword.value = next;
   },
 );
 
 const liveBadge = computed(() =>
-  computeBadge(title.value, desc.value, keyword.value, !sharedWithoutDraft.value && store.detail?.meta_status === "done"),
+  computeBadge(title.value, desc.value, keyword.value, metaDone.value),
 );
 
 function scheduleDraftSave() {
@@ -180,7 +183,7 @@ function onKeyword(e: Event) {
 
 // Araştırma panelinden hedef kelime seçildi → alanı doldur + kaydet.
 function onPickKeyword(kw: string) {
-  if (hasSeoConflict.value) return;
+  if (productActionsLocked.value) return;
   keyword.value = kw;
   scheduleKeywordSave();
 }
@@ -238,7 +241,7 @@ async function openProduct() {
           <input
             class="fx kw-input"
             :value="keyword"
-            :disabled="metaLocked || store.generatingDetails"
+            :disabled="productActionsLocked"
             @input="onKeyword"
             placeholder="ör. bluetooth kulaklık"
           />
@@ -261,7 +264,7 @@ async function openProduct() {
           <template v-if="store.productIdeasoftAvailable">
             <button
               class="research-btn"
-              :disabled="hasSeoConflict || store.ideasoftBusy"
+              :disabled="productActionsLocked"
               title="Hedef kelimeyi ve varsa teknik tablo verisini IdeaSoft'tan getir"
               @click="store.pullIdeasoftKeyword()"
             >
@@ -270,8 +273,8 @@ async function openProduct() {
             </button>
             <button
               class="research-btn"
-              :disabled="hasSeoConflict || store.ideasoftBusy || !keyword.trim()"
-              title="Hedef kelimeyi IdeaSoft'a gönder (SEO kural skorunu etkiler)"
+              :disabled="productActionsLocked || !keyword.trim()"
+              title="Hedef kelimeyi IdeaSoft’a gönder"
               @click="store.openIdeasoftPreview(['keyword'])"
             >
               <Icon name="upload" :size="13" :stroke-width="2" />
@@ -308,11 +311,12 @@ async function openProduct() {
         :desc="desc"
         :search-kw="searchKw"
         :keyword="keyword"
-        :meta-done="!sharedWithoutDraft && detail.meta_status === 'done'"
-        :model="sharedWithoutDraft ? null : detail.meta_model"
-        :history="sharedWithoutDraft ? [] : detail.meta_history"
+        :meta-done="metaDone"
+        :local-draft="Boolean(detail.local_meta_draft)"
+        :model="hasMetaDraft ? detail.meta_model : null"
+        :history="hasMetaDraft ? detail.meta_history : []"
         :badge="liveBadge"
-        :locked="metaLocked"
+        :locked="productActionsLocked"
         @update:title="onTitle"
         @update:desc="onDesc"
         @update:search-kw="onSearch"
@@ -320,14 +324,16 @@ async function openProduct() {
       />
 
       <DetailsSeoCard
-        :details-html="(sharedWithoutDraft ? null : detail.draft_details) ?? detail.details ?? ''"
+        :details-html="(hasDetailsDraft ? detail.draft_details : null) ?? detail.details ?? ''"
         :keyword="keyword"
-        :details-done="!sharedWithoutDraft && detail.details_status === 'done'"
+        :details-done="!sharedWithoutDraft && !detail.local_details_draft && detail.details_status === 'done'"
+        :local-draft="Boolean(detail.local_details_draft)"
         :badge="sharedWithoutDraft ? 'eksik' : detail.details_badge"
         :image-count="detail.image_count"
         :conflicted="hasSeoConflict"
-        :model="sharedWithoutDraft ? null : detail.details_model"
-        :history="sharedWithoutDraft ? [] : detail.details_history"
+        :locked="productActionsLocked"
+        :model="hasDetailsDraft ? detail.details_model : null"
+        :history="hasDetailsDraft ? detail.details_history : []"
       />
 
       <TechTableCard
@@ -335,10 +341,12 @@ async function openProduct() {
         :source-text="detail.tech_source_text ?? ''"
         :specs="detail.tech_specs"
         :model="detail.tech_model"
-        :tech-done="detail.tech_status === 'done'"
+        :tech-done="!sharedWithoutDraft && !detail.local_tech_draft && detail.tech_status === 'done'"
+        :local-draft="Boolean(detail.local_tech_draft)"
         :badge="detail.tech_badge"
         :history="detail.tech_history"
         :conflicted="hasSeoConflict"
+        :locked="productActionsLocked"
       />
 
       <!-- JSON-LD teknik tablodan besleniyor → hemen onun altında -->
@@ -386,6 +394,25 @@ async function openProduct() {
 </template>
 
 <style scoped>
+:deep(.local-draft) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--c-mid);
+  font-size: 12px;
+}
+:deep(.local-draft button) {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+}
+:deep(.local-draft button:disabled) {
+  opacity: .55;
+  cursor: default;
+}
 .shared-seo-status { margin: 10px 0; font-size: 12px; color: var(--c-mid); }
 .seo-conflict-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .seo-conflict-label {

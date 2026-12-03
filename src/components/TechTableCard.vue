@@ -12,6 +12,8 @@ const props = defineProps<{
   sourceText: string;
   specs: TechGroup[] | null;
   techDone: boolean;
+  localDraft: boolean;
+  locked: boolean;
   badge: MetaBadge;
   history: TechVersionMeta[];
   /** İçeriği üreten Gemini modeli (null = henüz üretilmedi). */
@@ -20,6 +22,7 @@ const props = defineProps<{
 }>();
 
 const store = useStore();
+const canComplete = computed(() => props.techDone || store.canCompleteProductDraft("tech"));
 
 const source = ref("");
 const editing = ref(false);
@@ -81,13 +84,10 @@ onBeforeUnmount(() => { void flushSource(); });
 const groups = computed(() => props.specs ?? []);
 const rowCount = computed(() => groups.value.reduce((a, g) => a + g.rows.length, 0));
 const hasSpecs = computed(() => rowCount.value > 0);
-const tableLocked = computed(() => props.conflicted || store.techStructuring || store.techTableSaving ||
-  Boolean(store.detail?.team_seo_scope && (store.generating || store.generatingDetails || store.ideasoftBusy)));
-
-const badgeStyle = computed(() => ({
-  background: `var(--badge-${props.badge}-bg)`,
-  color: `var(--badge-${props.badge}-c)`,
-}));
+const badgeStyle = computed(() => {
+  const variant = props.localDraft ? "bekliyor" : props.badge;
+  return { background: `var(--badge-${variant}-bg)`, color: `var(--badge-${variant}-c)` };
+});
 
 function selectedProductGuard() {
   const sku = store.selectedSku;
@@ -112,6 +112,23 @@ async function structure() {
   if (await flushSource() && stillSelected()) await store.structureTech(text);
 }
 
+async function toggleDone() {
+  const stillSelected = selectedProductGuard();
+  if (await flushSource() && stillSelected()) await store.toggleTechDone();
+}
+
+async function sendToIdeasoft() {
+  const stillSelected = selectedProductGuard();
+  if (await flushSource() && stillSelected()) await store.openIdeasoftPreview(["tech"]);
+}
+
+async function discardDraft() {
+  const detail = store.detail;
+  if (!detail) return;
+  const stillSelected = selectedProductGuard();
+  if (await flushSource() && stillSelected()) await store.discardProductDraft(detail, "tech");
+}
+
 const copied = ref(false);
 async function copyHtml() {
   if (!store.selectedSku) return;
@@ -130,7 +147,7 @@ function edit(gi: number, ri: number, field: "label" | "value", e: Event) {
   const cell = e.currentTarget as HTMLElement;
   const old = groups.value[gi]?.rows[ri]?.[field];
   if (old === undefined || cell.innerText.trim() === old) return;
-  if (tableLocked.value) {
+  if (props.locked) {
     cell.innerText = old;
     return;
   }
@@ -141,14 +158,14 @@ function edit(gi: number, ri: number, field: "label" | "value", e: Event) {
 }
 // --- sürüm geçmişi ---
 async function restore(i: number) {
-  if (tableLocked.value) return;
+  if (props.locked) return;
   const stillSelected = selectedProductGuard();
   histOpen.value = false;
   if (await flushSource() && stillSelected()) await store.restoreTechVersion(i);
 }
 
 function removeRow(gi: number, ri: number) {
-  if (tableLocked.value) return;
+  if (props.locked) return;
   const next = groups.value
     .map((g, i) => ({
       group: g.group,
@@ -164,7 +181,7 @@ function removeRow(gi: number, ri: number) {
     icon="clipboardList"
     title="Teknik Tablo"
     sub="Web site teknik özellik alanı için"
-    :badge-label="BADGE_LABEL[badge]"
+    :badge-label="localDraft ? 'Yerel taslak' : BADGE_LABEL[badge]"
     :badge-style="badgeStyle"
     :model="model"
     stack
@@ -190,7 +207,7 @@ function removeRow(gi: number, ri: number) {
         <textarea
           class="fx src"
           :value="source"
-          :disabled="tableLocked"
+          :disabled="locked"
           @input="onSource"
           rows="7"
           placeholder="Örn. üreticinin ürün sayfasındaki teknik özellik bölümünü kopyalayıp buraya yapıştırın…"
@@ -211,17 +228,17 @@ function removeRow(gi: number, ri: number) {
           <div v-for="(r, ri) in g.rows" :key="ri" class="row">
             <div
               class="cell lab"
-              :contenteditable="!tableLocked"
+              :contenteditable="!locked"
               spellcheck="false"
               @blur="edit(gi, ri, 'label', $event)"
             >{{ r.label }}</div>
             <div
               class="cell val"
-              :contenteditable="!tableLocked"
+              :contenteditable="!locked"
               spellcheck="false"
               @blur="edit(gi, ri, 'value', $event)"
             >{{ r.value }}</div>
-            <button class="del" title="Satırı sil" :disabled="tableLocked" @click="removeRow(gi, ri)">
+            <button class="del" title="Satırı sil" :disabled="locked" @click="removeRow(gi, ri)">
               <Icon name="x" :size="12" :stroke-width="2.4" />
             </button>
           </div>
@@ -250,11 +267,18 @@ function removeRow(gi: number, ri: number) {
         @restore="restore"
       />
 
+      <div v-if="localDraft" class="local-draft">
+        <span role="status">{{ canComplete
+          ? "IdeaSoft’ta doğrulandı. Tamamlandığında ekiple eşitlenir."
+          : "Tamamlamadan önce IdeaSoft’a gönderin." }}</span>
+        <button type="button" class="link" :disabled="locked" @click="discardDraft">Taslağı sil</button>
+      </div>
+
     <template #actions>
       <button
         class="gen"
         :class="{ busy: store.techStructuring }"
-        :disabled="tableLocked || !source.trim()"
+        :disabled="locked || !source.trim()"
         @click="structure"
       >
         <Icon
@@ -268,15 +292,16 @@ function removeRow(gi: number, ri: number) {
         <button
           v-if="store.productIdeasoftAvailable"
           class="is-push"
-          :disabled="tableLocked || store.ideasoftBusy"
-          title="Bu kartın içeriğini IdeaSoft'a gönder"
-          @click="store.openIdeasoftPreview(['tech'])"
+          :disabled="locked || !hasSpecs"
+          title="Bu kartın içeriğini IdeaSoft’a gönder"
+          @click="sendToIdeasoft"
         >
           <Icon name="upload" :size="14" />
           IdeaSoft'a Gönder
         </button>
       <div style="flex:1"></div>
-      <button class="done" :class="{ active: techDone }" :disabled="tableLocked" @click="store.toggleTechDone()">
+      <button class="done" :class="{ active: techDone }" :disabled="locked || !canComplete"
+        :title="!canComplete ? 'Önce IdeaSoft’a gönderin' : undefined" @click="toggleDone">
         <Icon name="badgeCheck" :size="15" :stroke-width="2.2" />
         {{ techDone ? "Tablo tamamlandı ✓" : "Tabloyu Tamamlandı işaretle" }}
       </button>
@@ -525,6 +550,10 @@ function removeRow(gi: number, ri: number) {
 }
 .is-push:disabled {
   opacity: 0.5;
+  cursor: default;
+}
+.done:disabled {
+  opacity: .55;
   cursor: default;
 }
 </style>

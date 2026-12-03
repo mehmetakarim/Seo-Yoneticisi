@@ -51,18 +51,14 @@ fn tech_system_prompt() -> &'static str {
      5) Pazarlama cümlesi yazma; tablo verisi üret. Yalnızca istenen JSON'u döndür."
 }
 
-enum TechTransport<'a> {
-    Direct(&'a str),
-    Workspace(&'a WorkspaceGemini),
-}
-
 async fn call_specs_model(
-    client: &reqwest::Client,
-    transport: &TechTransport<'_>,
+    client: &GenerationClient,
+    transport: &GenerationTransport<'_>,
     model: &str,
     prompt: &str,
+    source: &str,
     chain: &ChainCtx<'_>,
-) -> Result<Vec<TechGroup>, (bool, String)> {
+) -> Result<TechSpecsResult, (bool, String)> {
     let body = serde_json::json!({
         "system_instruction": { "parts": [{ "text": tech_system_prompt() }] },
         "contents": [{ "parts": [{ "text": prompt }] }],
@@ -92,12 +88,18 @@ async fn call_specs_model(
             "temperature": 0.2
         }
     });
-    let inner = match transport {
-        TechTransport::Direct(key) => post_generate(client, key, model, &body, chain).await,
-        TechTransport::Workspace(connection) => post_workspace_generate(client, connection, model, &body, chain).await,
-    }?;
-    serde_json::from_str::<Vec<TechGroup>>(&inner)
-        .map_err(|e| (false, format!("Üretilen tablo okunamadı: {e}")))
+    let inner = transport.send(client, model, &body, chain).await?;
+    validate_model_specs(&inner, source, model)
+}
+
+fn validate_model_specs(text: &str, source: &str, model: &str) -> Result<TechSpecsResult, (bool, String)> {
+    let groups: Vec<TechGroup> = serde_json::from_str(text)
+        .map_err(|_| (true, format!("{model} okunabilir bir teknik tablo döndürmedi.")))?;
+    let result = verify_traceable(groups, source);
+    if result.groups.is_empty() {
+        return Err((true, format!("{model} kaynak metinden doğrulanabilir teknik özellik çıkaramadı.")));
+    }
+    Ok(result)
 }
 
 /// **Halüsinasyon kalkanı.** Değerdeki her sayı dizisi kaynak metinde birebir geçmelidir; geçmiyorsa
@@ -151,11 +153,7 @@ pub async fn structure_tech_specs(
     source_text: &str,
     chain: &ChainCtx<'_>,
 ) -> Result<Produced<TechSpecsResult>, String> {
-    let key = api_key.trim();
-    if key.is_empty() {
-        return Err("Gemini API anahtarı ayarlı değil. Ayarlar'dan ekleyin.".to_string());
-    }
-    structure_with(TechTransport::Direct(key), ctx, source_text, chain).await
+    structure_with(GenerationTransport::direct(api_key)?, ctx, source_text, chain).await
 }
 
 pub async fn structure_team_tech_specs(
@@ -164,11 +162,11 @@ pub async fn structure_team_tech_specs(
     source_text: &str,
     chain: &ChainCtx<'_>,
 ) -> Result<Produced<TechSpecsResult>, String> {
-    structure_with(TechTransport::Workspace(connection), ctx, source_text, chain).await
+    structure_with(GenerationTransport::Workspace(connection), ctx, source_text, chain).await
 }
 
 async fn structure_with(
-    transport: TechTransport<'_>,
+    transport: GenerationTransport<'_>,
     ctx: &ProductContext<'_>,
     source_text: &str,
     chain: &ChainCtx<'_>,
@@ -186,25 +184,12 @@ async fn structure_with(
         src,
     );
 
-    let mut client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(90));
-    if matches!(transport, TechTransport::Workspace(_)) {
-        client = client.redirect(reqwest::redirect::Policy::none());
-    }
-    let client = client.build()
-        .map_err(|e| format!("HTTP istemcisi oluşturulamadı: {e}"))?;
+    let client = transport.client(60)?;
 
     let mut last_err = String::from("Bilinmeyen hata");
     for model in &chain.models {
-        match call_specs_model(&client, &transport, model, &prompt, chain).await {
-            Ok(groups) => {
-                let result = verify_traceable(groups, src);
-                if result.groups.is_empty() {
-                    return Err(
-                        "Metinden doğrulanabilir teknik özellik çıkarılamadı. Daha ayrıntılı bir \
-                         teknik metin yapıştırmayı deneyin."
-                            .to_string(),
-                    );
-                }
+        match call_specs_model(&client, &transport, model, &prompt, src, chain).await {
+            Ok(result) => {
                 return Ok(Produced { value: result, model: model.clone() });
             }
             Err((try_next, msg)) => {
@@ -260,6 +245,18 @@ pub fn assemble_tech_html(groups: &[TechGroup]) -> String {
 mod tests {
     //! Teknik tablo testleri.
     use super::*;
+
+    #[test]
+    fn invalid_or_unverifiable_specs_allow_the_next_model() {
+        let source = "Bellek 16 GB";
+        let model = "gemini-fixture";
+        assert!(validate_model_specs("{}", source, model).unwrap_err().0);
+        let rejected = r#"[{"group":"Performans","rows":[{"label":"Bellek","value":"32 GB"}]}]"#;
+        assert!(validate_model_specs(rejected, source, model).unwrap_err().0);
+        let accepted = r#"[{"group":"Performans","rows":[{"label":"Bellek","value":"16 GB"}]}]"#;
+        let result = validate_model_specs(accepted, source, model).unwrap();
+        assert_eq!(result.groups[0].rows[0].value, "16 GB");
+    }
 
     fn tg(group: &str, rows: &[(&str, &str)]) -> TechGroup {
         TechGroup {

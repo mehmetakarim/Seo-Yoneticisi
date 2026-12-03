@@ -118,11 +118,8 @@ pub async fn generate_shared_product_meta(
     state: State<'_, AppState>,
     product: SharedProductGeminiContext,
     draft: SharedProductMetaDraft,
-    session: SharedProductGeminiSession,
+    session: Option<SharedProductGeminiSession>,
 ) -> Result<serde_json::Value, String> {
-    let workspace = gemini::WorkspaceGemini::new(
-        &session.project, session.workspace, session.publishable_key, session.access_token,
-    )?;
     let insights = draft.insights();
     let context = gemini::ProductContext {
         name: &product.name,
@@ -132,11 +129,17 @@ pub async fn generate_shared_product_meta(
         target_keyword: draft.target_keyword.as_deref(),
         insights: insights.as_ref(),
     };
-    let models = uretim_zinciri(&state.conn.lock().unwrap());
+    let (route, models) = {
+        let conn = state.conn.lock().unwrap();
+        (shared_gemini_route(&conn, session)?, uretim_zinciri(&conn))
+    };
     let calls = CallToplayici::default();
     let log = calls.kanal();
     let chain = gemini::ChainCtx { models, log: Some(&log) };
-    let output = gemini::generate_team_meta(&workspace, &context, &chain).await;
+    let output = match &route {
+        SharedGeminiRoute::Device(key) => gemini::generate_team_meta_with_device_key(key, &context, &chain).await,
+        SharedGeminiRoute::Workspace(connection) => gemini::generate_team_meta(connection, &context, &chain).await,
+    };
     calls.yaz(&state.conn.lock().unwrap(), "meta");
     Ok(shared_generated_meta_changes(draft, output?))
 }
@@ -153,12 +156,7 @@ pub async fn preview_team_gemini_meta(
     state: State<'_, AppState>,
     session: SharedProductGeminiSession,
 ) -> Result<TeamGeminiMetaPreview, String> {
-    let workspace = gemini::WorkspaceGemini::new(
-        &session.project,
-        session.workspace,
-        session.publishable_key,
-        session.access_token,
-    )?;
+    let workspace = session.connect()?;
     let context = gemini::ProductContext {
         name: "Kablo Düzenleyici",
         brand: None,
@@ -230,6 +228,36 @@ pub fn restore_shared_product_meta(
 mod shared_meta_tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn device_key_keeps_shared_generation_independent_of_the_supabase_session() {
+        let conn = Connection::open_in_memory().unwrap();
+        db::init(&conn).unwrap();
+        let unavailable_session = || SharedProductGeminiSession {
+            project: String::new(),
+            workspace: String::new(),
+            publishable_key: String::new(),
+            access_token: String::new(),
+        };
+        assert!(matches!(
+            shared_gemini_route(&conn, None),
+            Err(message) if message.contains("Bu cihazın Gemini anahtarı")
+        ));
+        assert!(matches!(
+            shared_gemini_route(&conn, Some(unavailable_session())),
+            Err(message) if message.contains("Supabase proje adresi")
+        ));
+
+        db::set_setting(&conn, "gemini_api_key", "fixture-key").unwrap();
+        assert!(matches!(
+            shared_gemini_route(&conn, None),
+            Ok(SharedGeminiRoute::Device(key)) if key == "fixture-key"
+        ));
+        assert!(matches!(
+            shared_gemini_route(&conn, Some(unavailable_session())),
+            Ok(SharedGeminiRoute::Device(key)) if key == "fixture-key"
+        ));
+    }
 
     fn generated(title: &str, desc: &str, search: &str, kw: &str) -> gemini::Produced<gemini::GeneratedMeta> {
         gemini::Produced {
@@ -398,16 +426,13 @@ pub async fn generate_shared_details(
     product: SharedProductGeminiContext,
     content: SharedProductDetailsContent,
     draft: SharedProductDetailsDraft,
-    session: SharedProductGeminiSession,
+    session: Option<SharedProductGeminiSession>,
 ) -> Result<serde_json::Value, String> {
     if draft.details_status.as_deref() == Some("done") {
         return Err("Bu ürünün açıklaması zaten tamamlandı işaretli.".into());
     }
     let gallery: Vec<_> = content.gallery.into_iter().filter(|url| !url.trim().is_empty()).collect();
     require_description_gallery(&gallery)?;
-    let connection = gemini::WorkspaceGemini::new(
-        &session.project, session.workspace, session.publishable_key, session.access_token,
-    )?;
     let context = gemini::ProductContext {
         name: &product.name,
         brand: product.brand.as_deref(),
@@ -418,11 +443,21 @@ pub async fn generate_shared_details(
     };
     let source = draft.draft_details.as_deref().or(content.html.as_deref()).unwrap_or_default();
     let keyword = draft.target_keyword.as_deref().unwrap_or_default();
-    let models = uretim_zinciri(&state.conn.lock().unwrap());
+    let (route, models) = {
+        let conn = state.conn.lock().unwrap();
+        (shared_gemini_route(&conn, session)?, uretim_zinciri(&conn))
+    };
     let calls = CallToplayici::default();
     let log = calls.kanal();
     let chain = gemini::ChainCtx { models, log: Some(&log) };
-    let generated = gemini::generate_team_product_details(&connection, &context, source, &gallery, keyword, &chain).await;
+    let generated = match &route {
+        SharedGeminiRoute::Device(key) => {
+            gemini::generate_product_details(key, &context, source, &gallery, keyword, &chain).await
+        }
+        SharedGeminiRoute::Workspace(connection) => {
+            gemini::generate_team_product_details(connection, &context, source, &gallery, keyword, &chain).await
+        }
+    };
     calls.yaz(&state.conn.lock().unwrap(), "details");
     Ok(generated_details_changes(draft, generated?))
 }
@@ -706,23 +741,45 @@ pub struct SharedProductGeminiSession {
     access_token: String,
 }
 
+impl SharedProductGeminiSession {
+    fn connect(self) -> Result<gemini::WorkspaceGemini, String> {
+        gemini::WorkspaceGemini::new(&self.project, self.workspace, self.publishable_key, self.access_token)
+    }
+}
+
+pub(super) enum SharedGeminiRoute {
+    Device(String),
+    Workspace(gemini::WorkspaceGemini),
+}
+
+pub(super) fn shared_gemini_route(
+    conn: &Connection,
+    session: Option<SharedProductGeminiSession>,
+) -> Result<SharedGeminiRoute, String> {
+    let key = db::get_setting(conn, "gemini_api_key")?.unwrap_or_default();
+    if !key.trim().is_empty() {
+        return Ok(SharedGeminiRoute::Device(key));
+    }
+    let session = session.ok_or(
+        "Ayarlar → Yapay zekâ → Bu cihazın Gemini anahtarı bölümünden anahtarı kaydedin veya ortak Gemini için çevrimiçi olun.",
+    )?;
+    Ok(SharedGeminiRoute::Workspace(session.connect()?))
+}
+
 #[derive(Serialize)]
 pub struct SharedProductTechOutput {
     result: gemini::TechSpecsResult,
     changes: serde_json::Value,
 }
 
-/// Ekip üretimi doğrulanmış taslak verisini işler. Sonuç normal ortak kayıt kuyruğuna gider.
+/// Ekip ürününün doğrulanmış teknik kaynağından düzenlenebilir taslak döndürür.
 #[tauri::command]
 pub async fn structure_shared_tech_specs(
     state: State<'_, AppState>,
     product: SharedProductGeminiContext,
     draft: SharedProductTechDraft,
-    session: SharedProductGeminiSession,
+    session: Option<SharedProductGeminiSession>,
 ) -> Result<SharedProductTechOutput, String> {
-    let connection = gemini::WorkspaceGemini::new(
-        &session.project, session.workspace, session.publishable_key, session.access_token,
-    )?;
     let context = gemini::ProductContext {
         name: &product.name,
         brand: product.brand.as_deref(),
@@ -731,13 +788,18 @@ pub async fn structure_shared_tech_specs(
         target_keyword: None,
         insights: None,
     };
-    let models = uretim_zinciri(&state.conn.lock().unwrap());
+    let (route, models) = {
+        let conn = state.conn.lock().unwrap();
+        (shared_gemini_route(&conn, session)?, uretim_zinciri(&conn))
+    };
+    let source = draft.tech_source_text.as_deref().unwrap_or_default();
     let calls = CallToplayici::default();
     let log = calls.kanal();
     let chain = gemini::ChainCtx { models, log: Some(&log) };
-    let generated = gemini::structure_team_tech_specs(
-        &connection, &context, draft.tech_source_text.as_deref().unwrap_or_default(), &chain,
-    ).await;
+    let generated = match &route {
+        SharedGeminiRoute::Device(key) => gemini::structure_tech_specs(key, &context, source, &chain).await,
+        SharedGeminiRoute::Workspace(connection) => gemini::structure_team_tech_specs(connection, &context, source, &chain).await,
+    };
     calls.yaz(&state.conn.lock().unwrap(), "tech");
     let produced = generated?;
     let changes = generated_tech_changes(draft, &produced.value.groups, produced.model);

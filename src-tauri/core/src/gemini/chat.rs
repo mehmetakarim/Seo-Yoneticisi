@@ -19,7 +19,12 @@
 //! biliyor olmamız.
 
 use super::*;
-use futures_util::StreamExt;
+use futures_util::{Stream, StreamExt};
+use std::time::Duration;
+use tokio::time::{timeout_at, Instant};
+
+const CHAT_FIRST_REPLY_TIMEOUT: Duration = Duration::from_secs(45);
+const CHAT_TIMEOUT: Duration = Duration::from_secs(150);
 
 /// Sohbetin model zinciri — normal `MODEL_CHAIN`'in **tersi mantıkla** kurulu.
 ///
@@ -157,10 +162,8 @@ fn build_body(system: &str, history: &[ChatMessage]) -> serde_json::Value {
 
 /// Sohbet turunu akışlı çalıştırır. Tam cevabı döndürür; parçalar `on_event` ile bildirilir.
 ///
-/// Zincir davranışı üretim komutlarıyla aynı: bir model kota/emeklilik nedeniyle düşerse
-/// sıradakine geçilir (`classify_error`). ⚠️ Ama **akış başladıktan sonra** kopan bir
-/// bağlantıda zincire dönülmez — kullanıcı yarım bir cevap görmüşken baştan başlamak
-/// kafa karıştırıcı olurdu; hata olduğu gibi bildirilir.
+/// Bir model kota, geçici servis hatası veya ilk yanıt zaman aşımı nedeniyle düşerse
+/// sıradaki model denenir. Kullanıcıya metin ulaştıktan sonra hata doğrudan bildirilir.
 pub async fn chat_stream<F>(
     api_key: &str,
     system: &str,
@@ -178,28 +181,48 @@ where
         return Err("Gönderilecek mesaj yok.".into());
     }
 
-    let client = reqwest::Client::new();
+    let key = gemini_key_header(api_key.trim())?;
     let body = build_body(system, history);
+    let client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .read_timeout(Duration::from_secs(90))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|_| "Gemini HTTP istemcisi oluşturulamadı.".to_string())?;
+    let deadline = Instant::now() + CHAT_TIMEOUT;
     let mut last_err = String::new();
 
     for model in &chain.models {
-        let url = format!("{API_BASE}/{model}:streamGenerateContent?alt=sse&key={api_key}");
-        // ⚠️ Akış tabanlı olduğu için ortak `post_generate` kapısını kullanamıyor; ama
-        // sayaç bakımından farkı yok — kotadan düşen gerçek bir istek. Kaydı elle düşüyor.
-        // Kapının dışında kalan TEK yer burası ve sebebi budur.
-        let resp = match client.post(&url).json(&body).send().await {
-            Ok(r) => r,
-            Err(e) => {
+        let now = Instant::now();
+        if now >= deadline {
+            break;
+        }
+        let first_reply_deadline = (now + CHAT_FIRST_REPLY_TIMEOUT).min(deadline);
+        let first_reply_error = || format!("{model} ilk sohbet yanıtı için zaman aşımına uğradı.");
+        let url = format!("{API_BASE}/{model}:streamGenerateContent?alt=sse");
+        let request = client.post(&url).header("x-goog-api-key", key.clone()).json(&body);
+        let resp = match timeout_at(first_reply_deadline, request.send()).await {
+            Ok(Ok(response)) => response,
+            Ok(Err(error)) => {
                 chain.kaydet(model, 0, false);
-                last_err = format!("Gemini'ye ulaşılamadı: {e}");
+                if error.is_timeout() && !error.is_connect() {
+                    last_err = first_reply_error();
+                    continue;
+                }
+                return Err(direct_gemini_network_error(&error));
+            }
+            Err(_) => {
+                chain.kaydet(model, 0, false);
+                last_err = first_reply_error();
                 continue;
             }
         };
 
         let status = resp.status();
-        chain.kaydet(model, status.as_u16(), status.is_success());
         if !status.is_success() {
-            let text = resp.text().await.unwrap_or_default();
+            chain.kaydet(model, status.as_u16(), false);
+            let text = timeout_at(first_reply_deadline, resp.text()).await
+                .ok().and_then(Result::ok).unwrap_or_default();
             let (retry, msg) = classify_error(status.as_u16(), &text, model);
             last_err = msg;
             if retry {
@@ -208,34 +231,30 @@ where
             return Err(last_err);
         }
 
-        // Akış: gövde parçalar hâlinde geliyor ve bir SSE satırı iki parçaya BÖLÜNEBİLİR.
-        // Bu yüzden tampon tutuluyor; yalnızca tam satırlar işleniyor.
-        let mut stream = resp.bytes_stream();
-        let mut buf = String::new();
-        let mut full = String::new();
-        while let Some(chunk) = stream.next().await {
-            let bytes = chunk.map_err(|e| format!("{model} akışı kesildi: {e}"))?;
-            buf.push_str(&String::from_utf8_lossy(&bytes));
-            while let Some(nl) = buf.find('\n') {
-                let line: String = buf.drain(..=nl).collect();
-                if let Some((texts, thinking)) = parse_sse_line(&line) {
-                    if thinking && texts.is_empty() {
-                        on_event(ChatEvent::Thinking);
-                    }
-                    for t in texts {
-                        full.push_str(&t);
-                        on_event(ChatEvent::Chunk(&t));
-                    }
+        let stream = resp.bytes_stream().map(|chunk| {
+            chunk.map_err(|error| {
+                if error.is_timeout() {
+                    ChatReadError::Timeout
+                } else if error.is_body() {
+                    ChatReadError::Interrupted
+                } else {
+                    ChatReadError::Unreadable
+                }
+            })
+        });
+        match read_chat_reply(stream, first_reply_deadline, deadline, &mut on_event).await {
+            Ok(value) => {
+                chain.kaydet(model, status.as_u16(), true);
+                return Ok(Produced { value, model: model.clone() });
+            }
+            Err((retry, message)) => {
+                chain.kaydet(model, status.as_u16(), false);
+                last_err = format!("{model} · {message}");
+                if !retry {
+                    return Err(last_err);
                 }
             }
         }
-
-        if full.trim().is_empty() {
-            // Model yalnızca düşünce üretip sustu — sıradakini denemek mantıklı.
-            last_err = format!("{model} boş cevap döndürdü.");
-            continue;
-        }
-        return Ok(Produced { value: full, model: model.clone() });
     }
 
     Err(if last_err.is_empty() {
@@ -245,10 +264,117 @@ where
     })
 }
 
+enum ChatReadError {
+    Timeout,
+    Interrupted,
+    Unreadable,
+}
+
+async fn read_chat_reply<S, B>(
+    stream: S,
+    first_reply_deadline: Instant,
+    deadline: Instant,
+    on_event: &mut impl FnMut(ChatEvent<'_>),
+) -> Result<String, (bool, &'static str)>
+where
+    S: Stream<Item = Result<B, ChatReadError>>,
+    B: AsRef<[u8]>,
+{
+    futures_util::pin_mut!(stream);
+    // Parçalı UTF-8 karakterleri tam SSE satırı gelene kadar bayt olarak tut.
+    let mut buf = Vec::new();
+    let mut full = String::new();
+    let mut answer_started = false;
+    loop {
+        let read_deadline = if answer_started { deadline } else { first_reply_deadline };
+        let bytes = match timeout_at(read_deadline, stream.next()).await {
+            Ok(Some(Ok(bytes))) => bytes,
+            Ok(None) => break,
+            Ok(Some(Err(ChatReadError::Timeout))) =>
+                return Err((!answer_started, "Gemini sohbet yanıtı zaman aşımına uğradı.")),
+            Ok(Some(Err(ChatReadError::Interrupted))) =>
+                return Err((!answer_started, "Gemini sohbet bağlantısı kesildi.")),
+            Ok(Some(Err(ChatReadError::Unreadable))) =>
+                return Err((false, "Gemini sohbet yanıtı okunamadı.")),
+            Err(_) if answer_started =>
+                return Err((false, "Gemini sohbeti toplam bekleme süresini aştı.")),
+            Err(_) => return Err((true, "İlk sohbet yanıtı için zaman aşımı oluştu.")),
+        };
+        buf.extend_from_slice(bytes.as_ref());
+        while let Some(nl) = buf.iter().position(|&byte| byte == b'\n') {
+            let line: Vec<u8> = buf.drain(..=nl).collect();
+            if let Some((texts, thinking)) = parse_sse_line(&String::from_utf8_lossy(&line)) {
+                if thinking && texts.is_empty() {
+                    on_event(ChatEvent::Thinking);
+                }
+                for text in texts {
+                    full.push_str(&text);
+                    if answer_started {
+                        on_event(ChatEvent::Chunk(&text));
+                    } else if !text.trim().is_empty() {
+                        answer_started = true;
+                        on_event(ChatEvent::Chunk(&full));
+                    }
+                }
+            }
+        }
+    }
+    if answer_started {
+        Ok(full)
+    } else {
+        Err((true, "Model boş sohbet yanıtı döndürdü."))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     //! Akış ayrıştırma testleri — asıl korunan davranış düşünce/cevap ayrımı.
     use super::*;
+    use futures_util::stream;
+
+    #[tokio::test]
+    async fn dusunup_yanit_vermeyen_model_ilk_yanit_suresinde_yedege_gecer() {
+        let thinking = "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"gizli\",\"thought\":true}]}}]}\n\n";
+        let stalled = stream::iter([Ok(thinking.as_bytes())]).chain(stream::pending());
+        let now = Instant::now();
+        let mut events = Vec::new();
+        let err = read_chat_reply(
+            stalled, now + Duration::from_millis(10), now + Duration::from_secs(1),
+            &mut |event| events.push(matches!(event, ChatEvent::Thinking)),
+        )
+        .await
+        .unwrap_err();
+
+        assert!(err.0, "Düşünce metni yedek modele geçişi engellememeli.");
+        assert!(err.1.contains("zaman aşımı"));
+        assert_eq!(events, [true]);
+    }
+
+    #[tokio::test]
+    async fn cevap_gosterildikten_sonra_kopan_akis_baska_model_baslatmaz() {
+        let reply = "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Yarım yanıt\"}]}}]}\n\n";
+        let split = reply.find('ı').unwrap() + 1;
+        let chunks = stream::iter([
+            Ok(&reply.as_bytes()[..split]),
+            Ok(&reply.as_bytes()[split..]),
+            Err(ChatReadError::Timeout),
+        ]);
+        let now = Instant::now();
+        let mut visible = Vec::new();
+        let err = read_chat_reply(
+            chunks, now + Duration::from_secs(1), now + Duration::from_secs(2),
+            &mut |event| {
+                if let ChatEvent::Chunk(text) = event {
+                    visible.push(text.to_string());
+                }
+            },
+        )
+        .await
+        .unwrap_err();
+
+        assert!(!err.0, "Görünen bir yanıtın üstüne farklı bir model yazmamalı.");
+        assert_eq!(visible, ["Yarım yanıt"]);
+    }
 
     /// ⚠️ Bu testin koruduğu şey: kullanıcı modelin iç muhakemesini GÖRMEMELİ.
     /// Gerçek ölçümde (gemma-4-31b-it) akışın %86'sı düşünce parçasıydı.

@@ -54,21 +54,23 @@ const TON: Record<string, { ikon: string; renk: string }> = {
   off: { ikon: "info", renk: "var(--c-faint)" },
 };
 
-async function sharedConnectionChecks(): Promise<HealthCheck[]> {
-  const providers = [
-    { key: "gemini", label: "Ortak Gemini", test: testTeamGemini },
-    { key: "ideasoft", label: "Ortak IdeaSoft", test: testTeamIdeasoft },
-  ];
-  return Promise.all(providers.map(async ({ key, label, test }) => {
-    if (teamReachable.value !== true || !navigator.onLine || teamAccessIssue.value) {
-      return { key, label, state: "off", detail: "Bağlantı kurulunca denetlenecek", action: "" };
-    }
-    try {
-      return { key, label, state: "ok", detail: await test(), action: "" };
-    } catch (e) {
-      return { key, label, state: "error", detail: e instanceof Error ? e.message : String(e), action: "open_settings" };
-    }
-  }));
+async function sharedConnectionCheck(key: string, label: string, test: () => Promise<string>): Promise<HealthCheck> {
+  if (teamReachable.value !== true || !navigator.onLine || teamAccessIssue.value) {
+    return { key, label, state: "off", detail: "Bağlantı kurulunca denetlenecek", action: "" };
+  }
+  try {
+    return { key, label, state: "ok", detail: await test(), action: "" };
+  } catch (e) {
+    return { key, label, state: "error", detail: e instanceof Error ? e.message : String(e), action: "open_settings" };
+  }
+}
+
+function sharedConnectionChecks(): Promise<HealthCheck[]> {
+  return Promise.all([
+    api.deviceGeminiHealth().then((device) => device.state === "off"
+      ? sharedConnectionCheck("gemini", "Ortak Gemini", testTeamGemini) : device),
+    sharedConnectionCheck("ideasoft", "Ortak IdeaSoft", testTeamIdeasoft),
+  ]);
 }
 
 async function kontrolEt() {
