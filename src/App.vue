@@ -142,6 +142,14 @@ const PAGES: Record<Page, Component> = {
 };
 
 const isProducts = computed(() => store.page === "products");
+const catalogSyncLabel = computed(() => {
+  const shared = Boolean(teamUser.value && teamWorkspace.value);
+  if (!store.syncing) return shared ? "Kataloğu Yenile" : "Manuel Güncelle";
+  if (shared && store.catalogSyncPhase === "source") return "IdeaSoft’tan alınıyor…";
+  if (shared && store.catalogSyncPhase === "apply") return "Ortak katalog yükleniyor…";
+  if (shared && store.catalogSyncPhase === "cached") return "Yerel katalog yükleniyor…";
+  return "Güncelleniyor…";
+});
 const pageTitle = computed(() => titleOf(store.page));
 /**
  * Üst şerit alt metni. Sabit olanlar `navigation.ts`'te (kayıt tek yerde kalsın);
@@ -425,10 +433,11 @@ onUnmounted(() => {
                 <span class="ptext">{{ store.counts.tamamlandi }}/{{ store.allRows.length }} tamamlandı</span>
               </div>
             </div>
-            <button class="sync" :disabled="store.syncing" @click="store.sync()">
-              <Icon name="refresh" :size="16" :class="{ spin: store.syncing }" />
-              <span>{{ store.syncing ? "Güncelleniyor…" : teamUser && teamWorkspace ? "Kataloğu Yenile" : "Manuel Güncelle" }}</span>
+            <button type="button" class="sync" :disabled="store.syncing" :aria-busy="store.syncing" @click="store.sync()">
+              <Icon name="refresh" :size="16" :class="{ spin: store.syncing }" aria-hidden="true" />
+              <span>{{ catalogSyncLabel }}</span>
             </button>
+            <span class="screen-reader-only" role="status" aria-atomic="true">{{ store.syncing ? catalogSyncLabel : "" }}</span>
           </template>
           <button
             ref="teamPanelButton"
@@ -655,6 +664,15 @@ onUnmounted(() => {
 .spin {
   animation: spin 0.8s linear infinite;
 }
+.screen-reader-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .toasts {
   position: fixed;
   bottom: 20px;
@@ -688,5 +706,5 @@ onUnmounted(() => {
 .empty-team-notice { position: absolute; }
 .team-message-toast { display: flex; align-items: center; gap: 8px; }
 .team-message-toast svg { flex-shrink: 0; }
-@media (prefers-reduced-motion: reduce) { .team-message-toast { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .team-message-toast, .spin { animation: none; } }
 </style>

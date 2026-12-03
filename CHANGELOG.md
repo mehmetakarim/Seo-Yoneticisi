@@ -13,6 +13,11 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.22.7
+
+- **Ortak katalog yenileme.** IdeaSoft bağlantısı sunucuda etkinleştirildiğinde yöneticiler ve düzenleyiciler **Kataloğu Yenile** ile mağazadan güncel ürünleri alabilir. Uygulama yeni ortak sürümün yüklendiğini bildirir.
+- **Katalog kullanımı kesintisiz.** Sunucu kurulumu beklenirken yayımlanmış ortak katalog açılır. Çevrimdışıyken cihazdaki son kopya kullanılır. Yenileme sırasında açık SEO taslağı korunur.
+
 ## v0.22.6
 
 - **Gemini’ye doğrudan bağlantı.** Cihazda kayıtlı bir anahtar varsa üretim doğrudan Gemini’ye bağlanır. Cihaz anahtarı yoksa ortak bağlantı kullanılır. Geçici model hatalarında zincirdeki sonraki model denenir.

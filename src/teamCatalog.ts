@@ -22,10 +22,58 @@ type CatalogProduct = { sku: string; name: string; facts: CatalogFacts };
 type CatalogSnapshot = { revision: number; products: CatalogProduct[] };
 
 const scopeKey = () => JSON.stringify([teamProject.value, teamUser.value, teamWorkspace.value, "catalog"]);
+export { scopeKey as teamCatalogScope };
 const cache = <T>(scope: string, request: object) => invoke<T>("team_cache", { scope, request });
 const catalogRevision = (client: SupabaseClient, workspace: string) =>
   client.from("team_catalog_state").select("revision").eq("workspace_id", workspace).maybeSingle();
 let inFlight: { scope: string; promise: Promise<CatalogSnapshot | null> } | undefined;
+
+type CatalogRefreshResult =
+  | { state: "published"; revision: number; products: number }
+  | { state: "concurrent" | "read-only" | "unconfigured" };
+
+const refreshErrors: Record<string, string> = {
+  sign_in_required: "Kataloğu yenilemek için ekip oturumunuzu kontrol edin.",
+  catalog_auth_unavailable: "Katalog yenileme yetkisi doğrulanamadı. Yeniden deneyin.",
+  catalog_read_unavailable: "Supabase’deki katalog sürümü okunamadı. Yeniden deneyin.",
+  catalog_feed_unavailable: "IdeaSoft XML’ine ulaşılamadı. Son ortak katalog kullanılabilir.",
+  catalog_feed_invalid: "IdeaSoft XML’i eksik veya geçersiz. Son ortak katalog kullanılabilir.",
+  catalog_publication_unconfirmed: "Ortak katalog yayını doğrulanamadı. Güncel sürümü kontrol edin.",
+};
+
+export async function publishLatestTeamCatalog(): Promise<CatalogRefreshResult> {
+  const scope = scopeKey();
+  const client = teamClient.value;
+  const workspace = teamWorkspace.value;
+  if (!client || !workspace || !teamSession.value || teamAccessIssue.value) throw new Error(refreshErrors.sign_in_required);
+  if (teamReachable.value === false || !navigator.onLine) throw new Error("Kataloğu IdeaSoft’tan yenilemek için bağlantı gerekiyor.");
+  const { data, error } = await client.functions.invoke<{ revision: number; products: number }>("team-catalog-refresh", {
+    body: { workspace },
+  });
+  if (scope !== scopeKey() || client !== teamClient.value || !teamSession.value || teamAccessIssue.value) {
+    throw new Error("Çalışma alanı veya oturum değişti.");
+  }
+  if (error) {
+    const response = error.context;
+    if (response instanceof Response) {
+      const failure = await response.json().catch(() => null);
+      if (response.status === 409 && failure?.error === "catalog_revision_conflict") return { state: "concurrent" };
+      if (response.status === 403 && failure?.error === "catalog_access_denied") return { state: "read-only" };
+      if (response.status === 404 || (response.status === 503 && failure?.error === "catalog_refresh_unconfigured")) {
+        return { state: "unconfigured" };
+      }
+      const message = typeof failure?.error === "string" && Object.prototype.hasOwnProperty.call(refreshErrors, failure.error)
+        ? refreshErrors[failure.error] : null;
+      if (message) throw new Error(message);
+    }
+    throw new Error(refreshErrors.catalog_publication_unconfirmed);
+  }
+  if (!data || !Number.isSafeInteger(data.revision) || data.revision < 1 ||
+      !Number.isSafeInteger(data.products) || data.products < 1) {
+    throw new Error(refreshErrors.catalog_publication_unconfirmed);
+  }
+  return { state: "published", revision: data.revision, products: data.products };
+}
 
 export async function readCachedTeamCatalog() {
   if (!teamProject.value || !teamUser.value || !teamWorkspace.value || teamAccessIssue.value) return null;
@@ -38,7 +86,7 @@ export async function readOnlineTeamCatalogRevision(): Promise<number | null> {
   const scope = scopeKey();
   const client = teamClient.value;
   const workspace = teamWorkspace.value;
-  if (!client || !workspace || !teamSession.value || teamReachable.value !== true || teamAccessIssue.value) return null;
+  if (!client || !workspace || !teamSession.value || teamReachable.value !== true || navigator.onLine === false || teamAccessIssue.value) return null;
   const result = await catalogRevision(client, workspace).retry(false);
   if (scope !== scopeKey() || client !== teamClient.value || !teamSession.value ||
       teamReachable.value !== true || teamAccessIssue.value || result.error) return null;
@@ -58,7 +106,7 @@ export function refreshTeamCatalog(): Promise<CatalogSnapshot | null> {
 }
 
 async function readSnapshot(scope: string, workspace: string): Promise<CatalogSnapshot | null> {
-  const client = teamSession.value && (teamReachable.value ?? navigator.onLine) ? teamClient.value : null;
+  const client = teamSession.value && teamReachable.value !== false && navigator.onLine !== false ? teamClient.value : null;
   const saved = await cache<CatalogSnapshot | null>(scope, { action: "read", key: "catalog" });
   if (!client) return saved;
   const revision = () => catalogRevision(client, workspace);
@@ -105,10 +153,14 @@ async function availableCatalog() {
   return catalog;
 }
 
-export async function listTeamProducts() {
+export async function listTeamProducts(requiredRevision?: number) {
   const scope = scopeKey();
   if (teamAccessIssue.value) throw new Error("Ortak katalog için çalışma alanına erişim gerekli.");
-  const snapshot = await refreshTeamCatalog();
+  let snapshot = await refreshTeamCatalog();
+  if (requiredRevision !== undefined && (snapshot?.revision ?? 0) < requiredRevision && scope === scopeKey()) {
+    // A list request that started before publication may have returned the previous revision.
+    snapshot = await refreshTeamCatalog();
+  }
   if (scope !== scopeKey()) throw new Error("Çalışma alanı değişti.");
   if (!snapshot) return null;
   const seo = await listTeamProductSeo();

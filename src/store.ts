@@ -1,8 +1,9 @@
 import { defineStore } from "pinia";
 import { api } from "./api";
 import { flushTeamContacts, teamContactProgress, teamContactSource } from "./teamContacts";
-import { teamAccessIssue, teamProject, teamReachable, teamRestoring, teamUser, teamWorkspace } from "./teamConnection";
-import { getTeamProduct, listTeamProducts, prepareTeamCatalogLine, readOnlineTeamCatalogRevision } from "./teamCatalog";
+import { teamAccessIssue, teamProject, teamReachable, teamRestoring, teamSession, teamUser, teamWorkspace } from "./teamConnection";
+import { getTeamProduct, listTeamProducts, prepareTeamCatalogLine, publishLatestTeamCatalog, readOnlineTeamCatalogRevision,
+  teamCatalogScope } from "./teamCatalog";
 import { flushTeamGscSnapshots, seedTeamGscHistory, teamGscAnalysis, teamGscMode, teamMeasurementScope, teamOutcomeInputs } from "./teamGsc";
 import { listTeamStorePages } from "./teamStorePages";
 import { buildIdeasoftProductPayload, fetchTeamIdeasoftProduct, ideasoftProductMatches, previewTeamIdeasoftProduct, pushTeamIdeasoftProduct,
@@ -104,6 +105,7 @@ interface State {
   selectedSku: string | null;
   detail: ProductDetail | null;
   syncing: boolean;
+  catalogSyncPhase: "source" | "apply" | "cached" | null;
   generating: boolean;
   productDraftBusy: boolean;
   generatingDetails: boolean;
@@ -265,6 +267,7 @@ export const useStore = defineStore("app", {
     selectedSku: null,
     detail: null,
     syncing: false,
+    catalogSyncPhase: null,
     generating: false,
     productDraftBusy: false,
     generatingDetails: false,
@@ -539,7 +542,7 @@ export const useStore = defineStore("app", {
       const request = productsRequest;
       const revision = await readOnlineTeamCatalogRevision();
       if (revision !== null && this.hasDifferentCatalogRevision(revision) && request === productsRequest &&
-          this.page === "products" && !this.syncing) await this.reload(true);
+          this.page === "products" && !this.syncing) await this.reload("background");
     },
 
     hasDifferentCatalogRevision(revision: number) {
@@ -547,16 +550,20 @@ export const useStore = defineStore("app", {
         (this.detail?.team_catalog_revision !== undefined && revision !== this.detail.team_catalog_revision);
     },
 
-    async reload(backgroundCatalog = false) {
+    async reload(catalogRefresh?: "background" | "manual", requiredRevision?: number) {
       const request = ++productsRequest;
       const inWorkspace = Boolean(teamUser.value && teamWorkspace.value);
-      const shared = inWorkspace ? await listTeamProducts() : null;
+      const scope = teamCatalogScope();
+      const shared = inWorkspace ? await listTeamProducts(requiredRevision) : null;
       const rows = inWorkspace ? shared?.rows ?? [] : await api.listProducts("hepsi", "");
-      const current = () => request === productsRequest && (!backgroundCatalog ||
+      const current = () => request === productsRequest && scope === teamCatalogScope() && (catalogRefresh !== "background" ||
         (this.page === "products" && teamReachable.value === true && !teamAccessIssue.value && !this.syncing));
       if (!current()) return;
-      if (backgroundCatalog) {
-        if (!shared || !this.hasDifferentCatalogRevision(shared.revision)) return;
+      if (requiredRevision !== undefined && (!shared || shared.revision < requiredRevision)) {
+        throw new Error("Ortak katalog yayımlandı. Yeni sürüm bu cihaza henüz yüklenemedi.");
+      }
+      if (catalogRefresh) {
+        if (!shared || !this.hasDifferentCatalogRevision(shared.revision)) return "loaded";
         const sku = this.selectedSku;
         const detail = this.detail;
         if (sku && !rows.some((row) => row.sku === sku)) {
@@ -564,7 +571,7 @@ export const useStore = defineStore("app", {
           if (pending?.saving || Object.keys(pending?.changes ?? {}).length ||
               this.generating || this.generatingDetails || this.techStructuring || this.techTableSaving ||
               this.ideasoftBusy || this.ideasoftPreview ||
-              document.activeElement?.matches("input, textarea, [contenteditable=true]")) return;
+              document.activeElement?.matches("input, textarea, [contenteditable=true]")) return "deferred";
         } else if (sku && detail?.sku === sku) {
           const fresh = await getTeamProduct(sku);
           if (!current() || this.selectedSku !== sku || this.detail !== detail) return;
@@ -586,6 +593,7 @@ export const useStore = defineStore("app", {
         this.selectedSku = null;
         this.detail = null;
       }
+      return "loaded";
     },
 
     resetProductsSource() {
@@ -1425,12 +1433,43 @@ export const useStore = defineStore("app", {
 
     async sync() {
       if (this.syncing) return;
+      const scope = teamCatalogScope();
+      const inWorkspace = Boolean(teamUser.value && teamWorkspace.value);
       this.syncing = true;
       try {
-        if (teamUser.value && teamWorkspace.value) {
-          await this.refreshProductsSource();
-          if (this.productCatalogRevision === null) throw new Error("Bu çalışma alanında ortak katalog henüz yayımlanmadı.");
-          this.toast(`Ortak katalog · ${this.allRows.length} etkin ürün`, "ok");
+        if (inWorkspace) {
+          if (!navigator.onLine || teamReachable.value === false || !teamSession.value) {
+            this.catalogSyncPhase = "cached";
+            await this.reload("manual");
+            if (scope === teamCatalogScope()) {
+              this.toast(this.productCatalogRevision === null
+                ? "Bağlantı yok. Bu cihazda henüz ortak katalog kopyası bulunmuyor."
+                : "Bağlantı yok. Son indirilen katalog kullanılıyor.", "info");
+            }
+            return;
+          }
+          this.catalogSyncPhase = "source";
+          const result = await publishLatestTeamCatalog();
+          if (scope !== teamCatalogScope()) return;
+          this.catalogSyncPhase = "apply";
+          const revision = result.state === "published" ? result.revision : await readOnlineTeamCatalogRevision();
+          if (scope !== teamCatalogScope()) return;
+          if (revision === null) throw new Error("Güncel ortak katalog sürümü okunamadı.");
+          const loaded = await this.reload("manual", revision);
+          if (scope !== teamCatalogScope() || !loaded) return;
+          const setupNotice = "IdeaSoft’tan doğrudan yenileme için sunucu kurulumu gerekiyor.";
+          if (loaded === "deferred") {
+            const message = "Ortak katalog hazır. Açık düzenlemeyi bitirdiğinizde liste güncellenecek.";
+            this.toast(result.state === "unconfigured" ? `${message} ${setupNotice}` : message, "info");
+          } else if (result.state === "published") {
+            this.toast(`IdeaSoft kataloğu yenilendi · ${this.allRows.length} etkin ürün`, "ok");
+          } else if (result.state === "concurrent") {
+            this.toast("Başka bir yenileme tamamlandı. Son ortak katalog yüklendi.", "info");
+          } else if (result.state === "unconfigured") {
+            this.toast(`Güncel ortak katalog Supabase’den yüklendi. ${setupNotice}`, "info");
+          } else {
+            this.toast("Ortak katalog yüklendi. IdeaSoft’tan yenilemeyi yönetici veya düzenleyici başlatabilir.", "info");
+          }
           return;
         }
         this.lastSync = await api.syncFeed();
@@ -1446,9 +1485,10 @@ export const useStore = defineStore("app", {
           "ok",
         );
       } catch (e) {
-        this.toast(String(e), "error");
+        if (!inWorkspace || scope === teamCatalogScope()) this.toast(String(e), "error");
       } finally {
         this.syncing = false;
+        this.catalogSyncPhase = null;
       }
     },
 

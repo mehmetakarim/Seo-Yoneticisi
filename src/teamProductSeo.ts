@@ -41,7 +41,7 @@ function context() {
   }
   return {
     scope: scopeKey(), workspace: teamWorkspace.value, user: teamUser.value, scopeRevision,
-    client: teamSession.value && (teamReachable.value ?? navigator.onLine) ? teamClient.value : null,
+    client: teamSession.value && teamReachable.value !== false && navigator.onLine !== false ? teamClient.value : null,
   };
 }
 

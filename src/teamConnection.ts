@@ -4,6 +4,7 @@ import { computed, shallowRef, watch } from "vue";
 
 const projectUrl = "https://iwtygnaqgjcmnmygjequ.supabase.co";
 const publishableKey = "sb_publishable_vOnGiFk-BpzqdFKjYgFbtg_Dg3CW3H9";
+const edgeTimeouts: Record<string, number> = { "team-ideasoft": 50_000, "team-gemini": 35_000, "team-catalog-refresh": 70_000 };
 
 export const teamClient = shallowRef<SupabaseClient | null>(null);
 export const teamSession = shallowRef<Session | null>(null);
@@ -97,7 +98,7 @@ async function makeClient(url: string, key: string) {
       fetch(input, init) {
         const target = input instanceof Request ? input.url : String(input);
         const edgeBase = `${url.replace(/\/$/, "")}/functions/v1`;
-        const wait = target === `${edgeBase}/team-ideasoft` ? 50_000 : target === `${edgeBase}/team-gemini` ? 35_000 : 8_000;
+        const wait = target.startsWith(`${edgeBase}/`) ? edgeTimeouts[target.slice(edgeBase.length + 1)] ?? 8_000 : 8_000;
         const deadline = AbortSignal.timeout(wait);
         const caller = init?.signal ?? (input instanceof Request ? input.signal : null);
         return fetch(input, { ...init, signal: caller ? AbortSignal.any([caller, deadline]) : deadline });

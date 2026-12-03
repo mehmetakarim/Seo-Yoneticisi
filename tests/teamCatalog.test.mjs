@@ -26,7 +26,7 @@ before(async () => {
 after(async () => { await vite?.close(); });
 
 function fixture(t) {
-  const remote = { revision: 4, products: [product("A", "İlk ad", 3)], beforeRevision: null };
+  const remote = { revision: 4, products: [product("A", "İlk ad", 3)], beforeRevision: null, publish: null };
   let saved = { revision: remote.revision, products: structuredClone(remote.products) };
   const requests = [];
   const commands = [];
@@ -34,10 +34,16 @@ function fixture(t) {
   const client = createClient(project, "test-project-key", {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     global: {
-      async fetch(input) {
+      async fetch(input, init) {
         const url = new URL(String(input));
         assert.equal(url.origin, project);
         requests.push(url);
+        if (url.pathname === "/functions/v1/team-catalog-refresh") {
+          assert.equal(init.method, "POST");
+          assert.deepEqual(JSON.parse(init.body), { workspace });
+          assert.ok(remote.publish, "No publication expected");
+          return remote.publish();
+        }
         if (url.pathname === "/rest/v1/team_catalog_state") {
           const revision = remote.revision;
           await remote.beforeRevision?.();
@@ -53,13 +59,15 @@ function fixture(t) {
     },
   });
   const currentWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const currentNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { onLine: true } });
   Object.defineProperty(globalThis, "window", { configurable: true, value: {
     __TAURI_INTERNALS__: {
       async invoke(command, args) {
         commands.push(command);
         if (command === "team_cache") {
           assert.equal(JSON.parse(args.scope)[2], workspace);
-          if (args.request.action === "pending") return [];
+          if (args.request.action === "pending" || args.request.action === "contacts") return [];
           if (args.request.key === "catalog") {
             if (args.request.action === "read") return saved;
             if (args.request.action === "write") saved = args.request.data;
@@ -90,6 +98,8 @@ function fixture(t) {
     connection.teamReachable.value = null;
     if (currentWindow) Object.defineProperty(globalThis, "window", currentWindow);
     else Reflect.deleteProperty(globalThis, "window");
+    if (currentNavigator) Object.defineProperty(globalThis, "navigator", currentNavigator);
+    else Reflect.deleteProperty(globalThis, "navigator");
   });
   connection.teamProject.value = project;
   connection.teamWorkspace.value = workspace;
@@ -146,6 +156,126 @@ test("changed catalogue refreshes feed fields without replacing the selected det
   assert.equal(detail.tech_source_text, "Kaydedilmemiş teknik metin");
   assert.equal(detail.seo_revision, 2);
   assert.equal(requests.filter((url) => url.pathname === "/rest/v1/team_catalog").length, 1);
+});
+
+test("manual sync publishes from IdeaSoft, then loads the new revision without replacing the selected draft", async (t) => {
+  const { store, remote, requests } = fixture(t);
+  const selected = store.detail;
+  remote.publish = () => {
+    assert.equal(store.catalogSyncPhase, "source");
+    remote.revision = 5;
+    remote.products = [product("A", "Güncel ad", 7), product("B", "Yeni ürün", 1)];
+    return Response.json({ revision: 5, products: 2 });
+  };
+  remote.beforeRevision = () => assert.equal(store.catalogSyncPhase, "apply");
+
+  await store.sync();
+
+  assert.equal(requests[0].pathname, "/functions/v1/team-catalog-refresh");
+  assert.equal(requests.filter((url) => url.pathname === "/rest/v1/team_catalog").length, 1);
+  assert.equal(store.productCatalogRevision, 5);
+  assert.deepEqual(store.allRows.map(({ sku }) => sku), ["A", "B"]);
+  assert.equal(store.selectedSku, "A");
+  assert.equal(store.detail, selected);
+  assert.equal(selected.name, "Güncel ad");
+  assert.equal(selected.quantity, 7);
+  assert.equal(selected.draft_title, "Kaydedilmemiş meta");
+  assert.equal(selected.tech_source_text, "Kaydedilmemiş teknik metin");
+  assert.equal(selected.seo_revision, 2);
+  assert.deepEqual(store.toasts.map(({ kind, text }) => [kind, text]), [["ok", "IdeaSoft kataloğu yenilendi · 2 etkin ürün"]]);
+  assert.equal(store.catalogSyncPhase, null);
+  assert.equal(store.syncing, false);
+});
+
+test("manual sync loads the shared catalogue when direct IdeaSoft refresh is unavailable in this installation", async (t) => {
+  const configurations = [
+    { name: "function not deployed", status: 404, body: { code: "NOT_FOUND", message: "Function not found" } },
+    { name: "function not configured", status: 503, body: { error: "catalog_refresh_unconfigured" } },
+  ];
+  for (const { name, status, body } of configurations) {
+    await t.test(name, async (testContext) => {
+      const { store, remote, requests } = fixture(testContext);
+      const selected = store.detail;
+      remote.revision = 5;
+      remote.products = [product("A", "Güncel ad", 7), product("B", "Yeni ürün", 1)];
+      remote.publish = () => Response.json(body, { status });
+
+      await store.sync();
+
+      assert.equal(requests[0].pathname, "/functions/v1/team-catalog-refresh");
+      assert.equal(requests.filter((url) => url.pathname === "/rest/v1/team_catalog").length, 1);
+      assert.equal(store.productCatalogRevision, 5);
+      assert.deepEqual(store.allRows.map(({ sku }) => sku), ["A", "B"]);
+      assert.equal(store.detail, selected);
+      assert.equal(selected.name, "Güncel ad");
+      assert.equal(selected.draft_title, "Kaydedilmemiş meta");
+      assert.equal(store.toasts.length, 1);
+      assert.equal(store.toasts[0].kind, "info");
+      assert.match(store.toasts[0].text, /Supabase’den yüklendi.*IdeaSoft’tan doğrudan yenileme için sunucu kurulumu/);
+    });
+  }
+});
+
+test("manual sync distinguishes a concurrent publication from the setup fallback", async (t) => {
+  const { store, remote } = fixture(t);
+  remote.revision = 5;
+  remote.products = [product("A", "Başka yenilemedeki ad", 6)];
+  remote.publish = () => Response.json({ error: "catalog_revision_conflict" }, { status: 409 });
+
+  await store.sync();
+
+  assert.equal(store.productCatalogRevision, 5);
+  assert.equal(store.toasts.length, 1);
+  assert.equal(store.toasts[0].kind, "info");
+  assert.match(store.toasts[0].text, /Başka bir yenileme tamamlandı/);
+});
+
+test("manual sync uses the saved catalogue offline and does not publish", async (t) => {
+  const { store, requests } = fixture(t);
+  navigator.onLine = false;
+
+  await store.sync();
+
+  assert.deepEqual(requests, []);
+  assert.equal(store.productCatalogRevision, 4);
+  assert.deepEqual(store.allRows.map(({ sku }) => sku), ["A"]);
+  assert.deepEqual(store.toasts.map(({ kind, text }) => [kind, text]), [["info", "Bağlantı yok. Son indirilen katalog kullanılıyor."]]);
+  assert.equal(store.catalogSyncPhase, null);
+  assert.equal(store.syncing, false);
+});
+
+test("manual sync does not report success when the published revision has not loaded", async (t) => {
+  const { store, remote, requests } = fixture(t);
+  remote.publish = () => Response.json({ revision: 5, products: 2 });
+
+  await store.sync();
+
+  assert.equal(requests[0].pathname, "/functions/v1/team-catalog-refresh");
+  assert.ok(requests.some((url) => url.pathname === "/rest/v1/team_catalog_state"));
+  assert.ok(requests.every((url) => url.pathname !== "/rest/v1/team_catalog"));
+  assert.equal(store.productCatalogRevision, 4);
+  assert.deepEqual(store.allRows.map(({ sku }) => sku), ["A"]);
+  assert.equal(store.toasts.length, 1);
+  assert.equal(store.toasts[0].kind, "error");
+  assert.match(store.toasts[0].text, /Yeni sürüm bu cihaza henüz yüklenemedi/);
+  assert.equal(store.catalogSyncPhase, null);
+  assert.equal(store.syncing, false);
+});
+
+test("manual sync reports the IdeaSoft failure and leaves the existing catalogue displayed", async (t) => {
+  const { store, remote, requests } = fixture(t);
+  remote.publish = () => Response.json({ error: "catalog_feed_unavailable" }, { status: 502 });
+
+  await store.sync();
+
+  assert.deepEqual(requests.map((url) => url.pathname), ["/functions/v1/team-catalog-refresh"]);
+  assert.equal(store.productCatalogRevision, 4);
+  assert.deepEqual(store.allRows.map(({ sku }) => sku), ["A"]);
+  assert.equal(store.toasts.length, 1);
+  assert.equal(store.toasts[0].kind, "error");
+  assert.match(store.toasts[0].text, /IdeaSoft XML’ine ulaşılamadı/);
+  assert.equal(store.catalogSyncPhase, null);
+  assert.equal(store.syncing, false);
 });
 
 test("an offline or obsolete scope probe leaves the displayed catalogue untouched", { timeout: 5_000 }, async (t) => {
