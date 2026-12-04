@@ -13,6 +13,10 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.22.9
+
+- **Sohbette ürün kartı paylaşın.** Ürün detayından açık ekip sohbetine tek tıkla kart gönderin. Yazdığınız mesaj ve hazırladığınız ekler korunur. Ekip arkadaşınız kartı tıklayarak aynı ürünü doğrudan uygulamada açabilir.
+
 ## v0.22.8
 
 - **Mesaj ekleri.** Ekip sohbetinde PDF ve görsel gönderin. Dosyaları uygulama içinde önizleyin, PDF sayfaları arasında gezin ve **İndir** ile istediğiniz konuma kaydedin. Kayıt tamamlandığında bildirim görünür.

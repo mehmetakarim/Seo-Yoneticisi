@@ -12,7 +12,7 @@ const colleague = "20000000-0000-4000-8000-000000000002";
 const outsider = "20000000-0000-4000-8000-000000000003";
 const colleagueTopic = `team-presence:${workspace}:${colleague}`;
 
-let vite, connection, useTeamChat, prepareChatAttachment;
+let vite, connection, useTeamChat, prepareChatAttachment, chatProductBody, parseChatProduct;
 
 before(async () => {
   vite = await createServer({
@@ -22,6 +22,7 @@ before(async () => {
   connection = await vite.ssrLoadModule("/src/teamConnection.ts");
   ({ useTeamChat } = await vite.ssrLoadModule("/src/teamChat.ts"));
   ({ prepareChatAttachment } = await vite.ssrLoadModule("/src/teamChatAttachments.ts"));
+  ({ chatProductBody, parseChatProduct } = await vite.ssrLoadModule("/src/teamChatProduct.ts"));
 });
 after(async () => { await vite?.close(); });
 
@@ -399,6 +400,42 @@ test("direct messages deduplicate Realtime and keep the same operation id after 
   assert.equal(sends[0].body.message_id, sends[1].body.message_id);
   assert.equal(sends[1].body.target_recipient, colleague);
   assert.equal(chat.messages.value.filter(({ body, mine }) => body === "Kısa bir not" && mine).length, 1);
+});
+
+test("product cards remain readable text, preserve the exact SKU and reject malformed messages", () => {
+  const product = { sku: "ÖRNEK.42-A / M", name: "Müşteri için\nürün" };
+  const body = chatProductBody(product);
+  assert.match(body, /\nMüşteri için ürün\nSKU: ÖRNEK\.42-A \/ M$/);
+  assert.deepEqual(parseChatProduct(body), { ...product, name: "Müşteri için ürün" });
+  assert.equal(parseChatProduct(body + "\nek metin"), null);
+  assert.equal(parseChatProduct("https://example.test/product"), null);
+  assert.equal(chatProductBody({ ...product, sku: "A\nB" }), null);
+  const longBody = chatProductBody({ sku: product.sku, name: "😀".repeat(2_000) });
+  assert.equal([...longBody].length, 2_000);
+  assert.equal(parseChatProduct(longBody).sku, product.sku);
+});
+
+test("a product card sends only to the intended open conversation and retries the original snapshot", async (t) => {
+  const { chat, remote, requests } = fixture(t);
+  remote.additionalMembers = [{ user_id: outsider, display_name: "Ada T" }];
+  await eventually(() => chat.members.value.length === 3, "the members should be loaded");
+  chat.selectMember(colleague);
+  const product = { sku: "KATALOG.42", name: "İlk ad" };
+  const sends = () => requests.filter(({ url }) => url.pathname.endsWith("/rpc/team_send_direct_message"));
+  assert.equal(await chat.shareProduct(outsider, product), false);
+  assert.equal(sends().length, 0);
+
+  remote.failSend = true;
+  assert.equal(await chat.shareProduct(colleague, product), false);
+  remote.failSend = false;
+  chat.selectMember(outsider);
+  assert.equal(await chat.shareProduct(colleague, product), false);
+  chat.selectMember(colleague);
+  assert.equal(await chat.shareProduct(colleague, { ...product, name: "Güncel ad" }), true);
+  assert.equal(sends().length, 2);
+  assert.deepEqual(sends()[0].body, sends()[1].body);
+  assert.equal(sends()[1].body.target_recipient, colleague);
+  assert.deepEqual(parseChatProduct(chat.messages.value.at(-1).body), product);
 });
 
 test("sends a PDF without text and retries the same private attachment after an uncertain response", async (t) => {

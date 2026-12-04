@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch, type Component } from "vue";
+import { computed, onMounted, onUnmounted, provide, ref, watch, type Component } from "vue";
 import { useStore } from "./store";
 import { markTeamDisconnected, probeTeamConnection, resetTeamConnectionStatus, resolveTeamWorkspace, restoreTeamSession, teamAccessIssue, teamClient, teamConnectionRetry, teamProject, teamReachable, teamRestoring, teamSession, teamUser, teamWorkspace } from "./teamConnection";
 import { contactSync, flushTeamContacts, teamContacts } from "./teamContacts";
@@ -39,6 +39,7 @@ import SetupWizard from "./components/SetupWizard.vue";
 import StartupCheck from "./components/StartupCheck.vue";
 import TeamSignIn from "./components/TeamSignIn.vue";
 import TeamChatPanel from "./components/TeamChatPanel.vue";
+import { teamChatProductShareKey } from "./teamChatProductShare";
 import TeamChatPlayer from "./components/TeamChatPlayer.vue";
 import type { YouTubeVideo } from "./teamChatLinks";
 import TeamPage from "./components/TeamPage.vue";
@@ -49,6 +50,12 @@ const startupReady = ref(false);
 const workspaceOpen = computed(() => startupReady.value && !!teamUser.value && !!teamWorkspace.value && !teamAccessIssue.value);
 watch(workspaceOpen, (open) => { if (open) void store.init(); });
 const teamPanelOpen = ref(false);
+const teamChatPanel = ref<InstanceType<typeof TeamChatPanel> | null>(null);
+provide(teamChatProductShareKey, {
+  recipient: computed(() => teamPanelOpen.value ? teamChatPanel.value?.productShareTarget ?? null : null),
+  send: async (recipient, product) =>
+    teamPanelOpen.value ? await teamChatPanel.value?.sendProductToConversation(recipient, product) ?? null : null,
+});
 const teamChatVideo = ref<YouTubeVideo | null>(null);
 const teamPanelPinned = ref(false);
 const teamPanelButton = ref<HTMLButtonElement | null>(null);
@@ -479,6 +486,7 @@ onUnmounted(() => {
           </div>
         </div>
         <TeamChatPanel
+          ref="teamChatPanel"
           v-model:pinned="teamPanelPinned"
           :open="teamPanelOpen"
           @update:open="setTeamPanelOpen"

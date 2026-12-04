@@ -4,6 +4,7 @@ import {
   teamAccessIssue, teamClient, teamProject, teamReachable, teamSession, teamUser, teamWorkspace,
 } from "./teamConnection";
 import { compareServerTimestamps, normalizeServerTimestamp, useTeamMemberStatus, type TeamAvailability } from "./teamMemberStatus";
+import { chatProductBody, type ChatProduct } from "./teamChatProduct";
 import {
   chatAttachmentsSetupError, parseChatAttachments, uploadChatAttachments,
   type ChatAttachment, type PendingChatAttachment,
@@ -33,7 +34,7 @@ type Conversation = {
   member: string; ready: boolean; oldest: Cursor | null; latest: Cursor | null;
   catchingUp: boolean; refreshQueued: boolean;
 };
-type PendingSend = { id: string };
+type PendingSend = { id: string; body: string };
 
 const pageSize = 40;
 const messageLimit = 2_000;
@@ -338,21 +339,24 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
     }
   }
 
-  async function sendMessage(text: string, files: readonly PendingChatAttachment[] = []): Promise<boolean> {
+  async function sendMessage(text: string, files: readonly PendingChatAttachment[] = [], productSku?: string): Promise<boolean> {
     const run = transport;
     const chat = conversation;
-    const body = text.trim();
-    if (!run || !chat || !current(run, chat) || availability.value !== "online" || sending.value || (!body && !files.length)) return false;
-    if ([...body].length > messageLimit) {
+    const requestedBody = text.trim();
+    if (!run || !chat || !current(run, chat) || availability.value !== "online" || sending.value || (!requestedBody && !files.length)) return false;
+    if ([...requestedBody].length > messageLimit) {
       actionError.value = `Mesaj en fazla ${messageLimit.toLocaleString("tr-TR")} karakter olabilir.`;
       return false;
     }
-    const pendingKey = JSON.stringify([chat.member, body, files.map(({ id }) => id)]);
-    const pending = pendingSends.get(pendingKey) ?? { id: crypto.randomUUID() };
+    // An uncertain product share retries the original card even if its name changed in the catalogue.
+    const pendingKey = JSON.stringify(productSku === undefined
+      ? [chat.member, requestedBody, files.map(({ id }) => id)] : [chat.member, productSku]);
+    const pending = pendingSends.get(pendingKey) ?? { id: crypto.randomUUID(), body: requestedBody };
     pendingSends.set(pendingKey, pending);
     activeSend = pending;
     sending.value = true;
     actionError.value = "";
+    const { body } = pending;
     try {
       const args = {
         target_workspace: run.workspace, target_recipient: chat.member, message_id: pending.id, message_body: body,
@@ -389,6 +393,12 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
         sending.value = false;
       }
     }
+  }
+
+  async function shareProduct(recipient: string, product: ChatProduct): Promise<boolean> {
+    const body = chatProductBody(product);
+    if (!body || selectedMember.value?.id !== recipient) return false;
+    return sendMessage(body, [], product.sku);
   }
 
   function stop(run: Transport) {
@@ -536,7 +546,7 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
 
   return {
     members, selectedMember, messages, availability, loadingMessages, loadingOlder, hasOlder, sending, error,
-    unreadTotal, unreadByMember, incomingNotice, markRead, selectMember, backToMembers, loadOlder, sendMessage, retry,
+    unreadTotal, unreadByMember, incomingNotice, markRead, selectMember, backToMembers, loadOlder, sendMessage, shareProduct, retry,
     memberStatusAvailable: memberStatus.memberStatusAvailable, memberStatusSaving: memberStatus.memberStatusSaving,
     memberStatusError: memberStatus.memberStatusError, setMemberStatus: memberStatus.setMemberStatus,
   };

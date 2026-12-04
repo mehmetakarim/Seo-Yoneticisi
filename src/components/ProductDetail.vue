@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, watch } from "vue";
+import { computed, inject, nextTick, ref, shallowRef, watch } from "vue";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useStore } from "../store";
 import { computeBadge } from "../validation";
@@ -17,6 +17,7 @@ import ProductContacts from "./contacts/ProductContacts.vue";
 import IdeasoftPushModal from "./IdeasoftPushModal.vue";
 import ProductSeoConflictModal from "./ProductSeoConflictModal.vue";
 import type { ProductDetail } from "../types";
+import { teamChatProductShareKey, type ChatProductRecipient } from "../teamChatProductShare";
 import {
   productSeoHasConflict, teamProductSeoConflictHistory, teamProductSeoScope, teamSeoSync,
   type TeamProductSeoConflictArchive, type TeamSeoRecord,
@@ -30,6 +31,9 @@ const hasDetailsDraft = computed(() => Boolean(detail.value?.local_details_draft
 const metaDone = computed(() => !sharedWithoutDraft.value && !detail.value?.local_meta_draft && detail.value?.meta_status === "done");
 const sharedSku = computed(() => detail.value?.sku === store.selectedSku && detail.value?.team_seo_scope === teamProductSeoScope()
   ? detail.value.sku : null);
+const chatProductShare = inject(teamChatProductShareKey, null);
+const shareRecipient = computed(() => chatProductShare?.recipient.value ?? null);
+const sharingProduct = ref(false);
 const hasSeoConflict = computed(() => Boolean(sharedSku.value && productSeoHasConflict(sharedSku.value)));
 const productActionsLocked = computed(() => hasSeoConflict.value || store.generating || store.generatingDetails ||
   store.techStructuring || store.techTableSaving || store.productDraftBusy || store.ideasoftBusy || !!store.ideasoftPreview);
@@ -197,6 +201,21 @@ async function openProduct() {
     }
   }
 }
+
+async function shareSelectedProduct(target: ChatProductRecipient) {
+  const product = detail.value;
+  const scope = teamProductSeoScope();
+  if (!chatProductShare || !product || sharedSku.value !== product.sku || !target.canSend || sharingProduct.value) return;
+  sharingProduct.value = true;
+  try {
+    const sent = await chatProductShare.send(target, { sku: product.sku, name: product.name });
+    if (scope !== teamProductSeoScope() || sent === null) return;
+    store.toast(sent ? `Ürün kartı ${target.name} ile paylaşıldı.`
+      : `${target.name} ile paylaşım doğrulanamadı. Tekrar deneyin.`, sent ? "ok" : "error");
+  } finally {
+    sharingProduct.value = false;
+  }
+}
 </script>
 
 <template>
@@ -230,6 +249,19 @@ async function openProduct() {
               </template>
             </div>
           </div>
+          <button
+            v-if="sharedSku && shareRecipient"
+            type="button"
+            class="research-btn product-share-btn"
+            :disabled="!shareRecipient.canSend || sharingProduct"
+            :aria-busy="sharingProduct"
+            :aria-label="`Ürün kartını ${shareRecipient.name} ile paylaş`"
+            :title="shareRecipient.canSend ? `Ürün kartını ${shareRecipient.name} ile paylaş` : 'Sohbet hazır olduğunda paylaşabilirsiniz'"
+            @click="shareSelectedProduct(shareRecipient)"
+          >
+            <Icon name="message" :size="14" aria-hidden="true" />
+            <span>{{ sharingProduct ? "Paylaşılıyor…" : `${shareRecipient.name} ile paylaş` }}</span>
+          </button>
         </div>
 
         <!-- ortak hedef kelime -->
@@ -446,9 +478,28 @@ async function openProduct() {
 }
 .prod-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 14px;
+}
+.prod-head > div {
+  flex: 1 1 14rem;
+}
+.product-share-btn {
+  max-width: min(100%, 13rem);
+}
+.product-share-btn :deep(svg) {
+  flex: none;
+}
+.product-share-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.product-share-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .title-row {
   display: flex;

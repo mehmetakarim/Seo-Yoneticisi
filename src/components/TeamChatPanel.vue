@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowReactive, watch } from "vue";
 import { useTeamChat, type TeamAvailability } from "../teamChat";
-import { teamProject, teamUser, teamWorkspace } from "../teamConnection";
+import { teamAccessIssue, teamProject, teamUser, teamWorkspace } from "../teamConnection";
 import { refreshTeamAvatars, teamAvatarOnline, teamAvatarSources } from "../teamProfile";
 import { chatAttachmentAccept, maxChatAttachments, prepareChatAttachment, type PendingChatAttachment } from "../teamChatAttachments";
 import type { YouTubeVideo } from "../teamChatLinks";
+import type { ChatProduct } from "../teamChatProduct";
+import type { ChatProductRecipient } from "../teamChatProductShare";
 import Icon from "./Icon.vue";
 import TeamAvatar from "./TeamAvatar.vue";
 import TeamChatAttachment from "./TeamChatAttachment.vue";
@@ -35,7 +37,7 @@ const {
   members, selectedMember, messages, availability, loadingMessages, loadingOlder, hasOlder, sending, error,
   unreadTotal, unreadByMember, incomingNotice, markRead,
   memberStatusAvailable, memberStatusSaving, memberStatusError, setMemberStatus,
-  selectMember, backToMembers, loadOlder, sendMessage, retry,
+  selectMember, backToMembers, loadOlder, sendMessage, shareProduct, retry,
 } = useTeamChat({ isReading });
 type ChatMember = (typeof members.value)[number];
 
@@ -99,8 +101,18 @@ const composerId = computed(() => `team-chat-message-${scopeVersion.value}-${sel
 const outgoingFiles = computed(() => stagedFiles.get(selectedMemberId.value ?? "") ?? []);
 const draftLength = computed(() => [...draft.value].length);
 const lastMessage = computed(() => messages.value[messages.value.length - 1]);
-const canSend = computed(() => availability.value === "online" && !sending.value && !preparingFiles.value &&
+const canSendToConversation = computed(() => availability.value === "online" && !sending.value && !preparingFiles.value);
+const canSend = computed(() => canSendToConversation.value &&
   draftLength.value <= maxLength && Boolean(draft.value.trim() || outgoingFiles.value.length));
+const productShareTarget = computed<ChatProductRecipient | null>(() => {
+  const member = selectedMember.value;
+  const workspace = teamWorkspace.value;
+  if (!props.open || !member || !workspace || teamAccessIssue.value) return null;
+  return {
+    id: member.id, name: member.name, workspace, scopeVersion: scopeVersion.value,
+    canSend: canSendToConversation.value,
+  };
+});
 const visibleError = computed(() => error.value || sendError.value);
 const showConnection = computed(() => availability.value === "offline"
   || (availability.value === "unavailable" && !visibleError.value));
@@ -385,6 +397,17 @@ async function submit() {
     if (scope === scopeVersion.value && selectedMember.value?.id === member.id) sendError.value = "Mesajın gönderildiği doğrulanamadı. Tekrar deneyin.";
   }
 }
+
+async function sendProductToConversation(target: ChatProductRecipient, product: ChatProduct): Promise<boolean | null> {
+  const current = productShareTarget.value;
+  if (!current?.canSend || current.id !== target.id || current.workspace !== target.workspace ||
+      current.scopeVersion !== target.scopeVersion) return null;
+  const sent = await shareProduct(target.id, product);
+  return target.workspace === teamWorkspace.value && target.scopeVersion === scopeVersion.value && !teamAccessIssue.value
+    ? sent : null;
+}
+
+defineExpose({ productShareTarget, sendProductToConversation });
 </script>
 
 <template>
@@ -556,7 +579,12 @@ async function submit() {
                   <div class="message" :class="{ mine: message.mine }" data-chat-message>
                     <div class="bubble" :class="{ 'bubble-with-files': message.attachments.length }">
                       <span class="screen-reader-only">{{ message.mine ? "Sen" : selectedMember.name }}</span>
-                      <TeamChatMessageContent v-if="message.body" :body="message.body" @play-video="emit('play-video', $event)" />
+                      <TeamChatMessageContent
+                        v-if="message.body"
+                        :body="message.body"
+                        :workspace="message.workspace"
+                        @play-video="emit('play-video', $event)"
+                      />
                       <div v-if="message.attachments.length" class="message-files">
                         <TeamChatAttachment
                           v-for="file in message.attachments"

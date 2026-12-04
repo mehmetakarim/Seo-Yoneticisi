@@ -66,6 +66,7 @@ let quoteRequest = 0;
 let quoteLifecycleRequest = 0;
 let productsRequest = 0;
 let productRequest = 0;
+let chatProductRequest = 0;
 let storePagesRequest = 0;
 let todayRequest = 0;
 let todayInputs: TeamTodayInputs | undefined;
@@ -1023,12 +1024,36 @@ export const useStore = defineStore("app", {
     },
 
     /** Fırsat satırından ürüne atla. */
-    async openProduct(sku: string) {
+    async openProduct(sku: string, prepared?: ProductDetail) {
       this.page = "products";
-      await this.select(sku);
+      await this.select(sku, prepared);
     },
 
-    async select(sku: string) {
+    async openChatProduct(sku: string, workspace: string) {
+      if (!workspace || workspace !== teamWorkspace.value || !teamUser.value || teamAccessIssue.value) return;
+      const scope = teamProductSeoScope();
+      const page = this.page;
+      const selection = productRequest;
+      const request = ++chatProductRequest;
+      const current = () => request === chatProductRequest && selection === productRequest
+        && page === this.page && scope === teamProductSeoScope() && !teamAccessIssue.value;
+      try {
+        const existing = page === "products" && this.selectedSku === sku && this.detail?.sku === sku
+          && this.detail.team_seo_scope === scope ? this.detail : null;
+        const detail = existing ?? await this.readSelectedProduct(sku);
+        if (!current()) return;
+        if (detail.sku !== sku || detail.team_seo_scope !== scope) throw new Error("Ürün açılamadı.");
+        if (!this.visibleSkus.includes(sku)) {
+          this.setSearch("");
+          this.setFilter("tumu");
+        }
+        if (!existing) await this.openProduct(sku, detail);
+      } catch (error) {
+        if (current()) this.toast(error instanceof Error ? error.message : "Ürün açılamadı.", "error");
+      }
+    },
+
+    async select(sku: string, prepared?: ProductDetail) {
       const request = ++productRequest;
       if (this.selectedSku !== sku) this.detail = null;
       this.selectedSku = sku;
@@ -1036,7 +1061,7 @@ export const useStore = defineStore("app", {
       this.imageCheck = null;
       this.techDropped = [];
       try {
-        const detail = await this.readSelectedProduct(sku);
+        const detail = prepared ?? await this.readSelectedProduct(sku);
         if (request !== productRequest) return;
         this.detail = detail;
         // Cache'lenmiş boyut sonucu varsa anında göster, sonra tazele

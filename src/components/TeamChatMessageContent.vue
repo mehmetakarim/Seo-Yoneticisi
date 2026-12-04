@@ -3,13 +3,26 @@ import { computed, ref, shallowRef, watch } from "vue";
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useStore } from "../store";
+import { teamAccessIssue, teamUser, teamWorkspace } from "../teamConnection";
 import { chatBodyParts, loadChatLinkPreview, type ChatLink, type YouTubeVideo } from "../teamChatLinks";
+import { parseChatProduct } from "../teamChatProduct";
 import Icon from "./Icon.vue";
 
-const props = defineProps<{ body: string }>();
+const props = defineProps<{ body: string; workspace: string }>();
 const emit = defineEmits<{ "play-video": [video: YouTubeVideo] }>();
 const store = useStore();
-const parts = computed(() => chatBodyParts(props.body));
+const product = computed(() => parseChatProduct(props.body));
+const canOpenProduct = computed(() => Boolean(teamUser.value && props.workspace
+  && props.workspace === teamWorkspace.value && !teamAccessIssue.value));
+const catalogProduct = computed(() => canOpenProduct.value && store.productCatalogRevision !== null
+  ? store.allRows.find(({ sku }) => sku === product.value?.sku)
+  : null);
+const productName = computed(() => catalogProduct.value?.name || product.value?.name || "");
+const failedImage = ref("");
+const productImage = computed(() => catalogProduct.value?.img_url !== failedImage.value
+  ? catalogProduct.value?.img_url : null);
+const openingProduct = ref(false);
+const parts = computed(() => product.value ? [] : chatBodyParts(props.body));
 const featured = computed(() => parts.value.find((part) => part.link?.video)?.link ??
   parts.value.find((part) => part.link)?.link);
 const previewCard = ref<HTMLElement>();
@@ -39,6 +52,16 @@ watch([featured, previewCard], ([link, card], _previous, onCleanup) => {
   });
 }, { flush: "post" });
 
+async function openProduct() {
+  if (!product.value || !canOpenProduct.value || openingProduct.value) return;
+  openingProduct.value = true;
+  try {
+    await store.openChatProduct(product.value.sku, props.workspace);
+  } finally {
+    openingProduct.value = false;
+  }
+}
+
 async function followLink(event: MouseEvent, link: ChatLink) {
   if (link.video) {
     event.preventDefault();
@@ -56,7 +79,27 @@ async function followLink(event: MouseEvent, link: ChatLink) {
 </script>
 
 <template>
-  <p v-if="parts.length" class="message-copy"><template v-for="(part, index) in parts" :key="index"><a
+  <button
+    v-if="product"
+    type="button"
+    class="link-preview product-preview"
+    :aria-label="`${productName} ürününü katalogda aç`"
+    :aria-busy="openingProduct"
+    :disabled="!canOpenProduct || openingProduct"
+    @click="openProduct"
+  >
+    <span class="product-thumbnail">
+      <img v-if="productImage" :key="productImage" :src="productImage" alt="" loading="lazy" decoding="async"
+        referrerpolicy="no-referrer" @error="failedImage = productImage ?? ''" />
+      <Icon v-else name="box" :size="18" aria-hidden="true" />
+    </span>
+    <span class="preview-info product-info">
+      <strong class="product-name" :title="productName">{{ productName }}</strong>
+      <span class="product-sku" :title="product.sku">{{ product.sku }}</span>
+    </span>
+    <Icon class="product-arrow" name="arrowRight" :size="15" aria-hidden="true" />
+  </button>
+  <p v-else-if="parts.length" class="message-copy"><template v-for="(part, index) in parts" :key="index"><a
     v-if="part.link"
     :href="part.link.url.href"
     rel="noopener noreferrer"
@@ -90,7 +133,7 @@ async function followLink(event: MouseEvent, link: ChatLink) {
       <img v-if="preview?.image" :src="preview.image" alt="" />
       <Icon v-else name="link" :size="17" aria-hidden="true" />
     </span>
-    <span class="website-info">
+    <span class="preview-info">
       <span v-if="preview?.title" class="website-host">{{ featured.url.hostname }}</span>
       <strong class="website-title" :title="preview?.title || featured.url.hostname">{{ preview?.title || featured.url.hostname }}</strong>
       <span v-if="preview?.description || featured.url.pathname !== '/'" class="website-description" :title="preview?.description || featured.url.pathname">{{ preview?.description || featured.url.pathname }}</span>
@@ -148,15 +191,15 @@ async function followLink(event: MouseEvent, link: ChatLink) {
   height: 100%;
   object-fit: cover;
 }
-.website-info {
+.preview-info {
   display: grid;
   align-content: center;
   min-width: 0;
   gap: 1px;
   padding: 5px 7px;
 }
-.website-info > span,
-.website-info > strong {
+.preview-info > span,
+.preview-info > strong {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -169,6 +212,56 @@ async function followLink(event: MouseEvent, link: ChatLink) {
 .website-title {
   font-size: 12px;
   font-weight: 650;
+}
+.product-preview {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  width: 228px;
+  max-width: 100%;
+  min-height: 54px;
+  margin: 0;
+  padding: 3px 9px 3px 3px;
+}
+.product-preview:disabled {
+  cursor: default;
+}
+.product-preview:disabled:hover {
+  border-color: var(--c-border);
+}
+.product-thumbnail {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--soft-neutral-bg);
+  color: var(--c-mid);
+}
+.product-thumbnail img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.product-info {
+  gap: 2px;
+}
+.product-name {
+  font-size: 12px;
+  font-weight: 650;
+}
+.product-sku {
+  color: var(--c-mid);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+.product-arrow {
+  color: var(--accent);
+}
+.product-preview:disabled .product-arrow {
+  color: var(--c-mid);
 }
 .video-preview {
   position: relative;
