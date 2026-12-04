@@ -1,3 +1,6 @@
+#[cfg(windows)]
+mod chat_video;
+mod chat_video_loopback;
 mod commands;
 
 use commands::AppState;
@@ -12,6 +15,9 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
+            #[cfg(windows)]
+            chat_video::identify_youtube_embed(app.handle());
+
             // Faz 10: güncelleme eklentileri yalnızca masaüstünde
             #[cfg(desktop)]
             {
@@ -44,6 +50,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            chat_video_loopback::team_chat_video_embed,
             commands::sync_feed,
             commands::get_last_sync,
             commands::list_products,
@@ -55,6 +62,8 @@ pub fn run() {
             commands::mark_meta_done,
             commands::mark_feed_reviewed,
             commands::get_feed_diff,
+            commands::team_chat_link_preview,
+            commands::save_chat_attachment,
             commands::seed_metric_history,
             commands::team_metric_outbox,
             commands::gsc_snapshot_window,

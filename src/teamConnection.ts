@@ -1,6 +1,7 @@
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { invoke } from "@tauri-apps/api/core";
 import { computed, shallowRef, watch } from "vue";
+import { chatAttachmentStorageTarget } from "./teamChatAttachments.ts";
 
 const projectUrl = "https://iwtygnaqgjcmnmygjequ.supabase.co";
 const publishableKey = "sb_publishable_vOnGiFk-BpzqdFKjYgFbtg_Dg3CW3H9";
@@ -96,12 +97,20 @@ async function makeClient(url: string, key: string) {
     auth: { persistSession: false, detectSessionInUrl: false },
     global: {
       fetch(input, init) {
-        const target = input instanceof Request ? input.url : String(input);
-        const edgeBase = `${url.replace(/\/$/, "")}/functions/v1`;
-        const wait = target.startsWith(`${edgeBase}/`) ? edgeTimeouts[target.slice(edgeBase.length + 1)] ?? 8_000 : 8_000;
+        const source = input instanceof Request ? input : null;
+        const target = source?.url ?? String(input);
+        const base = url.replace(/\/$/, "");
+        const edgeBase = `${base}/functions/v1`;
+        const storageBase = `${base}/storage/v1/object`;
+        const attachmentTarget = chatAttachmentStorageTarget(storageBase, target, init?.method ?? source?.method ?? "GET");
+        const wait = attachmentTarget ? 45_000
+          : target.startsWith(`${edgeBase}/`) ? edgeTimeouts[target.slice(edgeBase.length + 1)] ?? 8_000 : 8_000;
         const deadline = AbortSignal.timeout(wait);
-        const caller = init?.signal ?? (input instanceof Request ? input.signal : null);
-        return fetch(input, { ...init, signal: caller ? AbortSignal.any([caller, deadline]) : deadline });
+        const caller = init?.signal ?? source?.signal;
+        const request = attachmentTarget && attachmentTarget !== target
+          ? source ? new Request(attachmentTarget, source) : attachmentTarget
+          : input;
+        return fetch(request, { ...init, signal: caller ? AbortSignal.any([caller, deadline]) : deadline });
       },
     },
   });

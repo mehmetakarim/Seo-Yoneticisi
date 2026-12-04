@@ -39,6 +39,8 @@ import SetupWizard from "./components/SetupWizard.vue";
 import StartupCheck from "./components/StartupCheck.vue";
 import TeamSignIn from "./components/TeamSignIn.vue";
 import TeamChatPanel from "./components/TeamChatPanel.vue";
+import TeamChatPlayer from "./components/TeamChatPlayer.vue";
+import type { YouTubeVideo } from "./teamChatLinks";
 import TeamPage from "./components/TeamPage.vue";
 import Icon from "./components/Icon.vue";
 
@@ -47,6 +49,7 @@ const startupReady = ref(false);
 const workspaceOpen = computed(() => startupReady.value && !!teamUser.value && !!teamWorkspace.value && !teamAccessIssue.value);
 watch(workspaceOpen, (open) => { if (open) void store.init(); });
 const teamPanelOpen = ref(false);
+const teamChatVideo = ref<YouTubeVideo | null>(null);
 const teamPanelPinned = ref(false);
 const teamPanelButton = ref<HTMLButtonElement | null>(null);
 const teamUnread = ref(0);
@@ -101,6 +104,7 @@ function showTeamNotice(notice: { id: string; senderName: string }) {
 
 watch([teamProject, teamUser, teamWorkspace, teamAccessIssue], () => {
   teamUnread.value = 0;
+  teamChatVideo.value = null;
   resetTeamNotice();
 }, { flush: "sync" });
 
@@ -157,7 +161,7 @@ const pageTitle = computed(() => titleOf(store.page));
  */
 const pageSub = computed(() => {
   if (isProducts.value) {
-    return `${store.counts.tumu} ürün bekliyor · ${store.counts.tamamlandi} tamamlandı`;
+    return `${store.counts.tumu - store.counts.tamamlandi} ürün bekliyor · ${store.counts.tamamlandi} tamamlandı`;
   }
   return subOf(store.page);
 });
@@ -176,7 +180,7 @@ function fmtSync(): string {
 function onKey(e: KeyboardEvent) {
   if (!workspaceOpen.value) return;
   const target = e.target instanceof HTMLElement ? e.target : null;
-  if (target?.closest("#team-chat-panel")) return;
+  if (target?.closest("#team-chat-panel, #team-chat-player")) return;
   const tag = target?.tagName.toLowerCase();
   const typing = tag === "input" || tag === "textarea";
 
@@ -480,9 +484,12 @@ onUnmounted(() => {
           @update:open="setTeamPanelOpen"
           @unread-change="teamUnread = $event"
           @incoming-message="showTeamNotice"
+          @play-video="teamChatVideo = $event"
         />
       </div>
     </main>
+
+    <TeamChatPlayer v-if="workspaceOpen" :video="teamChatVideo" @close="teamChatVideo = null" />
 
     <div class="toasts">
       <div role="status" aria-atomic="true" :class="teamNotice ? 'toast info team-message-toast' : 'empty-team-notice'">

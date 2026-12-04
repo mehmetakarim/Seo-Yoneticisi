@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowReactive, watch } from "vue";
 import { useTeamChat, type TeamAvailability } from "../teamChat";
 import { teamProject, teamUser, teamWorkspace } from "../teamConnection";
 import { refreshTeamAvatars, teamAvatarOnline, teamAvatarSources } from "../teamProfile";
+import { chatAttachmentAccept, maxChatAttachments, prepareChatAttachment, type PendingChatAttachment } from "../teamChatAttachments";
+import type { YouTubeVideo } from "../teamChatLinks";
 import Icon from "./Icon.vue";
 import TeamAvatar from "./TeamAvatar.vue";
+import TeamChatAttachment from "./TeamChatAttachment.vue";
+import TeamChatEmojiPicker from "./TeamChatEmojiPicker.vue";
+import TeamChatMessageContent from "./TeamChatMessageContent.vue";
 
 const props = defineProps<{ open: boolean; pinned?: boolean }>();
 const emit = defineEmits<{
@@ -12,6 +17,7 @@ const emit = defineEmits<{
   "update:pinned": [boolean];
   "unread-change": [total: number];
   "incoming-message": [notice: { id: string; senderId: string; senderName: string }];
+  "play-video": [video: YouTubeVideo];
 }>();
 const pinLabel = computed(() => props.pinned ? "Sabitlemeyi kaldır" : "Sabitle");
 const messagePane = ref<HTMLElement | null>(null);
@@ -51,6 +57,13 @@ const backButton = ref<HTMLButtonElement | null>(null);
 const memberList = ref<HTMLElement | null>(null);
 const historyButton = ref<HTMLButtonElement | null>(null);
 const drafts = reactive(new Map<string, string>());
+const stagedFiles = shallowReactive(new Map<string, readonly PendingChatAttachment[]>());
+const fileInput = ref<HTMLInputElement | null>(null);
+const preparingFiles = ref(false);
+const composerInput = ref<HTMLTextAreaElement | null>(null);
+const emojiTool = ref<HTMLElement | null>(null);
+const emojiButton = ref<HTMLButtonElement | null>(null);
+const emojiOpen = ref(false);
 const newMessage = ref(false);
 const sendError = ref("");
 const latestNotice = ref("");
@@ -63,6 +76,9 @@ watch([teamProject, teamUser, teamWorkspace], () => {
   scopeVersion.value += 1;
   for (const surface of leavingSurfaces) surface.style.display = "none";
   drafts.clear();
+  stagedFiles.clear();
+  preparingFiles.value = false;
+  emojiOpen.value = false;
   sendError.value = "";
   requestedStatus.value = null;
 }, { flush: "sync" });
@@ -80,8 +96,11 @@ const draft = computed({
 
 const selectedMemberId = computed(() => selectedMember.value?.id);
 const composerId = computed(() => `team-chat-message-${scopeVersion.value}-${selectedMemberId.value}`);
+const outgoingFiles = computed(() => stagedFiles.get(selectedMemberId.value ?? "") ?? []);
+const draftLength = computed(() => [...draft.value].length);
 const lastMessage = computed(() => messages.value[messages.value.length - 1]);
-const canSend = computed(() => availability.value === "online" && !sending.value && Boolean(draft.value.trim()));
+const canSend = computed(() => availability.value === "online" && !sending.value && !preparingFiles.value &&
+  draftLength.value <= maxLength && Boolean(draft.value.trim() || outgoingFiles.value.length));
 const visibleError = computed(() => error.value || sendError.value);
 const showConnection = computed(() => availability.value === "offline"
   || (availability.value === "unavailable" && !visibleError.value));
@@ -93,10 +112,14 @@ watch(loadingMessages, (busy) => { if (!busy) markVisibleConversationRead(); }, 
 
 onMounted(() => {
   document.addEventListener("visibilitychange", markVisibleConversationRead);
+  document.addEventListener("pointerdown", dismissEmojiOutside);
+  document.addEventListener("focusin", dismissEmojiOutside);
   window.addEventListener("focus", markVisibleConversationRead);
 });
 onBeforeUnmount(() => {
   document.removeEventListener("visibilitychange", markVisibleConversationRead);
+  document.removeEventListener("pointerdown", dismissEmojiOutside);
+  document.removeEventListener("focusin", dismissEmojiOutside);
   window.removeEventListener("focus", markVisibleConversationRead);
   emit("unread-change", 0);
 });
@@ -153,6 +176,78 @@ function close() {
   emit("update:open", false);
 }
 
+function onPanelEscape() {
+  if (!emojiOpen.value) close();
+  else {
+    emojiOpen.value = false;
+    emojiButton.value?.focus();
+  }
+}
+
+function dismissEmojiOutside(event: Event) {
+  if (emojiOpen.value && event.target instanceof Node && !emojiTool.value?.contains(event.target)) emojiOpen.value = false;
+}
+
+async function toggleEmoji() {
+  emojiOpen.value = !emojiOpen.value;
+  if (!emojiOpen.value) return;
+  await nextTick();
+  emojiTool.value?.querySelector<HTMLButtonElement>("[data-emoji-option]")?.focus();
+}
+
+async function insertEmoji(emoji: string) {
+  const input = composerInput.value;
+  if (!input) return;
+  const start = input.selectionStart;
+  const end = input.selectionEnd;
+  const updated = draft.value.slice(0, start) + emoji + draft.value.slice(end);
+  if ([...updated].length > maxLength) {
+    sendError.value = "Mesaj en fazla 2.000 karakter olabilir.";
+    return;
+  }
+  draft.value = updated;
+  emojiOpen.value = false;
+  await nextTick();
+  if (composerInput.value !== input) return;
+  input.focus();
+  input.setSelectionRange(start + emoji.length, start + emoji.length);
+}
+
+async function addAttachments(event: Event) {
+  const input = event.currentTarget as HTMLInputElement;
+  const files = Array.from(input.files ?? []);
+  input.value = "";
+  const member = selectedMemberId.value;
+  if (!member || !files.length || preparingFiles.value || sending.value) return;
+  const scope = scopeVersion.value;
+  const existing = outgoingFiles.value;
+  const room = maxChatAttachments - existing.length;
+  let feedback = files.length > room ? `Bir mesaja en fazla ${maxChatAttachments} dosya eklenebilir.` : "";
+  const next = [...existing];
+  preparingFiles.value = true;
+  try {
+    for (const file of files.slice(0, room)) {
+      try {
+        next.push(await prepareChatAttachment(file));
+      } catch (error) {
+        feedback ||= error instanceof Error ? error.message : "Dosya eklenemedi.";
+      }
+      if (scope !== scopeVersion.value) return;
+    }
+    stagedFiles.set(member, next);
+    if (member === selectedMemberId.value) sendError.value = feedback;
+  } finally {
+    if (scope === scopeVersion.value) preparingFiles.value = false;
+  }
+}
+
+function removeAttachment(id: string) {
+  const member = selectedMemberId.value;
+  if (!member || sending.value || preparingFiles.value) return;
+  stagedFiles.set(member, outgoingFiles.value.filter((file) => file.id !== id));
+  sendError.value = "";
+}
+
 function deactivateLeavingSurface(surface: Element) {
   if (!(surface instanceof HTMLElement)) return;
   leavingSurfaces.add(surface);
@@ -188,7 +283,10 @@ function scrollToLatest() {
 
 watch([() => props.open, scopeVersion], async ([open, scope]) => {
   latestNotice.value = "";
-  if (!open) return;
+  if (!open) {
+    emojiOpen.value = false;
+    return;
+  }
   await nextTick();
   if (!props.open || scope !== scopeVersion.value) return;
   closeButton.value?.focus();
@@ -199,7 +297,10 @@ watch([selectedMemberId, () => lastMessage.value?.id], async ([member, last], [p
   if (!props.open) return;
   const scope = scopeVersion.value;
   const changedMember = member !== previousMember;
-  if (changedMember) sendError.value = "";
+  if (changedMember) {
+    sendError.value = "";
+    emojiOpen.value = false;
+  }
   latestNotice.value = "";
   const follow = changedMember || Boolean(last && !previousLast) || nearLatest() || lastMessage.value?.mine;
   await nextTick();
@@ -265,17 +366,19 @@ async function submit() {
   const member = selectedMember.value;
   const original = draft.value;
   const body = original.trim();
-  if (!member || !canSend.value || body.length > maxLength) return;
+  if (!member || !canSend.value) return;
+  const files = outgoingFiles.value;
   const scope = scopeVersion.value;
   sendError.value = "";
   try {
-    const sent = await sendMessage(body);
+    const sent = await sendMessage(body, files);
     if (scope !== scopeVersion.value) return;
     if (!sent) {
       if (selectedMember.value?.id === member.id) sendError.value = "Mesajın gönderildiği doğrulanamadı. Tekrar deneyin.";
       return;
     }
     if (drafts.get(member.id) === original) drafts.delete(member.id);
+    if (stagedFiles.get(member.id) === files) stagedFiles.delete(member.id);
     await nextTick();
     if (props.open && scope === scopeVersion.value && selectedMember.value?.id === member.id) scrollToLatest();
   } catch {
@@ -294,7 +397,7 @@ async function submit() {
       :data-chat-scope="scopeVersion"
       aria-labelledby="team-chat-title"
       @keydown.stop
-      @keydown.esc.prevent.stop="close"
+      @keydown.esc.prevent.stop="onPanelEscape"
     >
       <header class="panel-header">
         <button
@@ -451,9 +554,19 @@ async function submit() {
                 <li v-for="message in messageRows" :key="message.id">
                   <div v-if="message.dayHeading" class="day-divider">{{ message.dayHeading }}</div>
                   <div class="message" :class="{ mine: message.mine }" data-chat-message>
-                    <div class="bubble">
+                    <div class="bubble" :class="{ 'bubble-with-files': message.attachments.length }">
                       <span class="screen-reader-only">{{ message.mine ? "Sen" : selectedMember.name }}</span>
-                      <p>{{ message.body }}</p>
+                      <TeamChatMessageContent v-if="message.body" :body="message.body" @play-video="emit('play-video', $event)" />
+                      <div v-if="message.attachments.length" class="message-files">
+                        <TeamChatAttachment
+                          v-for="file in message.attachments"
+                          :key="file.id"
+                          :file="file"
+                          :message-id="message.id"
+                          :workspace="message.workspace"
+                          :sender="message.sender"
+                        />
+                      </div>
                       <time v-if="message.time" :datetime="message.createdAt">{{ message.time }}</time>
                     </div>
                   </div>
@@ -472,18 +585,57 @@ async function submit() {
               </div>
               <textarea
                 :id="composerId"
+                ref="composerInput"
                 v-model="draft"
                 class="message-input fx om-scroll"
                 rows="3"
-                :maxlength="maxLength"
+                :maxlength="maxLength * 2"
                 placeholder="Mesajını yaz…"
                 :aria-describedby="`${composerId}-shortcut ${composerId}-length`"
                 @keydown="onComposerKeydown"
                 @compositionstart="setComposerComposition"
                 @compositionend="setComposerComposition"
               ></textarea>
+              <ul v-if="outgoingFiles.length" class="pending-files" aria-label="Gönderilecek dosyalar">
+                <li v-for="file in outgoingFiles" :key="file.id">
+                  <Icon :name="file.mime === 'application/pdf' ? 'fileText' : 'image'" :size="14" aria-hidden="true" />
+                  <span :title="file.name">{{ file.name }}</span>
+                  <button
+                    type="button"
+                    class="icon-action"
+                    :aria-label="`${file.name} ekini kaldır`"
+                    :disabled="sending || preparingFiles"
+                    @click="removeAttachment(file.id)"
+                  ><Icon name="x" :size="13" aria-hidden="true" /></button>
+                </li>
+              </ul>
               <div class="composer-footer">
-                <span :id="`${composerId}-length`" class="message-length">{{ draft.length }} / {{ maxLength }}</span>
+                <div class="composer-tools">
+                  <input ref="fileInput" type="file" :accept="chatAttachmentAccept" multiple hidden @change="addAttachments" />
+                  <button
+                    type="button"
+                    class="icon-action"
+                    aria-label="PDF veya görsel ekle"
+                    data-tip="PDF veya görsel ekle"
+                    :disabled="sending || preparingFiles || outgoingFiles.length >= maxChatAttachments"
+                    @click="fileInput?.click()"
+                  >
+                    <Icon :name="preparingFiles ? 'loader' : 'paperclip'" :size="17" :class="{ spin: preparingFiles }" aria-hidden="true" />
+                  </button>
+                  <div ref="emojiTool" class="emoji-tool">
+                    <button
+                      ref="emojiButton"
+                      type="button"
+                      class="icon-action"
+                      aria-label="Emoji ekle"
+                      :data-tip="emojiOpen ? undefined : 'Emoji ekle'"
+                      :aria-expanded="emojiOpen"
+                      @click="toggleEmoji"
+                    ><Icon name="smile" :size="17" aria-hidden="true" /></button>
+                    <TeamChatEmojiPicker v-if="emojiOpen" @choose="insertEmoji" />
+                  </div>
+                </div>
+                <span :id="`${composerId}-length`" class="message-length" :class="{ 'over-limit': draftLength > maxLength }">{{ draftLength }} / {{ maxLength }}</span>
                 <button type="submit" class="send-action" :disabled="!canSend">
                   <Icon :name="sending ? 'loader' : 'arrowRight'" :size="15" :class="{ spin: sending }" aria-hidden="true" />
                   {{ sending ? "Gönderiliyor…" : "Gönder" }}
@@ -738,7 +890,9 @@ html[data-theme="dark"] .status-select { color-scheme: dark; }
   line-height: 1.45;
 }
 .mine .bubble { border-radius: 11px 11px 4px 11px; background: var(--accent-tint); }
-.bubble p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble-with-files { width: min(88%, 268px); }
+.message-files { display: grid; gap: 6px; }
+.message-files:not(:first-child) { margin-top: 4px; }
 .bubble time { display: block; margin-top: 4px; text-align: right; color: var(--c-mid); font-size: 10.5px; font-variant-numeric: tabular-nums; }
 .jump-row { display: flex; justify-content: center; padding: 5px 8px; border-top: 1px solid var(--c-border); background: var(--c-list); }
 .composer { flex: none; display: grid; gap: 7px; padding: 12px 14px 14px; border-top: 1px solid var(--c-border); }
@@ -760,7 +914,27 @@ html[data-theme="dark"] .status-select { color-scheme: dark; }
   line-height: 1.4;
 }
 .composer-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.message-length { color: var(--c-mid); font-size: 11px; font-variant-numeric: tabular-nums; }
+.composer-tools { display: flex; align-items: center; gap: 2px; }
+.composer-tools .icon-action[aria-expanded="true"] { color: var(--badge-bekliyor-c); background: var(--accent-tint); }
+.composer .icon-action:disabled { opacity: 0.55; cursor: default; }
+.emoji-tool { position: relative; }
+.message-length { margin-left: auto; color: var(--c-mid); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.message-length.over-limit { color: var(--badge-eksik-c); }
+.pending-files { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.pending-files li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 4px 2px 9px;
+  border: 1px solid var(--c-border);
+  border-radius: 8px;
+  background: var(--c-card);
+  color: var(--c-mid);
+  font-size: 11.5px;
+}
+.pending-files li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pending-files .icon-action { width: 25px; height: 25px; }
 .secondary-action, .send-action {
   min-height: 33px;
   display: inline-flex;

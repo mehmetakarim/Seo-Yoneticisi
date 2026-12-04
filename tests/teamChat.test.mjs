@@ -12,7 +12,7 @@ const colleague = "20000000-0000-4000-8000-000000000002";
 const outsider = "20000000-0000-4000-8000-000000000003";
 const colleagueTopic = `team-presence:${workspace}:${colleague}`;
 
-let vite, connection, useTeamChat;
+let vite, connection, useTeamChat, prepareChatAttachment;
 
 before(async () => {
   vite = await createServer({
@@ -21,6 +21,7 @@ before(async () => {
   });
   connection = await vite.ssrLoadModule("/src/teamConnection.ts");
   ({ useTeamChat } = await vite.ssrLoadModule("/src/teamChat.ts"));
+  ({ prepareChatAttachment } = await vite.ssrLoadModule("/src/teamChatAttachments.ts"));
 });
 after(async () => { await vite?.close(); });
 
@@ -78,6 +79,7 @@ function fixture(t, options) {
     history: [], beforeHistory: null, failSend: false, rosterFailure: null, additionalMembers: [],
     statuses: null, beforeStatusRead: null, beforeStatusTouch: null, statusTouchFailure: false, beforePresenceTrack: null,
     statusClock: 100, otherRosters: new Map(),
+    objects: new Map(),
   };
   const requests = [];
   const channels = [];
@@ -141,6 +143,30 @@ function fixture(t, options) {
         if (url.pathname.endsWith("/rpc/team_send_direct_message")) {
           if (remote.failSend) return Response.json({ message: "Test connection failure" }, { status: 503 });
           return Response.json(record(body.message_id, me, body.target_recipient, body.message_body));
+        }
+        if (url.pathname.endsWith("/rpc/team_send_direct_message_with_files")) {
+          if (remote.failSend) return Response.json({ message: "Test connection failure" }, { status: 503 });
+          for (const file of body.message_attachments) {
+            assert.ok(remote.objects.has(`/${activeWorkspace}/${actor}/${body.message_id}/${file.id}`));
+          }
+          return Response.json({
+            ...record(body.message_id, actor, body.target_recipient, body.message_body),
+            attachments: body.message_attachments,
+          });
+        }
+        if (url.pathname.includes("/storage/v1/object/") && url.pathname.includes("/team-chat-attachments/")) {
+          const path = url.pathname.split("/team-chat-attachments")[1];
+          assert.ok(path.startsWith(`/${activeWorkspace}/${actor}/`));
+          if (init?.method === "POST") {
+            if (remote.objects.has(path)) {
+              return Response.json({ statusCode: "409", message: "The resource already exists" }, { status: 409 });
+            }
+            const blob = init.body instanceof FormData ? init.body.get("") : init.body;
+            assert.ok(blob instanceof Blob);
+            remote.objects.set(path, blob);
+            return Response.json({ Key: path });
+          }
+          return new Response(remote.objects.get(path));
         }
         assert.fail(`Unexpected request ${url.pathname}`);
       },
@@ -373,6 +399,28 @@ test("direct messages deduplicate Realtime and keep the same operation id after 
   assert.equal(sends[0].body.message_id, sends[1].body.message_id);
   assert.equal(sends[1].body.target_recipient, colleague);
   assert.equal(chat.messages.value.filter(({ body, mine }) => body === "Kısa bir not" && mine).length, 1);
+});
+
+test("sends a PDF without text and retries the same private attachment after an uncertain response", async (t) => {
+  const { chat, remote, requests } = fixture(t);
+  const pending = await prepareChatAttachment(new File(["%PDF-1.7"], "test.pdf", { type: "application/pdf" }));
+  await eventually(() => chat.members.value.length === 2, "the members should be loaded");
+  await chat.selectMember(colleague);
+  remote.failSend = true;
+  assert.equal(await chat.sendMessage("", [pending]), false);
+  remote.failSend = false;
+  assert.equal(await chat.sendMessage("", [pending]), true);
+
+  const sends = requests.filter(({ url }) => url.pathname.endsWith("/rpc/team_send_direct_message_with_files"));
+  assert.equal(sends.length, 2);
+  assert.deepEqual(sends[0].body, sends[1].body);
+  assert.equal(sends[1].body.target_recipient, colleague);
+  assert.equal(sends[1].body.message_body, "");
+  const { file: _blob, ...metadata } = pending;
+  assert.deepEqual(sends[1].body.message_attachments, [metadata]);
+  assert.deepEqual([...remote.objects.keys()], [`/${workspace}/${me}/${sends[1].body.message_id}/${pending.id}`]);
+  assert.deepEqual(chat.messages.value[0].attachments, [metadata]);
+  assert.equal(chat.messages.value[0].sender, me);
 });
 
 test("connection loss reports unknown presence and reconnect catches up on missed messages", async (t) => {

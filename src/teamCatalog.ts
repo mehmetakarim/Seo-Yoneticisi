@@ -30,7 +30,7 @@ let inFlight: { scope: string; promise: Promise<CatalogSnapshot | null> } | unde
 
 type CatalogRefreshResult =
   | { state: "published"; revision: number; products: number }
-  | { state: "concurrent" | "read-only" | "unconfigured" };
+  | { state: "concurrent" | "read-only" | "unconfigured" | "unconfirmed" };
 
 const refreshErrors: Record<string, string> = {
   sign_in_required: "Kataloğu yenilemek için ekip oturumunuzu kontrol edin.",
@@ -49,12 +49,17 @@ export async function publishLatestTeamCatalog(): Promise<CatalogRefreshResult> 
   if (teamReachable.value === false || !navigator.onLine) throw new Error("Kataloğu IdeaSoft’tan yenilemek için bağlantı gerekiyor.");
   const { data, error } = await client.functions.invoke<{ revision: number; products: number }>("team-catalog-refresh", {
     body: { workspace },
+    timeout: 75_000,
   });
   if (scope !== scopeKey() || client !== teamClient.value || !teamSession.value || teamAccessIssue.value) {
     throw new Error("Çalışma alanı veya oturum değişti.");
   }
   if (error) {
     const response = error.context;
+    // An unreadable response cannot tell us whether the write ran. Never retry this POST.
+    if (error.name === "FunctionsFetchError" || (response instanceof Response && response.status === 0)) {
+      return { state: "unconfirmed" };
+    }
     if (response instanceof Response) {
       const failure = await response.json().catch(() => null);
       if (response.status === 409 && failure?.error === "catalog_revision_conflict") return { state: "concurrent" };

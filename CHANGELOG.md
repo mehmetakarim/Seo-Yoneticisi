@@ -13,6 +13,13 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.22.8
+
+- **Mesaj ekleri.** Ekip sohbetinde PDF ve görsel gönderin. Dosyaları uygulama içinde önizleyin, PDF sayfaları arasında gezin ve **İndir** ile istediğiniz konuma kaydedin. Kayıt tamamlandığında bildirim görünür.
+- **Bağlantı önizlemeleri ve emoji.** Mesajdaki web bağlantıları başlık ve görselle gösterilir. YouTube videolarını taşıyabileceğiniz küçük bir oynatıcıda açın. Mesajlara emoji ekleyin.
+- **Daha sade ürün listesi.** Ürünler ekranı **Tümü** ile açılır. Durum filtrelerine arama kutusunun yanındaki menüden ulaşın.
+- **Feed değişikliklerini inceleyin.** **İçerik hâlâ doğru** ile kontrol ettiğiniz ürünün onayı ortak SEO taslağına eşitlenir.
+
 ## v0.22.7
 
 - **Ortak katalog yenileme.** IdeaSoft bağlantısı sunucuda etkinleştirildiğinde yöneticiler ve düzenleyiciler **Kataloğu Yenile** ile mağazadan güncel ürünleri alabilir. Uygulama yeni ortak sürümün yüklendiğini bildirir.

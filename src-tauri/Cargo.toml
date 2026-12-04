@@ -1,6 +1,6 @@
 [package]
 name = "seo-yoneticisi"
-version = "0.22.7"
+version = "0.22.8"
 description = "IdeaSoft feed tabanlı SEO yönetim aracı"
 authors = ["mehmetakarim"]
 edition = "2021"
@@ -54,7 +54,11 @@ serde_json = { workspace = true }
 rusqlite = { workspace = true }
 reqwest = { workspace = true }
 chrono = { workspace = true }
-tokio = { workspace = true }
+tokio = { workspace = true, features = ["io-util", "net", "sync"] }
+httparse = "1"
+percent-encoding = "2"
+tempfile = "3"
+uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
@@ -70,6 +74,7 @@ objc2-foundation = "0.3"
 security-framework = "3.7"
 
 [target.'cfg(windows)'.dependencies]
+webview2-com = "0.38.2"
 windows = { version = "0.61.3", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
 
 # Faz 10: otomatik güncelleme (yalnızca masaüstü). İmza anahtarı kod imzalamadan bağımsızdır.

@@ -13,6 +13,7 @@
 //! YOKTUR ve olmamalıdır — bir çekirdek modülü `AppState`'e veya `tauri::` bir şeye
 //! ihtiyaç duyuyorsa, o ihtiyaç Tauri katmanında çözülmelidir.
 
+pub mod chat_links;
 pub mod contacts;
 pub mod csv_import;
 pub mod db;

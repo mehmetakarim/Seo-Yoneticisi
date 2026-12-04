@@ -26,11 +26,12 @@ const error = ref("");
 
 // Ürün değişince açık panel yeni ürünün verisini göstermez — kapanıyor.
 watch(
-  () => store.selectedSku,
+  [() => store.selectedSku, () => store.detail?.feed_fingerprint, () => store.detail?.feed_changed],
   () => {
     open.value = false;
     diff.value = null;
     error.value = "";
+    busy.value = false;
   },
 );
 
@@ -40,15 +41,22 @@ async function toggle() {
     return;
   }
   open.value = true;
-  if (diff.value || !store.selectedSku) return;
-  busy.value = true;
+  const detail = store.detail;
+  if (diff.value || !detail || detail.sku !== store.selectedSku) return;
   error.value = "";
+  if (detail.team_seo_scope) {
+    diff.value = detail.feed_diff ?? null;
+    if (!diff.value) error.value = "Ortak feed karşılaştırması okunamadı. Ürünü yeniden açın.";
+    return;
+  }
+  busy.value = true;
   try {
-    diff.value = await api.getFeedDiff(store.selectedSku);
+    const result = await api.getFeedDiff(detail.sku);
+    if (store.detail === detail) diff.value = result;
   } catch (e) {
-    error.value = String(e);
+    if (store.detail === detail) error.value = String(e);
   } finally {
-    busy.value = false;
+    if (store.detail === detail) busy.value = false;
   }
 }
 
@@ -79,7 +87,8 @@ function uzunluk(f: { old: string; new: string }) {
       <button class="feed-warn-btn" @click="toggle">
         {{ open ? "Gizle" : "Neler değişti?" }}
       </button>
-      <button class="feed-warn-btn" @click="store.dismissFeedChange()">
+      <button type="button" class="feed-warn-btn" :disabled="store.productDraftBusy || store.ideasoftBusy || !!store.ideasoftPreview"
+        @click="store.dismissFeedChange()">
         İçerik hâlâ doğru
       </button>
     </div>
@@ -197,6 +206,10 @@ function uzunluk(f: { old: string; new: string }) {
 }
 .feed-warn-btn:hover {
   background: var(--warn-border);
+}
+.feed-warn-btn:disabled {
+  opacity: .55;
+  cursor: default;
 }
 .diff {
   margin-top: 8px;

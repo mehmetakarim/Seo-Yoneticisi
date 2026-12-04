@@ -4,16 +4,23 @@ import {
   teamAccessIssue, teamClient, teamProject, teamReachable, teamSession, teamUser, teamWorkspace,
 } from "./teamConnection";
 import { compareServerTimestamps, normalizeServerTimestamp, useTeamMemberStatus, type TeamAvailability } from "./teamMemberStatus";
+import {
+  chatAttachmentsSetupError, parseChatAttachments, uploadChatAttachments,
+  type ChatAttachment, type PendingChatAttachment,
+} from "./teamChatAttachments";
 
 export type { TeamAvailability } from "./teamMemberStatus";
 
 type Presence = "online" | "offline" | "unknown";
 type Member = { id: string; name: string; presence: Presence; self: boolean; status: TeamAvailability; lastSeenAt: string | null };
-type Message = { id: string; body: string; createdAt: string; mine: boolean };
+type Message = {
+  id: string; body: string; createdAt: string; mine: boolean;
+  workspace: string; sender: string; attachments: ChatAttachment[];
+};
 type Envelope = {
   id: string; workspace_id: string; sender_id: string; recipient_id: string; created_at: string;
 };
-type MessageRow = Envelope & { body: string };
+type MessageRow = Envelope & { body: string; attachments: ChatAttachment[] };
 type Cursor = { id: string; createdAt: string };
 type IncomingNotice = { id: string; senderId: string; senderName: string };
 type Inbox = { initialized: boolean; baseline: Cursor | null; cursor: Cursor | null; seen: Set<string> };
@@ -31,7 +38,6 @@ type PendingSend = { id: string };
 const pageSize = 40;
 const messageLimit = 2_000;
 const inboxColumns = "id,workspace_id,sender_id,recipient_id,created_at";
-const messageColumns = `${inboxColumns},body`;
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const rosterFeedback = {
   setup: "Ekip sohbeti Supabase’te henüz etkin değil. Kurulum tamamlandıktan sonra tekrar deneyin.",
@@ -53,8 +59,11 @@ function messageEnvelope(value: unknown): Envelope | null {
 
 function messageRow(value: unknown): MessageRow | null {
   const row = messageEnvelope(value);
-  const body = (value as Partial<MessageRow> | null | undefined)?.body;
-  return row && typeof body === "string" ? { ...row, body } : null;
+  if (!row) return null;
+  const fields = value as { body?: unknown; attachments?: unknown };
+  if (typeof fields.body !== "string") return null;
+  const attachments = parseChatAttachments(fields.attachments);
+  return { ...row, body: fields.body, attachments };
 }
 
 function messageOrder(a: Cursor, b: Cursor) {
@@ -208,14 +217,17 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
     const merged = new Map(messages.value.map((entry) => [entry.id, entry]));
     for (const row of rows) {
       if (inConversation(row, run, chat)) {
-        merged.set(row.id, { id: row.id, body: row.body, createdAt: row.created_at, mine: row.sender_id === run.user });
+        merged.set(row.id, {
+          id: row.id, body: row.body, createdAt: row.created_at, mine: row.sender_id === run.user,
+          workspace: row.workspace_id, sender: row.sender_id, attachments: row.attachments,
+        });
       }
     }
     messages.value = [...merged.values()].sort(messageOrder);
   }
 
   async function history(run: Transport, chat: Conversation, direction: "older" | "newer", boundary: Cursor | null) {
-    const query = run.client.from("team_direct_messages").select(messageColumns).eq("workspace_id", run.workspace);
+    const query = run.client.from("team_direct_messages").select().eq("workspace_id", run.workspace);
     const participants = `and(sender_id.eq.${run.user},recipient_id.eq.${chat.member}),and(sender_id.eq.${chat.member},recipient_id.eq.${run.user})`;
     const comparison = direction === "older" ? "lt" : "gt";
     const filter = boundary
@@ -326,35 +338,50 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
     }
   }
 
-  async function sendMessage(text: string): Promise<boolean> {
+  async function sendMessage(text: string, files: readonly PendingChatAttachment[] = []): Promise<boolean> {
     const run = transport;
     const chat = conversation;
     const body = text.trim();
-    if (!run || !chat || !current(run, chat) || availability.value !== "online" || sending.value || !body) return false;
+    if (!run || !chat || !current(run, chat) || availability.value !== "online" || sending.value || (!body && !files.length)) return false;
     if ([...body].length > messageLimit) {
       actionError.value = `Mesaj en fazla ${messageLimit.toLocaleString("tr-TR")} karakter olabilir.`;
       return false;
     }
-    const pendingKey = JSON.stringify([chat.member, body]);
+    const pendingKey = JSON.stringify([chat.member, body, files.map(({ id }) => id)]);
     const pending = pendingSends.get(pendingKey) ?? { id: crypto.randomUUID() };
     pendingSends.set(pendingKey, pending);
     activeSend = pending;
     sending.value = true;
     actionError.value = "";
     try {
-      const { data, error: sendError } = await run.client.rpc("team_send_direct_message", {
+      const args = {
         target_workspace: run.workspace, target_recipient: chat.member, message_id: pending.id, message_body: body,
-      }).abortSignal(run.abort.signal).retry(false);
+      };
+      const attachments = files.length
+        ? await uploadChatAttachments(run.client, { workspace: run.workspace, sender: run.user, message: pending.id }, files, run.abort.signal)
+        : [];
+      if (!current(run)) return false;
+      const request = attachments.length
+        ? run.client.rpc("team_send_direct_message_with_files", { ...args, message_attachments: attachments })
+        : run.client.rpc("team_send_direct_message", args);
+      const { data, error: sendError } = await request.abortSignal(run.abort.signal).retry(false);
+      if (sendError) throw sendError;
       const row = messageRow(data);
-      if (sendError || !row || row.id !== pending.id || row.sender_id !== run.user || row.body !== body || !inConversation(row, run, chat)) {
+      if (!row || row.id !== pending.id || row.sender_id !== run.user || row.body !== body || !inConversation(row, run, chat)
+        || row.attachments.length !== attachments.length || row.attachments.some((file, index) => {
+          const sent = attachments[index];
+          return !sent || file.id !== sent.id || file.name !== sent.name || file.mime !== sent.mime || file.bytes !== sent.bytes;
+        })) {
         throw new Error("Mesaj kaydı doğrulanamadı.");
       }
       if (activeSend !== pending || scope.value !== run.scope) return false;
       pendingSends.delete(pendingKey);
       mergeRows([row], run, chat);
       return true;
-    } catch {
-      if (current(run, chat)) actionError.value = "Mesajın gönderildiği doğrulanamadı. Tekrar deneyebilirsiniz.";
+    } catch (error) {
+      if (current(run, chat)) actionError.value = files.length && chatAttachmentsSetupError(error)
+        ? "Dosya ekleri bu çalışma alanında henüz etkin değil."
+        : "Mesajın gönderildiği doğrulanamadı. Tekrar deneyebilirsiniz.";
       return false;
     } finally {
       if (activeSend === pending) {

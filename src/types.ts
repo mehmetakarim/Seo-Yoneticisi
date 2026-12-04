@@ -94,6 +94,8 @@ export interface ProductDetail {
   details_history: DetailsVersionMeta[];
   /** Doluysa: onaydan sonra feed verisi değişti — bkz. ProductRow.feed_changed. */
   feed_changed: string | null;
+  feed_fingerprint?: string | null;
+  feed_diff?: FeedDiff | null;
 }
 
 export interface MetaVersionMeta {

@@ -1,6 +1,6 @@
 [package]
 name = "seo-core"
-version = "0.22.7"
+version = "0.22.8"
 description = "SEO Yöneticisi çekirdeği — feed, veritabanı, Gemini, SEO araştırma, IdeaSoft"
 edition = "2021"
 
@@ -19,6 +19,8 @@ regex = { workspace = true }
 tokio = { workspace = true }
 jsonwebtoken = { workspace = true }
 imagesize = { workspace = true }
+base64 = "0.22"
+html5ever = "0.38"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }

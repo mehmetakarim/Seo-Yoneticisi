@@ -44,7 +44,7 @@ WITH products AS (
          json_extract(item.value,'$.facts.keywords') AS keywords,
          json_extract(item.value,'$.facts.search_keywords') AS search_keywords,
          json_extract(item.value,'$.facts.details') AS details,
-         local.feed_fp, local.feed_changed, local.sku IS NULL AS catalog_only
+          NULL AS feed_fp, NULL AS feed_changed, local.sku IS NULL AS catalog_only
   FROM json_each(:catalog) item
   LEFT JOIN main.products local ON local.sku = json_extract(item.value,'$.sku')
 ), shared_seo AS (
@@ -61,8 +61,10 @@ WITH products AS (
          json_extract(cloud.value, '$.draft.tech_specs_json') AS tech_specs_json,
          json_extract(cloud.value, '$.draft.image_check_json') AS image_check_json,
          json_extract(cloud.value, '$.draft.image_check_fp') AS image_check_fp,
-         json_extract(cloud.value, '$.draft.reviewed_fp') AS reviewed_fp,
-         json_extract(cloud.value, '$.draft.reviewed_facts_json') AS reviewed_facts_json,
+         CASE WHEN json_type(cloud.value, '$.draft.reviewed_fp') = 'text'
+              THEN json_extract(cloud.value, '$.draft.reviewed_fp') END AS reviewed_fp,
+         CASE WHEN json_type(cloud.value, '$.draft.reviewed_facts_json') IN ('object', 'text')
+              THEN json_extract(cloud.value, '$.draft.reviewed_facts_json') END AS reviewed_facts_json,
          json_extract(cloud.value, '$.draft.ideasoft_pushed_at') AS ideasoft_pushed_at,
          json_extract(cloud.value, '$.draft.ideasoft_product_id') AS ideasoft_product_id,
          json_extract(cloud.value, '$.draft.ideasoft_seo_rule') AS ideasoft_seo_rule,
@@ -78,6 +80,39 @@ WITH products AS (
   LEFT JOIN json_each(:seo) cloud ON json_extract(cloud.value, '$.sku') = p.sku
 )
 "#;
+
+pub(super) struct SharedFeedReview {
+    pub(super) current: fingerprint::FeedFacts,
+    pub(super) fingerprint: String,
+    pub(super) note: Option<String>,
+    pub(super) previous: Option<fingerprint::FeedFacts>,
+}
+
+pub(super) fn shared_feed_review(
+    mut current: fingerprint::FeedFacts,
+    reviewed_fp: Option<String>,
+    snapshot: Option<String>,
+) -> SharedFeedReview {
+    let mut previous: Option<fingerprint::FeedFacts> = snapshot
+        .as_deref()
+        .filter(|value| value.trim_start().starts_with('{'))
+        .and_then(|value| serde_json::from_str(value).ok());
+    // Older imports may have a fingerprint from the local four-slot gallery.
+    let legacy_matches = previous.is_none()
+        && reviewed_fp.as_deref().is_some_and(|reviewed| reviewed == fingerprint::fingerprint(&current));
+    current.images.retain(|url| !url.trim().is_empty());
+    let fingerprint = fingerprint::fingerprint(&current);
+    let note = if let Some(prior) = &mut previous {
+        prior.images.retain(|url| !url.trim().is_empty());
+        let changed = fingerprint::changed_fields(prior, &current);
+        (!changed.is_empty()).then(|| changed.join(", "))
+    } else {
+        (!legacy_matches && reviewed_fp.as_deref().is_some_and(|reviewed|
+            !reviewed.trim().is_empty() && reviewed != fingerprint
+        )).then(|| "feed verisi".into())
+    };
+    SharedFeedReview { current, fingerprint, note, previous }
+}
 
 #[tauri::command]
 pub fn list_products(
@@ -98,16 +133,17 @@ pub fn list_team_products(state: State<'_, AppState>, products: serde_json::Valu
 fn read_product_rows(
     conn: &Connection, filter: Option<String>, search: Option<String>, catalog: Option<(&str, &str)>,
 ) -> Result<Vec<ProductRow>, String> {
-    let query = "SELECT p.sku, p.name, p.brand, p.img_url, p.title, p.descriptions, p.details,
+    let snapshot = if catalog.is_some() { "s.reviewed_facts_json" } else { "NULL" };
+    let query = format!("SELECT p.sku, p.name, p.brand, p.img_url, p.title, p.descriptions, p.details,
                     COALESCE(s.meta_status,'pending'), COALESCE(s.details_status,'pending'),
                     s.target_keyword, s.draft_title, s.draft_descriptions, s.draft_details,
                     COALESCE(s.tech_status,'pending'), s.tech_specs_json,
                     p.picture2, p.picture3, p.picture4,
                     p.feed_fp, s.reviewed_fp, p.feed_changed,
-                    s.ideasoft_pushed_at, s.image_check_json
+                     s.ideasoft_pushed_at, s.image_check_json, p.main_category, p.category, {snapshot}
              FROM products p LEFT JOIN seo_status s ON s.sku = p.sku
-             ORDER BY p.name COLLATE NOCASE";
-    let sql = if catalog.is_some() { format!("{SHARED_PRODUCTS}{}", query.replace("LEFT JOIN seo_status", "LEFT JOIN shared_seo")) } else { query.to_owned() };
+              ORDER BY p.name COLLATE NOCASE");
+    let sql = if catalog.is_some() { format!("{SHARED_PRODUCTS}{}", query.replace("LEFT JOIN seo_status", "LEFT JOIN shared_seo")) } else { query };
     let mut stmt = conn.prepare(&sql)
         .map_err(|e| format!("Ürün listesi hazırlanamadı: {e}"))?;
     let bindings: &[(&str, &dyn rusqlite::ToSql)] = if let Some((ref products, ref seo)) = catalog {
@@ -115,14 +151,37 @@ fn read_product_rows(
     } else { &[] };
     let rows = stmt
         .query_map(bindings, |row| {
+            let name: String = row.get(1)?;
+            let brand: Option<String> = row.get(2)?;
+            let img_url: Option<String> = row.get(3)?;
+            let details: Option<String> = row.get(6)?;
+            let images = [img_url.clone(), row.get(15)?, row.get(16)?, row.get(17)?];
+            let image_count = images.iter().flatten().filter(|url| !url.trim().is_empty()).count();
+            let reviewed_fp = row.get(19)?;
+            let feed_changed = if catalog.is_some() {
+                shared_feed_review(
+                    fingerprint::FeedFacts {
+                        name: name.clone(),
+                        brand: brand.clone().unwrap_or_default(),
+                        main_category: row.get::<_, Option<String>>(23)?.unwrap_or_default(),
+                        category: row.get::<_, Option<String>>(24)?.unwrap_or_default(),
+                        details: details.clone().unwrap_or_default(),
+                        images: images.into_iter().map(Option::unwrap_or_default).collect(),
+                    },
+                    reviewed_fp,
+                    row.get(25)?,
+                ).note
+            } else {
+                feed_change_note(row.get(18)?, reviewed_fp, row.get(20)?)
+            };
             Ok(RowData {
                 sku: row.get(0)?,
-                name: row.get(1)?,
-                brand: row.get(2)?,
-                img_url: row.get(3)?,
+                name,
+                brand,
+                img_url,
                 title: row.get(4)?,
                 descriptions: row.get(5)?,
-                details: row.get(6)?,
+                details,
                 meta_status: row.get(7)?,
                 details_status: row.get(8)?,
                 target_keyword: row.get(9)?,
@@ -131,16 +190,8 @@ fn read_product_rows(
                 draft_details: row.get(12)?,
                 tech_status: row.get(13)?,
                 tech_specs_json: row.get(14)?,
-                image_count: [
-                    row.get::<_, Option<String>>(3)?,   // img_url
-                    row.get::<_, Option<String>>(15)?,  // picture2
-                    row.get::<_, Option<String>>(16)?,  // picture3
-                    row.get::<_, Option<String>>(17)?,  // picture4
-                ]
-                .into_iter()
-                .filter(|u| u.as_deref().map_or(false, |x| !x.trim().is_empty()))
-                .count(),
-                feed_changed: feed_change_note(row.get(18)?, row.get(19)?, row.get(20)?),
+                image_count,
+                feed_changed,
                 pushed: row.get::<_, Option<String>>(21)?.is_some(),
                 // Görsel kontrolü yapılmışsa sorunlu olanları say; yapılmamışsa 0 (bilinmiyor
                 // ≠ sorunlu — olmayan bir kusurdan puan kırmak yanıltıcı olurdu).
@@ -342,7 +393,7 @@ pub fn get_feed_diff(state: State<'_, AppState>, sku: String) -> Result<FeedDiff
 }
 
 /// Karşılaştırmanın saf hâli — veritabanı dokunuşu yok, doğrudan test edilebilir.
-fn build_feed_diff(
+pub(super) fn build_feed_diff(
     old: Option<fingerprint::FeedFacts>,
     now: fingerprint::FeedFacts,
     note: Option<String>,
@@ -481,6 +532,65 @@ mod tests {
         assert_eq!(read_detail(&conn, "A").unwrap().name, "Local A");
         assert!(read_detail(&conn, "OLD").is_ok());
         assert!(read_detail(&conn, "B").is_err());
+    }
+
+    #[test]
+    fn shared_feed_review_uses_cloud_snapshot_for_list_and_detail() {
+        let conn = Connection::open_in_memory().unwrap();
+        db::init(&conn).unwrap();
+        conn.execute_batch(
+            "INSERT INTO products (sku, name, feed_fp, feed_changed)
+             VALUES ('A', 'Local', 'local', 'marka');",
+        ).unwrap();
+        let catalog = serde_json::json!([{ "sku": "A", "name": "Shared A", "facts": {
+            "brand": "Shared Brand", "category": "Current category",
+            "details": "<p>Current details</p>", "img_url": "https://cdn/a.jpg",
+            "picture2": " ", "picture3": "https://cdn/b.jpg",
+        } }]).to_string();
+        let same = FeedFacts {
+            name: "Shared A".into(),
+            brand: "Shared Brand".into(),
+            category: "Current category".into(),
+            details: "<p>Current details</p>".into(),
+            images: vec!["https://cdn/a.jpg".into(), "".into(), "https://cdn/b.jpg".into(), "".into()],
+            ..FeedFacts::default()
+        };
+        let mut previous = same.clone();
+        previous.category = "Previous category".into();
+        previous.details = "<p>Previous details</p>".into();
+        previous.images.swap(0, 2);
+        for snapshot in [
+            serde_json::to_value(&previous).unwrap(),
+            serde_json::Value::String(serde_json::to_string(&previous).unwrap()),
+        ] {
+            let seo = serde_json::json!([{ "sku": "A", "revision": 1, "draft": {
+                "reviewed_fp": fingerprint::fingerprint(&previous), "reviewed_facts_json": snapshot,
+            } }]).to_string();
+            let rows = read_product_rows(&conn, None, None, Some((&catalog, &seo))).unwrap();
+            let detail = read_product_detail(&conn, "A", Some((&catalog, &seo))).unwrap();
+            assert_eq!(rows[0].feed_changed, detail.feed_changed);
+            assert_eq!(detail.feed_changed.as_deref(), Some("kategori, açıklama, görseller"));
+            let diff = detail.feed_diff.unwrap();
+            assert!(diff.has_snapshot);
+            assert_eq!(diff.fields[1].old, "Previous details");
+            assert_eq!(diff.fields[1].new, "Current details");
+            assert_eq!(diff.images_old, ["https://cdn/b.jpg", "https://cdn/a.jpg"]);
+            assert_eq!(diff.images_new, ["https://cdn/a.jpg", "https://cdn/b.jpg"]);
+        }
+        let legacy = serde_json::json!([{ "sku": "A", "revision": 1, "draft": {
+            "reviewed_fp": fingerprint::fingerprint(&same), "reviewed_facts_json": "{",
+        } }]).to_string();
+        assert!(read_product_detail(&conn, "A", Some((&catalog, &legacy))).unwrap().feed_diff.is_none());
+        let legacy = serde_json::json!([{ "sku": "A", "revision": 1, "draft": {
+            "reviewed_fp": fingerprint::fingerprint(&previous),
+        } }]).to_string();
+        let legacy = read_product_detail(&conn, "A", Some((&catalog, &legacy))).unwrap();
+        assert_eq!(legacy.feed_changed.as_deref(), Some("feed verisi"));
+        assert!(!legacy.feed_diff.unwrap().has_snapshot);
+
+        let solo = read_detail(&conn, "A").unwrap();
+        assert!(solo.feed_fingerprint.is_none());
+        assert!(solo.feed_diff.is_none());
     }
 
     #[test]

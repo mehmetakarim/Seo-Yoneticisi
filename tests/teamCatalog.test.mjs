@@ -230,6 +230,50 @@ test("manual sync distinguishes a concurrent publication from the setup fallback
   assert.match(store.toasts[0].text, /Başka bir yenileme tamamlandı/);
 });
 
+test("manual sync reads Supabase without submitting a second publication when the response is unreadable", async (t) => {
+  const failures = [
+    { name: "network or CORS error", publish() { throw new TypeError("Failed to fetch"); } },
+    { name: "client timeout", publish() { throw new DOMException("The operation was aborted", "AbortError"); } },
+    { name: "response with no HTTP status", publish: () => Response.error() },
+  ];
+  for (const { name, publish } of failures) {
+    await t.test(name, async (testContext) => {
+      const { store, remote, requests } = fixture(testContext);
+      const selected = store.detail;
+      remote.revision = 5;
+      remote.products = [product("A", "Güncel ad", 7)];
+      remote.publish = publish;
+
+      await store.sync();
+
+      assert.equal(requests.filter((url) => url.pathname === "/functions/v1/team-catalog-refresh").length, 1);
+      assert.equal(store.productCatalogRevision, 5);
+      assert.equal(store.detail, selected);
+      assert.equal(selected.name, "Güncel ad");
+      assert.equal(selected.draft_title, "Kaydedilmemiş meta");
+      assert.deepEqual(store.toasts.map(({ kind, text }) => [kind, text]), [
+        ["info", "IdeaSoft yenilemesi doğrulanamadı. Supabase’deki ortak katalog yüklendi."],
+      ]);
+    });
+  }
+});
+
+test("manual sync reports failure when neither the publication nor the shared revision can be read", async (t) => {
+  const { store, remote, requests } = fixture(t);
+  remote.publish = () => { throw new TypeError("Failed to fetch"); };
+  remote.beforeRevision = () => { throw new TypeError("Failed to fetch"); };
+
+  await store.sync();
+
+  assert.deepEqual(requests.map((url) => url.pathname), ["/functions/v1/team-catalog-refresh", "/rest/v1/team_catalog_state"]);
+  assert.equal(store.productCatalogRevision, 4);
+  assert.deepEqual(store.toasts.map(({ kind, text }) => [kind, text]), [
+    ["error", "Error: IdeaSoft yenilemesi doğrulanamadı. Supabase’deki ortak katalog okunamadı."],
+  ]);
+  assert.equal(store.catalogSyncPhase, null);
+  assert.equal(store.syncing, false);
+});
+
 test("manual sync uses the saved catalogue offline and does not publish", async (t) => {
   const { store, requests } = fixture(t);
   navigator.onLine = false;

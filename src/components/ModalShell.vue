@@ -129,6 +129,7 @@ const emit = defineEmits<{ close: [] }>();
   font-weight: 650;
   color: var(--c-text);
   letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
 }
 .m-sub {
   font-size: 11.5px;

@@ -16,6 +16,8 @@ use std::sync::Mutex;
 use tauri::State;
 
 mod assistant;
+mod chat_attachments;
+mod chat_links;
 mod contacts;
 mod decisions;
 mod focus;
@@ -37,6 +39,8 @@ mod versions;
 // Komut adları DEĞİŞMEDİ: `lib.rs`'teki `invoke_handler` listesi ve ön yüzdeki `invoke`
 // çağrıları aynen çalışıyor. Değişen tek şey komutların hangi dosyada durduğu.
 pub use assistant::*;
+pub use chat_attachments::*;
+pub use chat_links::*;
 pub use contacts::*;
 pub use decisions::*;
 pub use focus::*;
@@ -257,6 +261,10 @@ pub struct ProductDetail {
     pub ideasoft_pushed_at: Option<String>,
     /// Doluysa: onaydan sonra feed verisi değişti; değişen alanların adı yazılı.
     pub feed_changed: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub feed_fingerprint: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub feed_diff: Option<FeedDiff>,
     /// IdeaSoft'un kendi SEO kural skoru (yalnızca liste ucunda dolu gelir, cache'lenir).
     pub ideasoft_seo_rule: Option<i64>,
     /// İçeriği hangi Gemini modelinin ürettiği. Zincir kotaya takıldıkça alt modellere
@@ -343,6 +351,7 @@ fn read_detail(conn: &Connection, sku: &str) -> Result<ProductDetail, String> {
 fn read_product_detail(conn: &Connection, sku: &str, catalog: Option<(&str, &str)>) -> Result<ProductDetail, String> {
     let catalog_only = if catalog.is_some() { "p.catalog_only" } else { "0" };
     let revision = if catalog.is_some() { "s.revision" } else { "NULL" };
+    let snapshot = if catalog.is_some() { "s.reviewed_facts_json" } else { "NULL" };
     let statement = format!("SELECT p.sku, p.name, p.brand, p.main_category, p.category, p.quantity, p.url,
                 p.img_url, p.title, p.descriptions, p.keywords, p.search_keywords, p.details,
                 COALESCE(s.meta_status,'pending'), COALESCE(s.details_status,'pending'),
@@ -352,7 +361,7 @@ fn read_product_detail(conn: &Connection, sku: &str, catalog: Option<(&str, &str
                 s.tech_history_json, s.ideasoft_pushed_at, s.ideasoft_seo_rule,
                 s.meta_model, s.details_model, s.tech_model,
                 s.meta_history_json, s.details_history_json,
-                p.feed_fp, s.reviewed_fp, p.feed_changed, {catalog_only}, {revision}
+                p.feed_fp, s.reviewed_fp, p.feed_changed, {catalog_only}, {revision}, {snapshot}
          FROM products p LEFT JOIN seo_status s ON s.sku = p.sku
          WHERE p.sku = :sku");
     let local_bindings: &[(&str, &dyn rusqlite::ToSql)] = &[(":sku", &sku)];
@@ -363,8 +372,13 @@ fn read_product_detail(conn: &Connection, sku: &str, catalog: Option<(&str, &str
         (statement, local_bindings)
     };
     conn.query_row(&sql, bindings, |row| {
+            let name: String = row.get(1)?;
+            let brand: Option<String> = row.get(2)?;
+            let main_category: Option<String> = row.get(3)?;
+            let category: Option<String> = row.get(4)?;
             let img_url: Option<String> = row.get(7)?;
-            let feed_changed = feed_change_note(row.get(36)?, row.get(37)?, row.get(38)?);
+            let details: Option<String> = row.get(12)?;
+            let reviewed_fp = row.get(37)?;
             let draft_keywords: Option<String> = row.get(20)?;
             let picture2: Option<String> = row.get(21)?;
             let picture3: Option<String> = row.get(22)?;
@@ -400,7 +414,28 @@ fn read_product_detail(conn: &Connection, sku: &str, catalog: Option<(&str, &str
                         model: v.model,
                     })
                     .collect();
-            let gallery: Vec<String> = [img_url.clone(), picture2, picture3, picture4]
+            let image_slots = [img_url.clone(), picture2, picture3, picture4];
+            let (feed_changed, feed_fingerprint, feed_diff) = if catalog.is_some() {
+                let review = products::shared_feed_review(
+                    fingerprint::FeedFacts {
+                        name: name.clone(),
+                        brand: brand.clone().unwrap_or_default(),
+                        main_category: main_category.clone().unwrap_or_default(),
+                        category: category.clone().unwrap_or_default(),
+                        details: details.clone().unwrap_or_default(),
+                        images: image_slots.iter().map(|url| url.clone().unwrap_or_default()).collect(),
+                    },
+                    reviewed_fp,
+                    row.get(41)?,
+                );
+                let diff = review.note.clone().map(|note| {
+                    products::build_feed_diff(review.previous, review.current, Some(note))
+                });
+                (review.note, Some(review.fingerprint), diff)
+            } else {
+                (feed_change_note(row.get(36)?, reviewed_fp, row.get(38)?), None, None)
+            };
+            let gallery: Vec<String> = image_slots
                 .into_iter()
                 .filter_map(|u| u.filter(|s| !s.trim().is_empty()))
                 .collect();
@@ -411,10 +446,10 @@ fn read_product_detail(conn: &Connection, sku: &str, catalog: Option<(&str, &str
                 catalog_only: row.get(39)?,
                 seo_revision: row.get(40)?,
                 sku: row.get(0)?,
-                name: row.get(1)?,
-                brand: row.get(2)?,
-                main_category: row.get(3)?,
-                category: row.get(4)?,
+                name,
+                brand,
+                main_category,
+                category,
                 quantity: row.get(5)?,
                 url: row.get(6)?,
                 img_url,
@@ -422,7 +457,7 @@ fn read_product_detail(conn: &Connection, sku: &str, catalog: Option<(&str, &str
                 descriptions: row.get(9)?,
                 keywords: row.get(10)?,
                 search_keywords: row.get(11)?,
-                details: row.get(12)?,
+                details,
                 meta_status: row.get(13)?,
                 details_status: row.get(14)?,
                 target_keyword: row.get(15)?,
@@ -451,6 +486,8 @@ fn read_product_detail(conn: &Connection, sku: &str, catalog: Option<(&str, &str
                 tech_history,
                 ideasoft_pushed_at: row.get(29)?,
                 feed_changed,
+                feed_fingerprint,
+                feed_diff,
                 ideasoft_seo_rule: row.get(30)?,
                 meta_model: row.get(31)?,
                 details_model: row.get(32)?,

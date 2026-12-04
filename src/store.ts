@@ -252,6 +252,23 @@ interface State {
 
 let toastSeq = 1;
 
+function countProductStatuses(rows: ProductRow[]): Record<FilterKey, number> {
+  const counts: Record<FilterKey, number> = {
+    tumu: rows.length,
+    eksik: 0,
+    hatali: 0,
+    bekliyor: 0,
+    uygun: 0,
+    tamamlandi: 0,
+    degisti: 0,
+  };
+  for (const row of rows) {
+    counts[row.overall]++;
+    if (row.feed_changed) counts.degisti++;
+  }
+  return counts;
+}
+
 export const useStore = defineStore("app", {
   state: (): State => ({
     // ⚠️ Açılış ekranı Faz K'de "products"tan "today"e alındı: fazın amacı sabah açan
@@ -376,49 +393,20 @@ export const useStore = defineStore("app", {
       };
     },
     counts(state): Record<FilterKey, number> {
-      const c: Record<FilterKey, number> = {
-        eksik: 0,
-        hatali: 0,
-        bekliyor: 0,
-        uygun: 0,
-        tamamlandi: 0,
-        degisti: 0,
-        tumu: 0,
-      };
-      for (const r of state.allRows) {
-        // "Değişti" diğerlerinden bağımsız: bayraklı ürün aynı anda "tamamlandı"dır da.
-        if (r.feed_changed) c.degisti++;
-        if (r.overall === "tamamlandi") c.tamamlandi++;
-        else {
-          c.tumu++;
-          if (r.overall === "eksik") c.eksik++;
-          else if (r.overall === "hatali") c.hatali++;
-          else if (r.overall === "bekliyor") c.bekliyor++;
-          else if (r.overall === "uygun") c.uygun++;
-        }
-      }
-      return c;
+      return countProductStatuses(state.allRows);
     },
-    rows(state): ProductRow[] {
+    matchingProducts(state): ProductRow[] {
       const q = state.search.trim().toLowerCase();
-      return state.allRows.filter((r) => {
-        if (
-          q &&
-          !r.name.toLowerCase().includes(q) &&
-          !r.sku.toLowerCase().includes(q)
-        )
-          return false;
-        switch (state.filter) {
-          case "tumu":
-            return r.overall !== "tamamlandi";
-          case "tamamlandi":
-            return r.overall === "tamamlandi";
-          case "degisti":
-            return !!r.feed_changed;
-          default:
-            return r.overall === state.filter;
-        }
-      });
+      if (!q) return state.allRows;
+      return state.allRows.filter((row) => row.name.toLowerCase().includes(q) || row.sku.toLowerCase().includes(q));
+    },
+    filterCounts(): Record<FilterKey, number> {
+      return this.search.trim() ? countProductStatuses(this.matchingProducts) : this.counts;
+    },
+    rows(): ProductRow[] {
+      if (this.filter === "tumu") return this.matchingProducts;
+      if (this.filter === "degisti") return this.matchingProducts.filter((row) => !!row.feed_changed);
+      return this.matchingProducts.filter((row) => row.overall === this.filter);
     },
     visibleSkus(): string[] {
       return this.rows.map((r) => r.sku);
@@ -560,7 +548,7 @@ export const useStore = defineStore("app", {
         (this.page === "products" && teamReachable.value === true && !teamAccessIssue.value && !this.syncing));
       if (!current()) return;
       if (requiredRevision !== undefined && (!shared || shared.revision < requiredRevision)) {
-        throw new Error("Ortak katalog yayımlandı. Yeni sürüm bu cihaza henüz yüklenemedi.");
+        throw new Error("Yeni sürüm bu cihaza henüz yüklenemedi.");
       }
       if (catalogRefresh) {
         if (!shared || !this.hasDifferentCatalogRevision(shared.revision)) return "loaded";
@@ -582,6 +570,7 @@ export const useStore = defineStore("app", {
             image_count: fresh.image_count, image_badge: fresh.image_badge,
             title: fresh.title, descriptions: fresh.descriptions, keywords: fresh.keywords,
             search_keywords: fresh.search_keywords, details: fresh.details, feed_changed: fresh.feed_changed,
+            feed_fingerprint: fresh.feed_fingerprint, feed_diff: fresh.feed_diff,
             team_catalog_revision: fresh.team_catalog_revision,
           });
         }
@@ -1454,19 +1443,25 @@ export const useStore = defineStore("app", {
           this.catalogSyncPhase = "apply";
           const revision = result.state === "published" ? result.revision : await readOnlineTeamCatalogRevision();
           if (scope !== teamCatalogScope()) return;
-          if (revision === null) throw new Error("Güncel ortak katalog sürümü okunamadı.");
+          const unconfirmedNotice = "IdeaSoft yenilemesi doğrulanamadı.";
+          if (revision === null) throw new Error(result.state === "unconfirmed"
+            ? `${unconfirmedNotice} Supabase’deki ortak katalog okunamadı.`
+            : "Güncel ortak katalog sürümü okunamadı.");
           const loaded = await this.reload("manual", revision);
           if (scope !== teamCatalogScope() || !loaded) return;
           const setupNotice = "IdeaSoft’tan doğrudan yenileme için sunucu kurulumu gerekiyor.";
           if (loaded === "deferred") {
             const message = "Ortak katalog hazır. Açık düzenlemeyi bitirdiğinizde liste güncellenecek.";
-            this.toast(result.state === "unconfigured" ? `${message} ${setupNotice}` : message, "info");
+            const note = result.state === "unconfigured" ? setupNotice : result.state === "unconfirmed" ? unconfirmedNotice : "";
+            this.toast([message, note].filter(Boolean).join(" "), "info");
           } else if (result.state === "published") {
             this.toast(`IdeaSoft kataloğu yenilendi · ${this.allRows.length} etkin ürün`, "ok");
           } else if (result.state === "concurrent") {
             this.toast("Başka bir yenileme tamamlandı. Son ortak katalog yüklendi.", "info");
           } else if (result.state === "unconfigured") {
             this.toast(`Güncel ortak katalog Supabase’den yüklendi. ${setupNotice}`, "info");
+          } else if (result.state === "unconfirmed") {
+            this.toast(`${unconfirmedNotice} Supabase’deki ortak katalog yüklendi.`, "info");
           } else {
             this.toast("Ortak katalog yüklendi. IdeaSoft’tan yenilemeyi yönetici veya düzenleyici başlatabilir.", "info");
           }
@@ -2647,12 +2642,53 @@ export const useStore = defineStore("app", {
     },
 
     async dismissFeedChange() {
-      if (!this.selectedSku) return;
-      if (this.needsSharedIntegration()) return;
-      await api.markFeedReviewed(this.selectedSku);
-      if (this.detail) this.detail.feed_changed = null;
-      await this.reload();
-      this.toast("Ürün gözden geçirildi olarak işaretlendi.");
+      const detail = this.detail;
+      if (!detail?.feed_changed || detail.sku !== this.selectedSku || this.productDraftBusy ||
+          this.ideasoftBusy || this.ideasoftPreview) return;
+      const shared = Boolean(detail.team_seo_scope || teamWorkspace.value || teamUser.value || teamRestoring.value);
+      const scope = teamCatalogScope();
+      const fingerprint = detail.feed_fingerprint;
+      const catalogRevision = this.productCatalogRevision;
+      this.productDraftBusy = true;
+      try {
+        if (!await this.flushProductMetaEdits(detail) || this.detail !== detail || scope !== teamCatalogScope()) return;
+        if (shared) {
+          if (!detail.team_seo_scope || !fingerprint || detail.feed_fingerprint !== fingerprint) {
+            throw new Error("Katalog bilgisi değişti. Ürünü yeniden açıp feed değişikliğini inceleyin.");
+          }
+          const saved = await this.saveSharedSeo(detail, {
+            reviewed_fp: fingerprint,
+            reviewed_facts_json: {
+              name: detail.name,
+              brand: detail.brand ?? "",
+              main_category: detail.main_category ?? "",
+              category: detail.category ?? "",
+              details: detail.details ?? "",
+              images: [...detail.gallery],
+            },
+          }, true);
+          if (!saved) return;
+        } else {
+          await api.markFeedReviewed(detail.sku);
+        }
+        if (scope !== teamCatalogScope()) return;
+        if (this.detail === detail && detail.feed_fingerprint === fingerprint) {
+          detail.feed_changed = null;
+          detail.feed_diff = null;
+        }
+        if (catalogRevision === this.productCatalogRevision && detail.feed_fingerprint === fingerprint) {
+          const row = this.allRows.find((product) => product.sku === detail.sku);
+          if (row) row.feed_changed = null;
+        }
+        this.toast(shared
+          ? "İnceleme kaydedildi ve ekip eşitlemesine alındı."
+          : "Ürün gözden geçirildi olarak işaretlendi.", "ok");
+        await this.reload().catch(console.warn);
+      } catch (error) {
+        if (scope === teamCatalogScope()) this.toast(error instanceof Error ? error.message : String(error), "error");
+      } finally {
+        this.productDraftBusy = false;
+      }
     },
 
     async toggleDetailsDone() {

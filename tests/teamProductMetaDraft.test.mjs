@@ -40,7 +40,7 @@ before(async () => {
 });
 after(async () => { await vite?.close(); });
 
-function fixture(t, { failLocalWrite = false, fetchResponse } = {}) {
+function fixture(t, { failLocalWrite = false, fetchResponse, feedFingerprint } = {}) {
   const cache = new Map([["can-edit", true]]);
   const products = [
     { sku, name: "İlk ürün", facts: { quantity: 3 } },
@@ -81,6 +81,11 @@ function fixture(t, { failLocalWrite = false, fetchResponse } = {}) {
               case "write": cache.set(request.key, structuredClone(request.data)); return null;
               case "contacts": return [];
               case "pending": return structuredClone(operations);
+              case "queue": {
+                const { id, contact, payload } = structuredClone(request);
+                operations.push({ id, contact, payload, conflict: null });
+                return true;
+              }
               case "replace_local_seo_draft": {
                 assert.equal(request.target, sku);
                 if (failLocalWrite) throw new Error("SQLite test write failed");
@@ -118,6 +123,8 @@ function fixture(t, { failLocalWrite = false, fetchResponse } = {}) {
             });
           case "get_team_product": {
             const record = args.seoRecords[0];
+            const hasFeed = feedFingerprint && args.product.sku === sku;
+            const changed = hasFeed && record?.draft.reviewed_fp !== feedFingerprint;
             return {
               sku: args.product.sku, name: args.product.name, title: "Katalog başlığı", descriptions: "Katalog açıklaması",
               brand: null, category: null, main_category: null, meta_status: "pending",
@@ -125,6 +132,12 @@ function fixture(t, { failLocalWrite = false, fetchResponse } = {}) {
               image_count: 3, gallery: ["https://fixture.test/1", "https://fixture.test/2", "https://fixture.test/3"],
               tech_specs: record?.draft.tech_specs_json ?? null,
               ...record?.draft,
+              ...(hasFeed && {
+                details: "<p>Güncel feed açıklaması</p>",
+                feed_fingerprint: feedFingerprint,
+                feed_changed: changed ? "açıklama" : null,
+                feed_diff: changed ? { has_snapshot: true, changed_fields: ["açıklama"] } : null,
+              }),
             };
           }
           case "list_team_products": return structuredClone(args.products);
@@ -161,6 +174,39 @@ function fixture(t, { failLocalWrite = false, fetchResponse } = {}) {
 function verifyCardInCache(cache, detail, part) {
   cache.set(`ideasoft-verified:${part}:${detail.sku}`, productStoreStamp(detail, part));
 }
+
+test("records a shared feed review offline without changing the SEO or local generation draft", async (t) => {
+  const fingerprint = "0123456789abcdef";
+  const { cache, operations, network } = fixture(t, { feedFingerprint: fingerprint });
+  const shared = { draft_title: "Ortak SEO başlığı", details_status: "done", reviewed_fp: "0000000000000000" };
+  cache.set(`contact:${sku}`, { id: sku, sku, revision: 1, draft: shared });
+  const store = useStore(createPinia());
+  await store.select(sku);
+  await store.generateMeta();
+  assert.equal(store.detail.feed_changed, "açıklama");
+
+  await store.dismissFeedChange();
+  assert.equal(operations.length, 1);
+  assert.equal(operations[0].payload.expected_revision, 1);
+  assert.equal(operations[0].payload.target_sku, sku);
+  assert.deepEqual(operations[0].payload.changes, {
+    reviewed_fp: fingerprint,
+    reviewed_facts_json: {
+      name: "İlk ürün", brand: "", category: "", main_category: "", details: "<p>Güncel feed açıklaması</p>",
+      images: ["https://fixture.test/1", "https://fixture.test/2", "https://fixture.test/3"],
+    },
+  });
+  assert.equal(operations[0].contact.draft.draft_title, shared.draft_title);
+  assert.equal(operations[0].contact.draft.details_status, "done");
+  assert.equal(store.detail.feed_changed, null);
+  assert.equal(store.detail.feed_diff, null);
+  assert.equal(store.detail.local_meta_draft, true);
+  assert.deepEqual(network, []);
+
+  await store.select(sku);
+  assert.equal(store.detail.feed_changed, null);
+  assert.equal(store.detail.draft_title, generated.draft_title);
+});
 
 test("keeps generated and edited meta on the device until a single completed draft enters the scoped outbox", async (t) => {
   const { cache, operations, promotions, generationRequests, network } = fixture(t);
