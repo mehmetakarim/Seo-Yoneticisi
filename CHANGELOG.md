@@ -13,6 +13,11 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.22.10
+
+- **YouTube’da kaldığınız yerden devam edin.** Uygulama açıkken mini oynatıcıyı kapatıp aynı videoyu yeniden açtığınızda oynatma kaldığınız yerden sürer.
+- **Mini oynatıcıyı dört köşeden boyutlandırın.** Pencere içinde istediğiniz boyuta getirin. Video 16:9 görüntü oranını korur.
+
 ## v0.22.9
 
 - **Sohbette ürün kartı paylaşın.** Ürün detayından açık ekip sohbetine tek tıkla kart gönderin. Yazdığınız mesaj ve hazırladığınız ekler korunur. Ekip arkadaşınız kartı tıklayarak aynı ürünü doğrudan uygulamada açabilir.

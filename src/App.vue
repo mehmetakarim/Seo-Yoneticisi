@@ -57,6 +57,7 @@ provide(teamChatProductShareKey, {
     teamPanelOpen.value ? await teamChatPanel.value?.sendProductToConversation(recipient, product) ?? null : null,
 });
 const teamChatVideo = ref<YouTubeVideo | null>(null);
+const teamChatVideoScope = computed(() => JSON.stringify([teamProject.value, teamUser.value, teamWorkspace.value]));
 const teamPanelPinned = ref(false);
 const teamPanelButton = ref<HTMLButtonElement | null>(null);
 const teamUnread = ref(0);
@@ -497,7 +498,7 @@ onUnmounted(() => {
       </div>
     </main>
 
-    <TeamChatPlayer v-if="workspaceOpen" :video="teamChatVideo" @close="teamChatVideo = null" />
+    <TeamChatPlayer v-if="workspaceOpen" :video="teamChatVideo" :scope="teamChatVideoScope" @close="teamChatVideo = null" />
 
     <div class="toasts">
       <div role="status" aria-atomic="true" :class="teamNotice ? 'toast info team-message-toast' : 'empty-team-notice'">
