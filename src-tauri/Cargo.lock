@@ -3673,7 +3673,7 @@ dependencies = [
 
 [[package]]
 name = "seo-core"
-version = "0.22.10"
+version = "0.22.11"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -3693,7 +3693,7 @@ dependencies = [
 
 [[package]]
 name = "seo-yoneticisi"
-version = "0.22.10"
+version = "0.22.11"
 dependencies = [
  "chrono",
  "httparse",

@@ -1,3 +1,5 @@
+#[cfg(desktop)]
+mod chat_pip;
 #[cfg(windows)]
 mod chat_video;
 mod chat_video_loopback;
@@ -14,6 +16,10 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .on_window_event(|_window, _event| {
+            #[cfg(desktop)]
+            chat_pip::on_window_event(_window, _event);
+        })
         .setup(|app| {
             #[cfg(windows)]
             chat_video::identify_youtube_embed(app.handle());
@@ -21,6 +27,7 @@ pub fn run() {
             // Faz 10: güncelleme eklentileri yalnızca masaüstünde
             #[cfg(desktop)]
             {
+                app.manage(chat_pip::PipController::default());
                 app.handle()
                     .plugin(tauri_plugin_updater::Builder::new().build())
                     .expect("updater eklentisi yüklenemedi");
@@ -50,6 +57,18 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            #[cfg(desktop)]
+            chat_pip::team_chat_pip_open,
+            #[cfg(desktop)]
+            chat_pip::team_chat_pip_reset,
+            #[cfg(desktop)]
+            chat_pip::team_chat_pip_theme,
+            #[cfg(desktop)]
+            chat_pip::team_chat_pip_state,
+            #[cfg(desktop)]
+            chat_pip::team_chat_pip_progress,
+            #[cfg(desktop)]
+            chat_pip::team_chat_pip_close,
             chat_video_loopback::team_chat_video_embed,
             commands::sync_feed,
             commands::get_last_sync,

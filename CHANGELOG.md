@@ -13,6 +13,10 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.22.11
+
+- **YouTube mini oynatıcı her zaman üstte.** Inside Manager'ı küçülttüğünüzde veya başka bir uygulamaya geçtiğinizde video ayrı bir pencerede oynamaya devam eder. Pencereyi taşıyabilir ve dört köşeden boyutlandırabilirsiniz.
+
 ## v0.22.10
 
 - **YouTube’da kaldığınız yerden devam edin.** Uygulama açıkken mini oynatıcıyı kapatıp aynı videoyu yeniden açtığınızda oynatma kaldığınız yerden sürer.

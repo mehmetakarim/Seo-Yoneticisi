@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, provide, ref, watch, type Component } from "vue";
+import { isTauri } from "@tauri-apps/api/core";
 import { useStore } from "./store";
 import { markTeamDisconnected, probeTeamConnection, resetTeamConnectionStatus, resolveTeamWorkspace, restoreTeamSession, teamAccessIssue, teamClient, teamConnectionRetry, teamProject, teamReachable, teamRestoring, teamSession, teamUser, teamWorkspace } from "./teamConnection";
 import { contactSync, flushTeamContacts, teamContacts } from "./teamContacts";
@@ -42,6 +43,7 @@ import TeamChatPanel from "./components/TeamChatPanel.vue";
 import { teamChatProductShareKey } from "./teamChatProductShare";
 import TeamChatPlayer from "./components/TeamChatPlayer.vue";
 import type { YouTubeVideo } from "./teamChatLinks";
+import { createTeamChatPip } from "./teamChatPip";
 import TeamPage from "./components/TeamPage.vue";
 import Icon from "./components/Icon.vue";
 
@@ -58,6 +60,8 @@ provide(teamChatProductShareKey, {
 });
 const teamChatVideo = ref<YouTubeVideo | null>(null);
 const teamChatVideoScope = computed(() => JSON.stringify([teamProject.value, teamUser.value, teamWorkspace.value]));
+const desktop = isTauri();
+const teamChatPip = createTeamChatPip();
 const teamPanelPinned = ref(false);
 const teamPanelButton = ref<HTMLButtonElement | null>(null);
 const teamUnread = ref(0);
@@ -113,8 +117,29 @@ function showTeamNotice(notice: { id: string; senderName: string }) {
 watch([teamProject, teamUser, teamWorkspace, teamAccessIssue], () => {
   teamUnread.value = 0;
   teamChatVideo.value = null;
+  if (desktop) void teamChatPip.reset().catch(() => {
+    store.toast("Mini oynatıcı kapatılamadı.", "error");
+  });
   resetTeamNotice();
 }, { flush: "sync" });
+
+watch(() => store.theme, (theme) => {
+  if (desktop) void teamChatPip.setDarkTheme(theme === "dark").catch(() => {});
+});
+
+function playTeamChatVideo(video: YouTubeVideo) {
+  if (!workspaceOpen.value) return;
+  if (!desktop) {
+    teamChatVideo.value = video;
+    return;
+  }
+  const scope = teamChatVideoScope.value;
+  void teamChatPip.open(video, store.theme === "dark").catch(() => {
+    if (workspaceOpen.value && scope === teamChatVideoScope.value) {
+      store.toast("Mini oynatıcı açılamadı. Tekrar deneyin.", "error");
+    }
+  });
+}
 
 function setTeamPanelOpen(open: boolean) {
   teamPanelOpen.value = open;
@@ -493,12 +518,12 @@ onUnmounted(() => {
           @update:open="setTeamPanelOpen"
           @unread-change="teamUnread = $event"
           @incoming-message="showTeamNotice"
-          @play-video="teamChatVideo = $event"
+          @play-video="playTeamChatVideo"
         />
       </div>
     </main>
 
-    <TeamChatPlayer v-if="workspaceOpen" :video="teamChatVideo" :scope="teamChatVideoScope" @close="teamChatVideo = null" />
+    <TeamChatPlayer v-if="workspaceOpen && !desktop" :video="teamChatVideo" :scope="teamChatVideoScope" @close="teamChatVideo = null" />
 
     <div class="toasts">
       <div role="status" aria-atomic="true" :class="teamNotice ? 'toast info team-message-toast' : 'empty-team-notice'">

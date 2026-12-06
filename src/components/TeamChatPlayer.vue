@@ -1,17 +1,42 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { PhysicalPosition, PhysicalSize } from "@tauri-apps/api/dpi";
+import { currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { YouTubeVideo } from "../teamChatLinks";
 import { createPlaybackPositions, readPlaybackProgress } from "../teamChatPlayback";
 import {
-  defaultPlayerWidth, fitPlayerBox, playerWidthRange, resizePlayerBox,
+  defaultPlayerWidth, fitPlayerBox, playerHeight, playerWidthRange, resizePlayerBox,
   type PlayerBox, type PlayerBounds, type PlayerCorner, type PlayerPoint,
 } from "../teamChatPlayerGeometry";
 import Icon from "./Icon.vue";
 
-const props = defineProps<{ video: YouTubeVideo | null; scope: string }>();
-const emit = defineEmits<{ close: [] }>();
+const props = defineProps<{
+  video: YouTubeVideo | null;
+  scope: string;
+  nativeWindow?: boolean;
+  resumeSeconds?: number;
+  error?: string;
+}>();
+const emit = defineEmits<{ close: []; progress: [value: { seconds: number; ended: boolean }] }>();
+const nativeWindow = props.nativeWindow && isTauri() ? getCurrentWindow() : null;
+
+type DesktopGeometry = {
+  box: PlayerBox;
+  bounds: PlayerBounds;
+  origin: PhysicalPosition;
+  scale: number;
+};
+
+type PlayerGesture = {
+  pointer: number;
+  generation: number;
+  start: PlayerPoint;
+  box: PlayerBox;
+  corner?: PlayerCorner;
+  desktop?: Promise<DesktopGeometry | null>;
+};
 
 const panel = ref<HTMLElement>();
 const handle = ref<HTMLElement>();
@@ -22,12 +47,18 @@ const openError = ref(false);
 const frame = ref<HTMLIFrameElement>();
 const playerFrame = ref<{ url: string; progressOrigin: string; request: number }>();
 const playerError = ref(false);
+const nativeWidth = ref(defaultPlayerWidth);
 const playback = createPlaybackPositions();
 let playRequest = 0;
-let gesture: { pointer: number; start: PlayerPoint; box: PlayerBox; corner?: PlayerCorner } | undefined;
+let gestureGeneration = 0;
+let gesture: PlayerGesture | undefined;
 let opener: HTMLElement | undefined;
+let disposed = false;
+let nativeBoundsWriting = false;
+let nextNativeBounds: { box: PlayerBox; geometry: DesktopGeometry; generation: number } | undefined;
 const corners: PlayerCorner[] = ["nw", "ne", "sw", "se"];
 const keyboardCorner: PlayerCorner = "nw";
+const errorMessage = computed(() => openError.value ? "YouTube tarayıcıda açılamadı." : props.error);
 
 const video = computed(() => {
   const source = props.video;
@@ -73,7 +104,9 @@ function savePlayerProgress(event: MessageEvent) {
   const active = playerFrame.value;
   if (!source || !active || active.request !== playRequest) return;
   const progress = readPlaybackProgress(event, frame.value?.contentWindow ?? null, active.progressOrigin, source.id);
-  if (progress) playback.update(source, progress);
+  if (!progress) return;
+  playback.update(source, progress);
+  if (nativeWindow) emit("progress", progress);
 }
 
 const placement = computed(() => {
@@ -96,19 +129,81 @@ function measure() {
 }
 
 function clampPosition() {
+  if (nativeWindow) {
+    nativeWidth.value = window.innerWidth;
+    return;
+  }
   const measured = measure();
   if (measured) layout.value = fitPlayerBox(layout.value ?? measured.box, measured.bounds);
 }
 
+async function getDesktopGeometry(): Promise<DesktopGeometry | null> {
+  if (!nativeWindow) return null;
+  try {
+    const [monitor, position] = await Promise.all([currentMonitor(), nativeWindow.outerPosition()]);
+    const measured = measure();
+    if (!monitor || !measured || disposed) return null;
+    const { position: origin, size } = monitor.workArea;
+    const scale = monitor.scaleFactor;
+    return {
+      box: {
+        x: (position.x - origin.x) / scale,
+        y: (position.y - origin.y) / scale,
+        width: window.innerWidth,
+      },
+      bounds: { ...measured.bounds, width: size.width / scale, height: size.height / scale },
+      origin,
+      scale,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function placeDesktopBox(box: PlayerBox, geometry: DesktopGeometry, generation: number) {
+  if (!nativeWindow || disposed || generation !== gestureGeneration) return;
+  nextNativeBounds = { box, geometry, generation };
+  if (nativeBoundsWriting) return;
+  nativeBoundsWriting = true;
+  try {
+    while (nextNativeBounds && !disposed) {
+      const next = nextNativeBounds;
+      nextNativeBounds = undefined;
+      if (next.generation !== gestureGeneration) continue;
+      const { scale, origin, bounds } = next.geometry;
+      const { x, y, width } = next.box;
+      const height = playerHeight(width, bounds);
+      await nativeWindow.setSize(new PhysicalSize(Math.round(width * scale), Math.round(height * scale)));
+      if (!disposed && next.generation === gestureGeneration) {
+        await nativeWindow.setPosition(new PhysicalPosition(
+          Math.round(origin.x + x * scale), Math.round(origin.y + y * scale),
+        ));
+      }
+    }
+  } catch {
+    nextNativeBounds = undefined;
+  } finally {
+    nativeBoundsWriting = false;
+  }
+}
+
 function startGesture(event: PointerEvent, corner?: PlayerCorner) {
-  const measured = measure();
   const control = event.currentTarget;
-  if (event.button !== 0 || gesture || !measured || !(control instanceof HTMLElement)) return;
+  if (event.button !== 0 || gesture || !(control instanceof HTMLElement)) return;
+  const generation = ++gestureGeneration;
+  if (nativeWindow && !corner) {
+    void nativeWindow.startDragging().catch(() => {});
+    return;
+  }
+  const measured = measure();
+  if (!measured) return;
   gesture = {
     pointer: event.pointerId,
-    start: { x: event.clientX, y: event.clientY },
+    generation,
+    start: nativeWindow ? { x: event.screenX, y: event.screenY } : { x: event.clientX, y: event.clientY },
     box: layout.value ?? measured.box,
     corner,
+    desktop: nativeWindow ? getDesktopGeometry() : undefined,
   };
   moving.value = true;
   if (control.tabIndex >= 0) control.focus({ preventScroll: true });
@@ -116,10 +211,19 @@ function startGesture(event: PointerEvent, corner?: PlayerCorner) {
 }
 
 function moveGesture(event: PointerEvent) {
-  if (gesture?.pointer !== event.pointerId) return;
+  const active = gesture;
+  if (active?.pointer !== event.pointerId) return;
+  const { box, start, corner, desktop, generation } = active;
+  if (desktop && corner) {
+    const delta = { x: event.screenX - start.x, y: event.screenY - start.y };
+    void desktop.then((geometry) => {
+      if (!geometry) return;
+      void placeDesktopBox(resizePlayerBox(geometry.box, corner, delta, geometry.bounds), geometry, generation);
+    });
+    return;
+  }
   const measured = measure();
   if (!measured) return;
-  const { box, start, corner } = gesture;
   const delta = { x: event.clientX - start.x, y: event.clientY - start.y };
   layout.value = corner
     ? resizePlayerBox(box, corner, delta, measured.bounds)
@@ -128,6 +232,8 @@ function moveGesture(event: PointerEvent) {
 
 function endGesture(event: PointerEvent) {
   if (gesture?.pointer !== event.pointerId) return;
+  if (event.type === "pointerup") moveGesture(event);
+  else gestureGeneration++;
   gesture = undefined;
   moving.value = false;
 }
@@ -142,15 +248,28 @@ const directions: Record<string, PlayerPoint | undefined> = {
 function moveWithKeyboard(event: KeyboardEvent) {
   const direction = directions[event.key];
   if (!direction || event.altKey || event.ctrlKey || event.metaKey) return;
-  const measured = measure();
-  if (!measured) return;
   event.preventDefault();
   event.stopPropagation();
   const step = event.shiftKey ? 48 : 12;
-  const box = layout.value ?? measured.box;
-  layout.value = fitPlayerBox({
+  const move = (box: PlayerBox, bounds: PlayerBounds) => fitPlayerBox({
     ...box, x: box.x + direction.x * step, y: box.y + direction.y * step,
-  }, measured.bounds);
+  }, bounds);
+  if (nativeWindow) {
+    const generation = gestureGeneration;
+    void getDesktopGeometry().then((geometry) => {
+      if (!geometry || generation !== gestureGeneration) return;
+      const { origin, scale } = geometry;
+      const { x, y } = move(geometry.box, geometry.bounds);
+      void nativeWindow.setPosition(new PhysicalPosition(
+        Math.round(origin.x + x * scale), Math.round(origin.y + y * scale),
+      )).catch(() => {});
+    });
+    return;
+  }
+  const measured = measure();
+  if (!measured) return;
+  const box = layout.value ?? measured.box;
+  layout.value = move(box, measured.bounds);
 }
 
 const keyboardSizes: Record<string, number | undefined> = {
@@ -158,6 +277,15 @@ const keyboardSizes: Record<string, number | undefined> = {
 };
 
 const resizeLimits = computed(() => {
+  if (nativeWindow) {
+    const measured = measure();
+    if (!measured) return { min: nativeWidth.value, max: nativeWidth.value };
+    const limits = playerWidthRange({ ...measured.bounds, width: screen.availWidth, height: screen.availHeight });
+    return {
+      min: Math.min(nativeWidth.value, Math.round(limits.min)),
+      max: Math.max(nativeWidth.value, Math.round(limits.max)),
+    };
+  }
   const box = layout.value;
   const measured = box && measure();
   if (!box || !measured) return { min: defaultPlayerWidth, max: defaultPlayerWidth };
@@ -171,15 +299,24 @@ function resizeWithKeyboard(event: KeyboardEvent) {
   const direction = keyboardSizes[event.key];
   const toLimit = event.key === "Home" || event.key === "End";
   if (!direction && !toLimit) return;
-  const measured = measure();
-  if (!measured) return;
   event.preventDefault();
   event.stopPropagation();
-  const { bounds } = measured;
-  const box = layout.value ?? measured.box;
   const step = event.shiftKey ? 48 : 12;
-  const change = toLimit ? (event.key === "End" ? -1 : 1) * bounds.width : -(direction ?? 0) * step;
-  layout.value = resizePlayerBox(box, keyboardCorner, { x: change, y: change * 9 / 16 }, bounds);
+  const grow = event.key === "End";
+  const resize = (box: PlayerBox, bounds: PlayerBounds) => {
+    const change = toLimit ? (grow ? -1 : 1) * bounds.width : -(direction ?? 0) * step;
+    return resizePlayerBox(box, keyboardCorner, { x: change, y: change * 9 / 16 }, bounds);
+  };
+  if (nativeWindow) {
+    const generation = gestureGeneration;
+    void getDesktopGeometry().then((geometry) => {
+      if (geometry) void placeDesktopBox(resize(geometry.box, geometry.bounds), geometry, generation);
+    });
+    return;
+  }
+  const measured = measure();
+  if (!measured) return;
+  layout.value = resize(layout.value ?? measured.box, measured.bounds);
 }
 
 function close() {
@@ -205,6 +342,7 @@ async function openOnYouTube() {
 
 watch([video, () => props.scope], async ([next, scope], [previous, previousScope]) => {
   const request = ++playRequest;
+  gestureGeneration++;
   if (scope !== previousScope) playback.clear();
   gesture = undefined;
   moving.value = false;
@@ -212,6 +350,9 @@ watch([video, () => props.scope], async ([next, scope], [previous, previousScope
   playerError.value = false;
   playerFrame.value = undefined;
   if (!next) return;
+  if (nativeWindow && props.resumeSeconds !== undefined) {
+    playback.update(next, { seconds: props.resumeSeconds, ended: false });
+  }
   if (!previous) opener = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
   void loadPlayer(next, request);
   await nextTick();
@@ -219,13 +360,15 @@ watch([video, () => props.scope], async ([next, scope], [previous, previousScope
   clampPosition();
   if (!previous) handle.value?.focus({ preventScroll: true });
 }, { immediate: true });
-watch(openError, clampPosition, { flush: "post" });
+watch(errorMessage, clampPosition, { flush: "post" });
 
 onMounted(() => {
   window.addEventListener("resize", clampPosition);
   window.addEventListener("message", savePlayerProgress);
 });
 onBeforeUnmount(() => {
+  disposed = true;
+  nextNativeBounds = undefined;
   playRequest++;
   window.removeEventListener("resize", clampPosition);
   window.removeEventListener("message", savePlayerProgress);
@@ -240,7 +383,7 @@ onBeforeUnmount(() => {
         id="team-chat-player"
         ref="panel"
         class="chat-video"
-        :class="{ 'chat-video--moving': moving }"
+        :class="{ 'chat-video--moving': moving, 'chat-video--native': nativeWindow }"
         :style="placement"
         aria-label="YouTube resim içinde resim oynatıcı"
         @keydown.esc.stop.prevent="close"
@@ -291,7 +434,7 @@ onBeforeUnmount(() => {
             {{ playerError ? "Oynatıcı başlatılamadı." : "Video açılıyor…" }}
           </div>
         </div>
-        <p v-if="openError" class="chat-video-error" role="status">YouTube tarayıcıda açılamadı.</p>
+        <p v-if="errorMessage" class="chat-video-error" role="status">{{ errorMessage }}</p>
         <span
           v-for="corner in corners"
           :key="corner"
@@ -301,7 +444,7 @@ onBeforeUnmount(() => {
           :role="corner === keyboardCorner ? 'slider' : undefined"
           :aria-label="corner === keyboardCorner ? 'Oynatıcı boyutu' : undefined"
           :aria-hidden="corner !== keyboardCorner ? 'true' : undefined"
-          :aria-valuenow="corner === keyboardCorner ? Math.round(layout?.width ?? defaultPlayerWidth) : undefined"
+          :aria-valuenow="corner === keyboardCorner ? Math.round(nativeWindow ? nativeWidth : layout?.width ?? defaultPlayerWidth) : undefined"
           :aria-valuemin="corner === keyboardCorner ? resizeLimits.min : undefined"
           :aria-valuemax="corner === keyboardCorner ? resizeLimits.max : undefined"
           title="Oynatıcı boyutunu değiştir"
@@ -338,6 +481,32 @@ onBeforeUnmount(() => {
   min-height: 40px;
   padding: 4px 5px;
   border-bottom: 1px solid var(--c-border);
+}
+.chat-video--native {
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border-radius: 0;
+  box-shadow: none;
+}
+.chat-video--native .chat-video-bar { flex: none; }
+.chat-video--native .chat-video-surface {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  place-items: center;
+  container-type: size;
+  background: #000;
+}
+.chat-video--native .chat-video-embed {
+  height: 100%;
+}
+@supports (width: 1cqh) {
+  .chat-video--native .chat-video-embed {
+    height: auto;
+    width: min(100%, calc(100cqh * 16 / 9));
+  }
 }
 .chat-video-handle {
   display: flex;
@@ -418,7 +587,7 @@ onBeforeUnmount(() => {
 }
 .chat-player-enter-from, .chat-player-leave-to { opacity: 0; transform: translateY(7px); }
 .chat-player-leave-active { pointer-events: none; }
-@media (max-width: 760px) { .chat-video { right: 16px; } }
+@media (max-width: 760px) { .chat-video:not(.chat-video--native) { right: 16px; } }
 @media (prefers-reduced-motion: reduce) {
   .chat-player-enter-active, .chat-player-leave-active { transition: none; }
   .chat-player-enter-from, .chat-player-leave-to { transform: none; }

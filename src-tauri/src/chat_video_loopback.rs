@@ -15,7 +15,7 @@ struct PlayerHost {
 static PLAYER_HOST: OnceCell<Arc<PlayerHost>> = OnceCell::const_new();
 const PLAYER_PROGRESS_SCRIPT: &str = include_str!("chat_video_progress.js");
 
-fn valid_video_id(id: &str) -> bool {
+pub(super) fn valid_video_id(id: &str) -> bool {
     id.len() == 11
         && id
             .bytes()
