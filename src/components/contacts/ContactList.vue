@@ -13,12 +13,20 @@
  * (ad ağırlığı 560 iken üründe 600'dü). Burada kalan `.row` çizgili düzen — bilinçli fark.
  */
 import { computed, onMounted, ref } from "vue";
+import { customerTypes, type CustomerType } from "../../kobidestekSales";
 import { teamUser } from "../../teamConnection";
 import { useStore } from "../../store";
 import ContactImportModal from "./ContactImportModal.vue";
 import Icon from "../Icon.vue";
 
 const store = useStore();
+const customerType = ref<CustomerType | "">("");
+const visibleContacts = computed(() => {
+  const selected = teamUser.value ? customerType.value : "";
+  return selected
+    ? store.contacts.filter((contact) => contact.sales_profile?.customer_types?.includes(selected))
+    : store.contacts;
+});
 const searchInput = ref<HTMLInputElement | null>(null);
 
 /** Kanal listesi `seo_core::contacts::CHANNELS` ile aynı sırada. */
@@ -33,7 +41,7 @@ const bugun = new Date().toISOString().slice(0, 10);
 const zamaniGelmis = (d: string | null) => !!d && d.slice(0, 10) <= bugun;
 
 const bekleyen = computed(
-  () => store.contacts.filter((c) => zamaniGelmis(c.next_step_at) && !c.archived).length,
+  () => visibleContacts.value.filter((c) => zamaniGelmis(c.next_step_at) && !c.archived).length,
 );
 
 function tarihMetni(c: { next_step_at: string | null }) {
@@ -71,7 +79,12 @@ function tarihMetni(c: { next_step_at: string | null }) {
       </button>
     </div>
 
-    <div class="filters">
+    <div class="filters contact-filters">
+      <select v-if="teamUser" v-model="customerType" class="filter sec" :class="{ on: customerType }"
+        aria-label="Müşteri türü">
+        <option value="">Tüm müşteri türleri</option>
+        <option v-for="(label, kind) in customerTypes" :key="kind" :value="kind">{{ label }}</option>
+      </select>
       <button
         class="filter"
         :class="{ on: store.contactArchived }"
@@ -118,9 +131,9 @@ function tarihMetni(c: { next_step_at: string | null }) {
     </div>
 
     <div class="rows om-scroll">
-      <template v-if="store.contacts.length">
+      <template v-if="visibleContacts.length">
         <div
-          v-for="c in store.contacts"
+          v-for="c in visibleContacts"
           :key="c.id"
           class="row"
           :class="{ sel: c.id === store.contact?.id, ars: c.archived }"
@@ -136,6 +149,9 @@ function tarihMetni(c: { next_step_at: string | null }) {
               <template v-if="c.event_count"> · {{ c.event_count }} temas</template>
               <template v-if="c.tags.length"> · {{ c.tags.join(", ") }}</template>
             </div>
+            <div v-if="c.sales_profile?.customer_types?.length" class="customer-types">
+              <span v-for="kind in c.sales_profile.customer_types" :key="kind" class="ars-rozet">{{ customerTypes[kind] }}</span>
+            </div>
           </div>
           <span
             v-if="c.next_step_at"
@@ -148,9 +164,13 @@ function tarihMetni(c: { next_step_at: string | null }) {
       </template>
 
       <!-- Boş liste dürüstçe ne yapılacağını söylüyor: CRM verisi sıfırdan üretiliyor. -->
-      <div v-else-if="!store.contactsBusy" class="empty">
+      <div v-else-if="store.contactsBusy" class="empty" role="status">
+        Müşteriler yükleniyor…
+      </div>
+      <div v-else class="empty">
         <Icon name="users" :size="30" :stroke-width="1.6" style="margin-bottom: 10px" />
-        <div v-if="store.contactSearch">Aramaya uyan kişi yok</div>
+        <div v-if="customerType || store.contactChannel || store.contactTag">Filtrelere uyan kişi yok</div>
+        <div v-else-if="store.contactSearch">Aramaya uyan kişi yok</div>
         <template v-else>
           <div>Henüz kişi eklenmemiş</div>
           <p class="e-alt">
@@ -203,6 +223,14 @@ function tarihMetni(c: { next_step_at: string | null }) {
   color: #fff;
   opacity: 0.9;
 }
+.contact-filters { flex-wrap: wrap; }
+.customer-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.customer-types .ars-rozet { margin-left: 0; }
 .filter.bilgi {
   cursor: default;
   background: transparent;

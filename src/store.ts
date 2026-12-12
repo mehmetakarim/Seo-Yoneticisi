@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { api } from "./api";
-import { flushTeamContacts, teamContactProgress, teamContactSource } from "./teamContacts";
+import { flushTeamContacts, teamContacts, teamContactProgress, teamContactSource } from "./teamContacts";
 import { teamAccessIssue, teamProject, teamReachable, teamRestoring, teamSession, teamUser, teamWorkspace } from "./teamConnection";
 import { getTeamProduct, listTeamProducts, prepareTeamCatalogLine, publishLatestTeamCatalog, readOnlineTeamCatalogRevision,
   teamCatalogScope } from "./teamCatalog";
@@ -59,6 +59,17 @@ import { acceptTodayConflict, flushTeamToday, loadTeamTodayInputs, queueTodayDec
 import type { ItemRef } from "./types";
 
 type Theme = "light" | "dark";
+const contactRefreshes = new Map<number, Promise<Contact[]>>();
+const quoteRefreshes = new Map<string, Promise<Quote[]>>();
+
+function shareRefresh<K, T>(requests: Map<K, Promise<T>>, scope: K, refresh: () => Promise<T>) {
+  const existing = requests.get(scope);
+  if (existing) return existing;
+  const task = refresh().finally(() => requests.delete(scope));
+  requests.set(scope, task);
+  return task;
+}
+
 let contactsRequest = 0;
 let contactRequest = 0;
 let quotesRequest = 0;
@@ -2030,7 +2041,16 @@ export const useStore = defineStore("app", {
           return;
         }
         const status = this.quoteStatusFilter;
-        const quotes = central ? await teamQuotes.list() : await api.listQuotes(status);
+        const quotes = central ? await teamQuotes.list(true) : await api.listQuotes(status);
+        if (central) {
+          void shareRefresh(quoteRefreshes, quoteSource(), () => teamQuotes.list()).then((fresh) => {
+            if (request !== quotesRequest) return;
+            this.quotes = status ? fresh.filter((q) => q.status === status) : fresh;
+            this.quoteSummary = summarizeTeamQuotes(fresh);
+          }).catch((error) => {
+            if (request === quotesRequest && !quotes.length) this.toast(String(error), "error");
+          });
+        }
         const summary = central ? summarizeTeamQuotes(quotes) : await api.quoteSummary();
         if (request !== quotesRequest) return;
         this.quotes = central && status ? quotes.filter((q) => q.status === status) : quotes;
@@ -2090,15 +2110,18 @@ export const useStore = defineStore("app", {
           const valid = new Date(now);
           valid.setDate(valid.getDate() + defaults.valid_days);
           const id = crypto.randomUUID();
-          await teamQuotes.save({
+          const source = quoteSource();
+          const request = ++quoteRequest;
+          const draft = await teamQuotes.save({
             id, no: `T-${now.getFullYear()}-${id.replace(/-/g, "").slice(0, 12).toUpperCase()}`,
             contact_id: null, contact_name: "", currency, status: "draft", status_label: "Taslak",
             fx_rate: null, fx_date: null, valid_until: valid.toISOString().slice(0, 10), note: "",
             close_reason: "", created_at: now.toISOString(), sent_at: null, items: [], subtotal: 0,
             taxes: [], tax_total: 0, grand_total: 0, margin: null, version_count: 0,
-          }, null);
-          await this.loadQuotes();
-          await this.openQuote(id);
+          }, null, true);
+          if (source !== quoteSource()) return null;
+          if (request === quoteRequest) this.quote = draft;
+          void this.loadQuotes();
           return id;
         }
         const id = await api.createQuote(contactId, currency);
@@ -2112,7 +2135,7 @@ export const useStore = defineStore("app", {
     },
 
     async saveQuote(q: Omit<Parameters<typeof api.saveQuote>[0], "id" | "contactId"> & {
-      id: Quote["id"]; contactId: ContactId | null; contactName?: string;
+      id: Quote["id"]; contactId: ContactId | null; contactName?: string; salesContext?: Quote["sales_context"];
     }) {
       const request = quoteRequest;
       const source = quoteSource();
@@ -2128,6 +2151,7 @@ export const useStore = defineStore("app", {
             contact_name: q.contactName ?? (quote.contact_id === q.contactId ? quote.contact_name : ""),
             currency: q.currency, fx_rate: q.fxRate, fx_date: q.fxDate,
             valid_until: q.validUntil, note: q.note,
+            ...(q.salesContext === undefined ? {} : { sales_context: q.salesContext }),
           }, quote.revision);
         } else {
           const { contactName: _, ...draft } = q;
@@ -2334,16 +2358,31 @@ export const useStore = defineStore("app", {
       this.closeContact();
     },
 
-    async loadContacts() {
+    async loadContacts(refresh = true) {
       const request = ++contactsRequest;
-      this.contactsBusy = true;
-      try {
-        const rows = await api.listContacts(this.contactSearch, this.contactArchived, this.contactChannel, this.contactTag);
-        if (request !== contactsRequest) return;
-        const tags = await api.listContactTags();
+      const central = !!teamUser.value;
+      const filter = [this.contactSearch, this.contactArchived, this.contactChannel, this.contactTag] as const;
+      const read = () => Promise.all([api.listContacts(...filter, central), api.listContactTags()]);
+      const apply = ([rows, tags]: Awaited<ReturnType<typeof read>>) => {
         if (request !== contactsRequest) return;
         this.contacts = rows;
         this.contactTags = tags;
+      };
+      this.contactsBusy = true;
+      try {
+        apply(await read());
+        if (central && refresh && request === contactsRequest) {
+          void shareRefresh(contactRefreshes, teamContactSource(), () => teamContacts.list("", true, "", ""))
+            .then(() => {
+              if (request === contactsRequest) return read().then(apply);
+            }).catch((error) => {
+              if (request === contactsRequest && !this.contacts.length) this.toast(String(error), "error");
+            });
+        } else if (central && !refresh) {
+          void contactRefreshes.get(teamContactSource())?.then(() => {
+            if (request === contactsRequest) return read().then(apply);
+          }).catch(() => {});
+        }
       } catch (e) {
         if (request === contactsRequest) this.toast(String(e), "error");
       } finally {
@@ -2353,23 +2392,39 @@ export const useStore = defineStore("app", {
 
     setContactSearch(v: string) {
       this.contactSearch = v;
-      void this.loadContacts();
+      void this.loadContacts(false);
     },
 
     async openContact(id: ContactId, canRefresh?: () => boolean) {
       const request = canRefresh ? contactRequest : ++contactRequest;
-      try {
-        const [contact, events, products] = await Promise.all([
-          api.getContact(id), api.getContactEvents(id), api.getContactProducts(id),
-        ]);
-        if (request !== contactRequest) return;
-        if (canRefresh && (this.contact?.id !== id || !canRefresh()
-          || (contact.revision ?? 0) < (this.contact.revision ?? 0))) return;
+      const current = () => request === contactRequest && (!canRefresh || (this.contact?.id === id && canRefresh()));
+      const read = (cachedOnly: boolean) => Promise.all([
+        api.getContact(id, cachedOnly), api.getContactEvents(id, cachedOnly), api.getContactProducts(id, cachedOnly),
+      ]);
+      const apply = ([contact, events, products]: Awaited<ReturnType<typeof read>>) => {
+        if (!current() || (this.contact?.id === id && (contact.revision ?? 0) < (this.contact.revision ?? 0))) return;
         this.contact = contact;
         this.contactEvents = events;
         this.contactProducts = products;
+      };
+      try {
+        if (typeof id === "string" && !canRefresh) {
+          const cached = await read(true).catch(() => null);
+          if (!current()) return;
+          if (cached) {
+            apply(cached);
+            void read(false).then(([contact, events, products]) => {
+              if (!current() || this.contact?.id !== id
+                || (contact.revision ?? 0) < (this.contact.revision ?? 0)) return;
+              this.contactEvents = events;
+              this.contactProducts = products;
+            }).catch(() => {});
+            return;
+          }
+        }
+        apply(await read(false));
       } catch (e) {
-        if (request === contactRequest && !canRefresh) this.toast(String(e), "error");
+        if (current() && !canRefresh) this.toast(String(e), "error");
       }
     },
 

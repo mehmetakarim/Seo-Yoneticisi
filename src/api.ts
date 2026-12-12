@@ -292,18 +292,18 @@ export const api = {
 
   // --- CRM ince dilim (Faz C) ---
   // ⚠️ Kişisel veri. Bu uçlardan gelen hiçbir alan asistan bağlamına konmuyor.
-  listContacts: (search: string, includeArchived: boolean, channel: string, tag: string) =>
-    teamUser.value ? teamContacts.list(search, includeArchived, channel, tag)
+  listContacts: (search: string, includeArchived: boolean, channel: string, tag: string, cachedOnly = false) =>
+    teamUser.value ? teamContacts.list(search, includeArchived, channel, tag, cachedOnly)
       : invoke<Contact[]>("list_contacts", { search, includeArchived, channel, tag }),
   listLocalContacts: () => invoke<Contact[]>("list_contacts", { search: "", includeArchived: false, channel: "", tag: "" }),
-  getContact: (id: ContactId) =>
-    teamUser.value ? teamContacts.get(id) : invoke<Contact>("get_contact", { id }),
+  getContact: (id: ContactId, cachedOnly = false) =>
+    teamUser.value ? teamContacts.get(id, cachedOnly) : invoke<Contact>("get_contact", { id }),
   saveContact: ({ revision, ...draft }: ContactDraft) =>
     teamUser.value ? teamContacts.save({ ...draft, revision }) : invoke<ContactId>("save_contact", draft),
   archiveContact: (id: ContactId, archived: boolean, revision?: number) =>
     teamUser.value ? teamContacts.archive(id, archived, revision) : invoke<void>("archive_contact", { id, archived }),
-  getContactEvents: (contactId: ContactId) =>
-    teamUser.value ? teamContacts.events(contactId) : invoke<ContactEvent[]>("get_contact_events", { contactId }),
+  getContactEvents: (contactId: ContactId, cachedOnly = false) =>
+    teamUser.value ? teamContacts.events(contactId, cachedOnly) : invoke<ContactEvent[]>("get_contact_events", { contactId }),
   addContactEvent: (
     contactId: ContactId, kind: string, note: string, nextStepAt: string | null,
     nextStepNote: string | null, revision?: number,
@@ -315,8 +315,8 @@ export const api = {
   setContactTags: (contactId: ContactId, tags: string[], revision?: number) =>
     teamUser.value ? teamContacts.act(contactId, revision, "tags", { tags })
       : invoke<void>("set_contact_tags", { contactId, tags }),
-  getContactProducts: (contactId: ContactId) =>
-    teamUser.value ? teamContacts.products(contactId) : invoke<ContactProduct[]>("get_contact_products", { contactId }),
+  getContactProducts: (contactId: ContactId, cachedOnly = false) =>
+    teamUser.value ? teamContacts.products(contactId, cachedOnly) : invoke<ContactProduct[]>("get_contact_products", { contactId }),
   contactsOfProduct: (sku: string) =>
     teamUser.value ? teamContacts.contactsOfProduct(sku) : invoke<ContactProduct[]>("contacts_of_product", { sku }),
   linkContactProduct: (contactId: ContactId, sku: string, revision?: number) =>

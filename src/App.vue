@@ -339,6 +339,8 @@ watch([teamGscMode, teamMeasurementScope], () => {
 let checkingConnection = false;
 let checkAgain = false;
 let nextCatalogCheck = 0;
+let nextCrmCheck = 0;
+
 async function checkTeamConnection(force = false) {
   if (!startupReady.value || !teamUser.value) return;
   if (checkingConnection) {
@@ -396,6 +398,9 @@ async function checkTeamConnection(force = false) {
           pageKind ? flushTeamStorePages().then(() => store.loadStorePages(pageKind)) : undefined,
         ]);
       }
+    } else if ((store.page === "contacts" || store.page === "quotes") && Date.now() >= nextCrmCheck) {
+      nextCrmCheck = Date.now() + 60_000;
+      await refreshTeamScreen();
     } else if (store.page === "products" && Date.now() >= nextCatalogCheck) {
       nextCatalogCheck = Date.now() + 60_000;
       await store.refreshOpenCatalog().catch(console.warn);

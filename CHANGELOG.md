@@ -13,6 +13,12 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.22.12
+
+- **Kişiler ve Teklifler daha hızlı açılıyor.** Daha önce eşitlenen kayıtlar cihazdan gösterilir. Liste eşitlemesi arka planda sürer.
+- **Yeni teklif ve müşteri araması.** Taslak cihazda kaydedilir kaydedilmez açılır. Müşterileri ad veya firma yazarak bulun.
+- **Müşteri türleri.** Kişiler listesinde Bayi, Kurumsal ve Bireysel etiketlerini görün ve türe göre filtreleyin.
+
 ## v0.22.11
 
 - **YouTube mini oynatıcı her zaman üstte.** Inside Manager'ı küçülttüğünüzde veya başka bir uygulamaya geçtiğinizde video ayrı bir pencerede oynamaya devam eder. Pencereyi taşıyabilir ve dört köşeden boyutlandırabilirsiniz.

@@ -4,8 +4,9 @@ import { teamAccessIssue, teamClient, teamProject, teamReachable, teamSession, t
 import { teamContactProgress } from "./teamContacts";
 import { sortQuotesByActivity } from "./quoteOrder";
 import type { Quote, QuoteItem, QuoteSummary } from "./types";
+import { canWriteWorkspace } from "./salesWorkspaceAccess";
 
-const columns = "id,no,contact_id,status,currency,fx_rate,fx_date,valid_until,note,close_reason,created_at,sent_at,revision,updated_at,team_contacts(name),team_quote_items(id,sku,name,qty,unit_price,tax_rate,cost,sort),team_quote_versions(count)";
+const columns = "*,team_contacts(name),team_quote_items(id,sku,name,qty,unit_price,tax_rate,cost,sort),team_quote_versions(count)";
 type QuoteRow = Omit<Quote, "contact_name" | "items" | "version_count"> & {
   updated_at: string;
   team_contacts: { name: string } | null;
@@ -31,7 +32,7 @@ export type TeamQuoteConflict = {
   remoteState: "ready" | "offline" | "missing" | "unavailable";
 };
 export type TeamQuoteConflictArchive = { id: string; saved_at: string | null; local: Quote; remote: Quote | null };
-export type TeamQuoteConflictField = "number" | "customer" | "pricing" | "validity" | "note";
+export type TeamQuoteConflictField = "number" | "customer" | "pricing" | "validity" | "note" | "sales_context";
 export type TeamQuoteConflictRetry = { quote: Quote; sync: "synced" | "pending" | "conflict" };
 type QuoteLifecycleAction = "revise" | "trash" | "restore";
 type QuoteTrashMarker = { quote_id: string; revision: number; trashed: boolean };
@@ -85,7 +86,7 @@ function quoteMembership(client: NonNullable<Context["client"]>, workspace: stri
   return query.maybeSingle();
 }
 
-const canEditRole = (role: string | null | undefined) => role === "owner" || role === "editor";
+const canEditRole = canWriteWorkspace;
 
 function unpackQuote({ team_contacts, team_quote_items, team_quote_versions, ...quote }: QuoteRow) {
   return {
@@ -212,6 +213,8 @@ export function quoteConflictFields(local: Quote, remote: Quote): TeamQuoteConfl
   if (JSON.stringify(comparablePricing(local)) !== JSON.stringify(comparablePricing(remote))) changed.push("pricing");
   if (local.valid_until !== remote.valid_until) changed.push("validity");
   if (local.note !== remote.note) changed.push("note");
+  if ((local.sales_context?.source ?? "") !== (remote.sales_context?.source ?? "")
+    || (local.sales_context?.segment ?? "") !== (remote.sales_context?.segment ?? "")) changed.push("sales_context");
   return changed;
 }
 
@@ -233,6 +236,7 @@ async function reapplyConflict(review: TeamQuoteConflict, fields: readonly TeamQ
     ...(fields.includes("pricing") ? pricingFields(local) : {}),
     ...(fields.includes("validity") ? { valid_until: local.valid_until } : {}),
     ...(fields.includes("note") ? { note: local.note } : {}),
+    ...(fields.includes("sales_context") ? { sales_context: local.sales_context } : {}),
   };
   validateDraft(draft);
   const retry = await quoteOperation(ctx, draft, remote.revision);
@@ -258,7 +262,7 @@ async function reapplyConflict(review: TeamQuoteConflict, fields: readonly TeamQ
   return { quote: retry.contact, sync: operation.conflict ? "conflict" : "pending" };
 }
 
-async function overlay(ctx: Context, quotes: Quote[], offline: boolean) {
+async function overlay(ctx: Context, quotes: Quote[], offline: boolean, cachedOnly = false) {
   const operations = await pending(ctx.scope);
   const rows = new Map(quotes.map((quote) => [quote.id, quote]));
   const trashState = await cache<QuoteTrashMarker[] | null>(ctx.scope, { action: "read", key: trashCacheKey });
@@ -273,7 +277,7 @@ async function overlay(ctx: Context, quotes: Quote[], offline: boolean) {
   for (const id of hidden) if (!conflicted.has(id)) rows.delete(id);
   const canEdit = await cache<boolean>(ctx.scope, { action: "read", key: "can-edit" });
   assertQuoteScope(ctx);
-  teamQuotesOffline.value = offline;
+  if (!cachedOnly) teamQuotesOffline.value = offline;
   teamQuoteCanEdit.value = !!canEdit;
   reportQueue(operations);
   return sortQuotesByActivity([...rows.values()]);
@@ -326,11 +330,11 @@ export function flushTeamQuotes(): Promise<void> {
   return flushing;
 }
 
-async function list(): Promise<Quote[]> {
+async function list(cachedOnly = false): Promise<Quote[]> {
   const ctx = context();
   const { workspace, scope, client } = ctx;
   assertQuoteScope(ctx);
-  if (client) {
+  if (!cachedOnly && client) {
     const trashMarkers = refreshTrashMarkers(ctx).catch(() => {});
     const rows: QuoteRow[] = [];
     const pageSize = 200;
@@ -359,7 +363,7 @@ async function list(): Promise<Quote[]> {
     }
   }
   const quotes = await cache<Quote[] | null>(scope, { action: "read", key: "quotes" });
-  return overlay(ctx, quotes ?? [], true);
+  return overlay(ctx, quotes ?? [], true, cachedOnly);
 }
 
 const historyDenied = "Bu çalışma alanının teklif geçmişine erişilemiyor. Ekip oturumunuzu kontrol edin.";
@@ -579,15 +583,16 @@ export const teamQuotes = {
   remove: (quote: Quote) => updateLifecycle(quote, "trash"),
   restore: (quote: TeamTrashedQuote) => updateLifecycle(quote, "restore"),
   async get(id: string) {
-    const quote = (await list()).find((item) => item.id === id);
+    const quote = (await list(true)).find((item) => item.id === id)
+      ?? (await list()).find((item) => item.id === id);
     if (!quote) throw new Error("Teklif bu çalışma alanında bulunamadı.");
     return quote;
   },
-  async save(quote: Quote, expectedRevision: number | null) {
+  async save(quote: Quote, expectedRevision: number | null, background = false) {
     if (teamQuoteSaving.value) throw new Error("Teklif için devam eden kaydın tamamlanmasını bekleyin.");
     teamQuoteSaving.value = true;
     try {
-      return await queueQuote(quote, expectedRevision);
+      return await queueQuote(quote, expectedRevision, background);
     } finally {
       teamQuoteSaving.value = false;
     }
@@ -626,13 +631,14 @@ async function quoteOperation(ctx: Context, quote: Quote, expectedRevision: numb
   return {
     id, contact: saved, payload: {
       target_workspace: ctx.workspace, operation_id: id, target_quote: saved.id,
-      expected_revision: expectedRevision, fields: { no, contact_id, currency, fx_rate, fx_date, valid_until, note },
+      expected_revision: expectedRevision, fields: { no, contact_id, currency, fx_rate, fx_date, valid_until, note,
+        ...(saved.sales_context === undefined ? {} : { sales_context: saved.sales_context }) },
       items: draftItems(saved.items),
     },
   };
 }
 
-async function queueQuote(quote: Quote, expectedRevision: number | null) {
+async function queueQuote(quote: Quote, expectedRevision: number | null, background: boolean) {
   const ctx = context();
   validateDraft(quote);
   if (!(await cache<boolean>(ctx.scope, { action: "read", key: "can-edit" }))) {
@@ -645,6 +651,10 @@ async function queueQuote(quote: Quote, expectedRevision: number | null) {
   }
   const operation = await quoteOperation(ctx, quote, expectedRevision);
   await cache(ctx.scope, { action: "queue", ...operation });
-  if (ctx.scope === currentScope()) await flushTeamQuotes();
+  if (ctx.scope === currentScope()) {
+    const flush = flushTeamQuotes();
+    if (background) void flush.catch(console.warn);
+    else await flush;
+  }
   return operation.contact;
 }

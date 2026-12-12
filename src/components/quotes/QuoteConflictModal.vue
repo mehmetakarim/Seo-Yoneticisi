@@ -110,6 +110,7 @@ const fieldLabels: Record<TeamQuoteConflictField, string> = {
   customer: "Müşteri",
   pricing: "Para birimi, kur ve kalemler",
   validity: "Geçerlilik",
+  sales_context: "Teklif kaynağı ve segmenti",
   note: "Not",
 };
 const changedFields = computed(() => {

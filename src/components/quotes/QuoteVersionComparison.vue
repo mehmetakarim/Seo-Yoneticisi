@@ -25,6 +25,8 @@ const facts: { label: string; get: (quote: Quote) => string }[] = [
   { label: "Kur", get: (quote) => quote.fx_rate == null ? "—" : numberFormat.format(quote.fx_rate) },
   { label: "Kur tarihi", get: (quote) => date(quote.fx_date) },
   { label: "Geçerlilik", get: (quote) => date(quote.valid_until) },
+  { label: "Teklif kaynağı", get: (quote) => quote.sales_context?.source ?? "" },
+  { label: "Ürün segmenti", get: (quote) => quote.sales_context?.segment ?? "" },
   { label: "Kalem sayısı", get: (quote) => numberFormat.format(quote.items.length) },
   { label: "Genel toplam", get: (quote) => price(quote.grand_total, quote.currency) },
   { label: "Not", get: (quote) => quote.note },

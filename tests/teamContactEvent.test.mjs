@@ -175,6 +175,34 @@ function fixture(t) {
   return { values, operations, remote, events, attempted, products, resolutionCalls };
 }
 
+test("cached contact details render without any Supabase reads while online", async (t) => {
+  const { values, remote } = fixture(t);
+  let remoteReads = 0;
+  remote.beforeRead = () => { remoteReads++; };
+  values.set(eventKey, [{ id: "cached", at: "2026-12-01T08:00:00Z", kind: "call", note: "Yerel" }]);
+  const [contact, events, products] = await Promise.all([
+    teamContacts.get(contactId, true),
+    teamContacts.events(contactId, true),
+    teamContacts.products(contactId, true),
+  ]);
+  assert.equal(contact.id, contactId);
+  assert.equal(events[0].note, "Yerel");
+  assert.deepEqual(products, []);
+  assert.equal(remoteReads, 0);
+});
+
+test("queues the editable sales profile and retains the original customer metadata offline", async (t) => {
+  const { values, operations } = fixture(t);
+  const legacy = { id: "42", created_at: null, is_active: true };
+  values.get(`contact:${contactId}`).kobidestek_legacy = legacy;
+  const profile = { address: "Örnek", country_code: "TR", customer_types: ["corporate"] };
+  await teamContacts.save({ id: contactId, revision: 1, name: "Örnek kişi", company: "", email: "",
+    phone: "", channel: "", note: "", nextStepAt: null, nextStepNote: "", sales_profile: profile });
+  assert.deepEqual(operations[0].payload.fields.sales_profile, profile);
+  assert.deepEqual((await teamContacts.get(contactId)).kobidestek_legacy, legacy);
+  assert.equal(Object.hasOwn(operations[0].payload.fields, "kobidestek_legacy"), false);
+});
+
 const fields = { kind: "call", note: "Fiyat görüşüldü", next_step_at: "2026-12-01", next_step_note: "Teklifi takip et" };
 
 test("queues a contact event offline and retries the same timestamp and id after an uncertain result", async (t) => {

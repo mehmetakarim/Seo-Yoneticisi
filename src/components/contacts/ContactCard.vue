@@ -11,8 +11,9 @@
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { useStore } from "../../store";
 import { api } from "../../api";
-import { contactSync, teamContactConflictHistory, teamContactProgress, teamContactSource, type TeamContactConflictArchive } from "../../teamContacts";
+import { canEditNewSalesProfile, contactSync, teamContactConflictHistory, teamContactProgress, teamContactSource, type TeamContactConflictArchive } from "../../teamContacts";
 import { teamAccessIssue, teamProject, teamUser, teamWorkspace } from "../../teamConnection";
+import { customerTypes, type CustomerType } from "../../kobidestekSales";
 import { searchTeamCatalog } from "../../teamCatalog";
 import type { CatalogMatch, Contact, Quote } from "../../types";
 import Icon from "../Icon.vue";
@@ -62,6 +63,7 @@ function bos() {
     note: "",
     nextStepAt: "",
     nextStepNote: "",
+    profile: { first_name: "", last_name: "", address: "", country_code: "", postal_code: "", customer_types: [] as CustomerType[] },
   };
 }
 
@@ -69,6 +71,7 @@ function contactForm(c: Contact | null | undefined) {
   return c ? {
     name: c.name, company: c.company, email: c.email, phone: c.phone, channel: c.channel,
     note: c.note, nextStepAt: c.next_step_at?.slice(0, 10) ?? "", nextStepNote: c.next_step_note,
+    profile: { ...bos().profile, ...c.sales_profile },
   } : bos();
 }
 
@@ -81,6 +84,16 @@ watch(() => store.contact?.id, () => {
 });
 
 const yeni = computed(() => !store.contact);
+const newSalesProfileAvailable = ref(false);
+watch([yeni, teamProject, teamUser, teamWorkspace, teamAccessIssue], async ([isNew, , user, workspace, issue], _, onCleanup) => {
+  newSalesProfileAvailable.value = false;
+  if (!isNew || !user || !workspace || issue) return;
+  let current = true;
+  onCleanup(() => { current = false; });
+  const available = await canEditNewSalesProfile().catch(() => false);
+  if (current) newSalesProfileAvailable.value = available;
+}, { immediate: true });
+const showSalesProfile = computed(() => store.contact?.sales_profile !== undefined || (yeni.value && newSalesProfileAvailable.value));
 const kaydedilebilir = computed(() => f.value.name.trim().length > 0);
 const savingContact = ref(false);
 const hasConflict = ref(false);
@@ -167,6 +180,7 @@ async function kaydet() {
     note: f.value.note,
     nextStepAt: f.value.nextStepAt || null,
     nextStepNote: f.value.nextStepNote,
+    sales_profile: showSalesProfile.value ? f.value.profile : undefined,
     });
   } finally {
     savingContact.value = false;
@@ -354,6 +368,21 @@ const tarih = (s: string) => s.slice(0, 10).split("-").reverse().join(".");
         </select>
       </label>
     </div>
+
+    <div v-if="showSalesProfile" class="grid">
+      <label>Ad <input v-model="f.profile.first_name" class="fx" /></label>
+      <label>Soyad <input v-model="f.profile.last_name" class="fx" /></label>
+      <label>Adres <textarea v-model="f.profile.address" class="fx" rows="2"></textarea></label>
+      <label>Ülke kodu <input v-model="f.profile.country_code" class="fx" /></label>
+      <label>Posta kodu <input v-model="f.profile.postal_code" class="fx" /></label>
+      <fieldset>
+        <legend>Müşteri türü</legend>
+        <label v-for="(label, key) in customerTypes" :key="key">
+          <input v-model="f.profile.customer_types" type="checkbox" :value="key" /> {{ label }}
+        </label>
+      </fieldset>
+    </div>
+    <p v-if="store.contact?.kobidestek_legacy" class="hint">KOBİ Destek müşteri kaydı {{ store.contact.kobidestek_legacy.id }}</p>
 
     <!-- Fazın kalbi: bu tarih Bugün kuyruğunu besliyor. -->
     <div class="adim">

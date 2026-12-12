@@ -652,6 +652,8 @@ export interface Contact {
   next_step_note: string;
   archived: boolean;
   event_count: number;
+  sales_profile?: import("./kobidestekSales").SalesProfile;
+  kobidestek_legacy?: import("./kobidestekSales").LegacyCustomer | null;
   /** İlgi etiketleri — tek sorguda geliyor, satır başına ek istek yok. */
   tags: string[];
 }
@@ -761,6 +763,8 @@ export interface Quote {
   margin: Margin | null;
   version_count: number;
   revision?: number;
+  sales_context?: import("./kobidestekSales").SalesContext;
+  kobidestek_legacy?: import("./kobidestekSales").LegacyQuote | null;
 }
 
 /** Müşteriye giden belge — iki biçim birden (mail'e yapıştırma için). */

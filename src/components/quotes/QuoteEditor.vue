@@ -33,10 +33,14 @@ watch([teamUser, teamWorkspace], async ([user, workspace], _, onCleanup) => {
   quoteContacts.value = [];
   if (user && !workspace) return;
   try {
-    const contacts = user ? await api.listContacts("", false, "", "") : await api.listLocalContacts();
+    const contacts = user ? await api.listContacts("", false, "", "", true) : await api.listLocalContacts();
     if (!canceled) quoteContacts.value = contacts;
+    if (user && !contacts.length && !canceled) {
+      const initial = await api.listContacts("", false, "", "");
+      if (!canceled) quoteContacts.value = initial;
+    }
   } catch (error) {
-    store.toast(String(error), "error");
+    if (!canceled) store.toast(String(error), "error");
   }
 }, { immediate: true });
 const q = computed(() => store.quote);
@@ -76,6 +80,8 @@ function formdan(v: Quote | null) {
     fxRate: v?.fx_rate ? String(v.fx_rate) : "",
     validUntil: v?.valid_until?.slice(0, 10) ?? "",
     note: v?.note ?? "",
+    source: v?.sales_context?.source ?? "",
+    segment: v?.sales_context?.segment ?? "",
   };
 }
 
@@ -96,6 +102,7 @@ watch(
       contactId: keepEdit("contactId"), currency,
       fxRate: currency === f.value.currency ? keepEdit("fxRate") : incoming.fxRate,
       validUntil: keepEdit("validUntil"), note: keepEdit("note"),
+      source: keepEdit("source"), segment: keepEdit("segment"),
     };
   },
   { immediate: true },
@@ -144,6 +151,53 @@ const yazilanKur = computed(() => {
   return Number.isFinite(rate) && rate > 0 ? rate : null;
 });
 const gecersizKur = computed(() => f.value.currency === "USD" && Boolean(f.value.fxRate.trim()) && yazilanKur.value === null);
+const customerSearch = ref("");
+const customerOpen = ref(false);
+const customerIndex = ref(0);
+const customerLabel = computed(() => {
+  const selected = quoteContacts.value.find((contact) => contact.id === f.value.contactId);
+  if (selected) return [selected.name, selected.company].filter(Boolean).join(" · ");
+  return f.value.contactId === q.value?.contact_id ? q.value?.contact_name ?? "" : "";
+});
+const customerMatches = computed(() => {
+  const terms = customerSearch.value.toLocaleLowerCase("tr").trim().split(/\s+/);
+  if (!terms[0]) return [];
+  return quoteContacts.value.filter((contact) => {
+    const label = `${contact.name} ${contact.company}`.toLocaleLowerCase("tr");
+    return terms.every((term) => label.includes(term));
+  }).slice(0, 12);
+});
+watch(() => q.value?.id, closeCustomerSearch);
+
+function closeCustomerSearch() {
+  customerOpen.value = false;
+  customerSearch.value = "";
+  customerIndex.value = 0;
+}
+
+function chooseCustomer(id: ContactId | null) {
+  f.value.contactId = id;
+  closeCustomerSearch();
+}
+
+function navigateCustomers(event: KeyboardEvent) {
+  if (!customerOpen.value) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closeCustomerSearch();
+  } else if (customerMatches.value.length) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      const match = customerMatches.value[customerIndex.value];
+      if (match) chooseCustomer(match.id);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      customerIndex.value = Math.max(0, Math.min(customerMatches.value.length - 1, customerIndex.value + step));
+    }
+  }
+}
+
 const paraBirimiDegisti = computed(() => Boolean(q.value && f.value.currency !== q.value.currency));
 const urunKurIstiyor = computed(() => {
   const currency = urunSecimi.value?.currency_abbr?.trim().toUpperCase();
@@ -173,6 +227,7 @@ async function kaydet() {
     ...teklifFiyati(v),
     validUntil: f.value.validUntil || null,
     note: f.value.note,
+    salesContext: v.sales_context === undefined ? undefined : { source: f.value.source.trim(), segment: f.value.segment.trim() },
   });
   if (saved && q.value?.id === v.id && JSON.stringify(f.value) === form) f.value = formdan(q.value);
 }
@@ -566,18 +621,32 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
     />
 
     <div class="grid">
-      <label>
-        Müşteri
-        <select v-model="f.contactId" class="fx" :disabled="locked">
-          <option :value="null">— seçilmedi —</option>
-          <option v-if="central && q.contact_id && !quoteContacts.some((c) => c.id === q?.contact_id)" :value="q.contact_id">
-            {{ q.contact_name }}
-          </option>
-          <option v-for="c in quoteContacts" :key="c.id" :value="c.id">
-            {{ c.name }}<template v-if="c.company"> · {{ c.company }}</template>
-          </option>
-        </select>
-      </label>
+      <div class="customer-picker">
+        <label for="quote-customer-search">Müşteri</label>
+        <div class="customer-input">
+          <input id="quote-customer-search" class="fx" role="combobox" autocomplete="off"
+            aria-autocomplete="list" aria-controls="quote-customer-results"
+            :aria-expanded="customerOpen && !!customerSearch.trim()"
+            :aria-activedescendant="customerOpen && customerMatches[customerIndex] ? `quote-customer-${customerIndex}` : undefined"
+            :value="customerOpen ? customerSearch : customerLabel" :disabled="locked"
+            placeholder="Ad veya firma ara"
+            @focus="customerOpen = true" @blur="closeCustomerSearch"
+            @input="customerSearch = ($event.target as HTMLInputElement).value; customerIndex = 0; customerOpen = true"
+            @keydown="navigateCustomers" />
+          <button v-if="f.contactId !== null && !locked" type="button" class="ghost"
+            aria-label="Müşteri seçimini kaldır" @click="chooseCustomer(null)">×</button>
+        </div>
+        <div v-if="customerOpen && customerSearch.trim()" class="customer-results">
+          <div id="quote-customer-results" role="listbox" aria-label="Eşleşen müşteriler">
+            <div v-for="(contact, index) in customerMatches" :id="`quote-customer-${index}`" :key="contact.id"
+              role="option" :aria-selected="index === customerIndex" :class="{ active: index === customerIndex }"
+              @mousedown.prevent @click="chooseCustomer(contact.id)">
+              <b>{{ contact.name }}</b><small v-if="contact.company">{{ contact.company }}</small>
+            </div>
+          </div>
+          <p v-if="!customerMatches.length" role="status">Eşleşen müşteri yok.</p>
+        </div>
+      </div>
       <label>
         Para birimi
         <select
@@ -784,6 +853,19 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
       Marj %10'un altında. Katalogda 31 ürün bu aralıkta — fiyatı bilerek mi verdiniz?
     </p>
 
+    <div v-if="q.sales_context !== undefined" class="tam">
+      <label>Teklif kaynağı <input v-model="f.source" class="fx" :readonly="locked" /></label>
+      <label>Ürün segmenti <input v-model="f.segment" class="fx" :readonly="locked" /></label>
+    </div>
+    <details v-if="q.kobidestek_legacy" class="tam">
+      <summary>KOBİ Destek teklif kaydı</summary>
+      <p>Özgün numara {{ q.kobidestek_legacy.original_no }} · Kayıt {{ q.kobidestek_legacy.id }}</p>
+      <ul v-if="q.kobidestek_legacy.items?.length">
+        <li v-for="line in q.kobidestek_legacy.items" :key="line.id">
+          {{ line.product }} · Adet {{ line.amount ?? "—" }} · Eski birim fiyat {{ line.price }} · Eski birim kârlılık {{ line.profitability }}
+        </li>
+      </ul>
+    </details>
     <label class="tam">Not <textarea v-model="f.note" class="fx" rows="2" :readonly="locked"></textarea></label>
 
     <div v-if="typeof q.id === 'number'" class="alt">
@@ -1231,4 +1313,17 @@ tbody tr:last-child td {
   color: var(--c-faint);
   font-size: 13px;
 }
+.customer-picker { position: relative; min-width: 0; }
+.customer-picker > label { display: block; margin-bottom: 4px; }
+.customer-input { display: flex; gap: 4px; }
+.customer-input .fx { min-width: 0; flex: 1; }
+.customer-results {
+  position: absolute; z-index: 4; inset: 100% 0 auto; margin-top: 4px;
+  max-height: 17rem; overflow: auto; padding: 4px;
+  border: 1px solid var(--c-border); border-radius: 8px; background: var(--c-card);
+}
+.customer-results [role="option"], .customer-results p { padding: 7px 9px; margin: 0; }
+.customer-results [role="option"] { cursor: pointer; border-radius: 5px; }
+.customer-results [role="option"]:hover, .customer-results .active { background: var(--c-hover); }
+.customer-results small { display: block; color: var(--c-mid); }
 </style>

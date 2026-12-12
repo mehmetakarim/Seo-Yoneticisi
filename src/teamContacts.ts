@@ -2,6 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { shallowRef, watch } from "vue";
 import { teamAccessIssue, teamClient, teamProject, teamReachable, teamSession, teamUser, teamWorkspace } from "./teamConnection";
 import type { Contact, ContactEvent, ContactId, ContactProduct } from "./types";
+import type { SalesProfile } from "./kobidestekSales";
+import { canWriteWorkspace } from "./salesWorkspaceAccess";
 
 export interface ContactDraft {
   id: ContactId | null;
@@ -14,9 +16,10 @@ export interface ContactDraft {
   nextStepAt: string | null;
   nextStepNote: string;
   revision?: number;
+  sales_profile?: SalesProfile;
 }
 
-const columns = "id,name,company,email,phone,channel,note,last_contact_at,next_step_at,next_step_note,archived,revision,team_contact_tags(tag),team_contact_events(count)";
+const columns = "*,team_contact_tags(tag),team_contact_events(count)";
 const eventColumns = "id,contact_id,at,kind,note";
 const productColumns = "team_contact_products(sku,contact_id,at)";
 const eventKinds = ["call", "email", "meeting", "note", "followup_done"];
@@ -89,6 +92,18 @@ export type TeamContactConflictArchive = {
   operations: Operation[];
 };
 export const contactSync = shallowRef({ pending: 0, conflicts: 0, offline: false });
+export async function canEditNewSalesProfile() {
+  const ctx = context();
+  if (online(ctx) && ctx.client) {
+    const probe = await ctx.client.from("team_contacts").select("sales_profile").eq("workspace_id", ctx.workspace).limit(0);
+    assertCurrentScope(ctx);
+    if (!probe.error || probe.error.code === "42703" || probe.error.code === "PGRST204") {
+      await cache(ctx.scope, { action: "write", key: "sales-profile-available", data: !probe.error });
+      return !probe.error;
+    }
+  }
+  return (await cache<boolean | null>(ctx.scope, { action: "read", key: "sales-profile-available" })) === true;
+}
 const flushes = new Map<string, Promise<void>>();
 const enqueues = new Map<string, Promise<void>>();
 let cacheRevision = 0;
@@ -238,10 +253,10 @@ function pendingEvent(op: Operation): ContactEvent | null {
   return { id: op.id, at: op.payload.occurred_at, kind: op.payload.fields.kind, note: op.payload.fields.note };
 }
 
-async function loadContactTimeline(ctx: ContactContext, contactId: string): Promise<ContactEvent[]> {
+async function loadContactTimeline(ctx: ContactContext, contactId: string, cachedOnly = false): Promise<ContactEvent[]> {
   const operations = await pending(ctx.scope);
   let rows: ContactEvent[] | null = null;
-  if (online(ctx) && ctx.client) {
+  if (!cachedOnly && online(ctx) && ctx.client) {
     const response = await ctx.client.from("team_contact_events").select(eventColumns)
       .eq("workspace_id", ctx.workspace).eq("contact_id", contactId).order("at", { ascending: false });
     assertCurrentScope(ctx);
@@ -252,7 +267,7 @@ async function loadContactTimeline(ctx: ContactContext, contactId: string): Prom
     }
   }
   if (rows === null) {
-    await report(ctx, true);
+    if (!cachedOnly) await report(ctx, true);
     rows = await cache<ContactEvent[] | null>(ctx.scope, { action: "read", key: `events:${contactId}` });
   }
   assertCurrentScope(ctx);
@@ -379,11 +394,11 @@ async function queueContactAction(id: ContactId, revision: number | undefined, a
   return flushQueuedContact(ctx, operationId);
 }
 
-async function loadContactProducts(ctx: ContactContext, id: string): Promise<ContactProduct[]> {
+async function loadContactProducts(ctx: ContactContext, id: string, cachedOnly = false): Promise<ContactProduct[]> {
   const operations = await pending(ctx.scope);
   assertCurrentScope(ctx);
   let stored: ProductSnapshot | ContactProductRow[] | null = null;
-  if (online(ctx) && ctx.client) {
+  if (!cachedOnly && online(ctx) && ctx.client) {
     const result = await ctx.client.from("team_contacts").select(`revision,${productColumns}`)
       .eq("workspace_id", ctx.workspace).eq("id", id).maybeSingle();
     assertCurrentScope(ctx);
@@ -422,11 +437,11 @@ function projectContactProducts(stored: ProductSnapshot | ContactProductRow[] | 
 }
 
 export const teamContacts = {
-  async list(search: string, includeArchived: boolean, channel: string, tag: string) {
+  async list(search: string, includeArchived: boolean, channel: string, tag: string, cachedOnly = false) {
     const ctx = context();
     const { client, workspace, scope } = ctx;
     let rows: Contact[] = [];
-    let offline = !online(ctx);
+    let offline = cachedOnly || !online(ctx);
     const startedAt = cacheRevision;
     const term = search.trim().toLocaleLowerCase("tr");
     const pageSize = 200;
@@ -449,25 +464,26 @@ export const teamContacts = {
         const permission = await client.from("workspace_members").select("role")
           .eq("workspace_id", workspace).eq("user_id", ctx.user).maybeSingle();
         if (!permission.error) {
-          await cache(scope, { action: "write", key: "can-edit", data: ["owner", "editor"].includes(permission.data?.role ?? "") });
+          await cache(scope, { action: "write", key: "can-edit", data: canWriteWorkspace(permission.data?.role) });
         }
       }
     }
     if (offline) rows = await cache<Contact[]>(scope, { action: "contacts" });
     const overlay = new Map(rows.map((row) => [row.id, row]));
-    for (const op of await report(ctx, offline)) overlay.set(op.contact.id, op.contact);
+    assertCurrentScope(ctx);
+    for (const op of await (cachedOnly ? pending(ctx.scope) : report(ctx, offline))) overlay.set(op.contact.id, op.contact);
     return [...overlay.values()].filter((row) =>
       (includeArchived || !row.archived) && (!channel || row.channel === channel)
       && (!tag || row.tags.includes(tag)) && (!term || [row.name, row.company, row.email, row.phone]
         .some((value) => value.toLocaleLowerCase("tr").includes(term))),
     ).sort((a, b) => (a.next_step_at ?? "\uffff").localeCompare(b.next_step_at ?? "\uffff") || a.name.localeCompare(b.name, "tr"));
   },
-  async get(id: ContactId) {
+  async get(id: ContactId, cachedOnly = false) {
     const ctx = context();
     const queued = (await pending(ctx.scope)).filter((op) => op.contact.id === id).pop();
     if (queued) return queued.contact;
     const key = `contact:${remoteId(id)}`;
-    if (online(ctx) && ctx.client) {
+    if (!cachedOnly && online(ctx) && ctx.client) {
       const result = await ctx.client.from("team_contacts").select(columns)
         .eq("workspace_id", ctx.workspace).eq("id", remoteId(id)).single();
       if (!result.error) {
@@ -478,6 +494,7 @@ export const teamContacts = {
       if (!unavailable(result.status)) throw fail(result.error);
     }
     const contact = await cache<Contact | null>(ctx.scope, { action: "read", key });
+    assertCurrentScope(ctx);
     if (!contact) throw new Error("Bu kişi henüz çevrimdışı kullanım için alınmamış.");
     return contact;
   },
@@ -487,6 +504,7 @@ export const teamContacts = {
       name: draft.name.trim(), company: draft.company.trim(), email: draft.email.trim(),
       phone: draft.phone.trim(), channel: draft.channel, note: draft.note,
       next_step_at: draft.nextStepAt || null, next_step_note: draft.nextStepNote,
+      ...(draft.sales_profile === undefined ? {} : { sales_profile: draft.sales_profile }),
     };
     const revision = draft.revision;
     if (draft.id !== null && revision == null) throw new Error("Düzenlemek için kişiyi listeden tekrar açın.");
@@ -497,7 +515,7 @@ export const teamContacts = {
       const prior = draft.id === null ? null : await editableContact(ctx, id, revision);
       const operationId = crypto.randomUUID();
       const contact: Contact = {
-        ...fields, id, revision: (revision ?? 0) + 1, archived: prior?.archived ?? false,
+        ...prior, ...fields, id, revision: (revision ?? 0) + 1, archived: prior?.archived ?? false,
         tags: prior?.tags ?? [], event_count: prior?.event_count ?? 0, last_contact_at: prior?.last_contact_at ?? null,
       };
       await cache(ctx.scope, {
@@ -543,8 +561,8 @@ export const teamContacts = {
   async archive(id: ContactId, archived: boolean, revision?: number) {
     return queueContactAction(id, revision, { action: "archive", fields: { archived } });
   },
-  async events(id: ContactId): Promise<ContactEvent[]> {
-    return loadContactTimeline(context(), remoteId(id));
+  async events(id: ContactId, cachedOnly = false): Promise<ContactEvent[]> {
+    return loadContactTimeline(context(), remoteId(id), cachedOnly);
   },
   async tags() {
     const ctx = context();
@@ -556,8 +574,8 @@ export const teamContacts = {
     return [...new Set([...contacts.values()].flatMap((row) => row.tags))]
       .sort((a, b) => a.localeCompare(b, "tr"));
   },
-  async products(id: ContactId): Promise<ContactProduct[]> {
-    return loadContactProducts(context(), remoteId(id));
+  async products(id: ContactId, cachedOnly = false): Promise<ContactProduct[]> {
+    return loadContactProducts(context(), remoteId(id), cachedOnly);
   },
   async contactsOfProduct(sku: string): Promise<ContactProduct[]> {
     const { client, workspace } = context();

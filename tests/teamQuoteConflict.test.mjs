@@ -148,6 +148,20 @@ function fixture(t, { legacyRuntime = false } = {}) {
   return { central, writes, operations, archive, failCompare: () => { compareResult = false; } };
 }
 
+test("reapplies an offline sales-context change while preserving the shared historical quote", async (t) => {
+  const { central, operations } = fixture(t);
+  operations.find((op) => op.id === "queued").contact.sales_context = { source: "Telefon", segment: "Donanım" };
+  central.quote.sales_context = { source: "E-posta", segment: "Bakım" };
+  central.quote.kobidestek_legacy = { id: "42", original_no: "KOBI-42", items: [] };
+  const review = await teamQuotes.inspectConflict(quoteId);
+  const saved = await teamQuotes.reapplyConflict(review, ["sales_context"]);
+  assert.deepEqual(saved.quote.sales_context, { source: "Telefon", segment: "Donanım" });
+  assert.deepEqual(saved.quote.kobidestek_legacy, central.quote.kobidestek_legacy);
+  const request = central.requests.find((entry) => entry.target_quote === quoteId);
+  assert.deepEqual(request.fields.sales_context, saved.quote.sales_context);
+  assert.equal(Object.hasOwn(request.fields, "kobidestek_legacy"), false);
+});
+
 test("opens a legacy conflict archive offline using only the quote's SQLite scope", async (t) => {
   const { central, archive, writes } = fixture(t);
   connection.teamReachable.value = false;
