@@ -1,3 +1,4 @@
+import { loadRevisionDelta } from "./teamRevisionDelta";
 import { invoke } from "@tauri-apps/api/core";
 import { shallowRef, watch } from "vue";
 import { teamAccessIssue, teamClient, teamProject, teamReachable, teamSession, teamUser, teamWorkspace } from "./teamConnection";
@@ -446,17 +447,39 @@ export const teamContacts = {
     const term = search.trim().toLocaleLowerCase("tr");
     const pageSize = 200;
     if (!offline && client) {
-      for (let start = 0; ; start += pageSize) {
-        const response = await client.from("team_contacts").select(columns).eq("workspace_id", workspace)
-          .order("id").range(start, start + pageSize - 1);
-        if (response.error) {
-          if (!unavailable(response.status)) throw fail(response.error);
-          offline = true;
-          break;
+      const saved = await cache<Contact[]>(scope, { action: "contacts" });
+      assertCurrentScope(ctx);
+      if (saved.length) {
+        const synced = await loadRevisionDelta(saved, async (after, limit) => {
+          const query = client.from("team_contacts").select("id,revision,team_contact_events(count)").eq("workspace_id", workspace)
+            .order("id").limit(limit).retry(false);
+          if (after) query.gt("id", after);
+          const result = await query;
+          assertCurrentScope(ctx);
+          if (result.error && !unavailable(result.status)) throw fail(result.error);
+          return result.data?.map((row) => ({ ...row, eventCount: row.team_contact_events[0]?.count ?? 0 })) ?? null;
+        }, async (ids) => {
+          const result = await client.from("team_contacts").select(columns).eq("workspace_id", workspace).in("id", ids).retry(false);
+          assertCurrentScope(ctx);
+          if (result.error && !unavailable(result.status)) throw fail(result.error);
+          return result.data?.map((row) => unpackContact(row as unknown as ContactRow)) ?? null;
+        }, (contact, head) => contact.event_count === head.eventCount);
+        offline = synced === null;
+        rows = synced ?? saved;
+      } else {
+        for (let start = 0; ; start += pageSize) {
+          const response = await client.from("team_contacts").select(columns).eq("workspace_id", workspace)
+            .order("id").range(start, start + pageSize - 1);
+          if (response.error) {
+            if (!unavailable(response.status)) throw fail(response.error);
+            offline = true;
+            break;
+          }
+          rows.push(...(response.data as unknown as ContactRow[]).map(unpackContact));
+          if (response.data.length < pageSize) break;
         }
-        rows.push(...(response.data as unknown as ContactRow[]).map(unpackContact));
-        if (response.data.length < pageSize) break;
       }
+      if (startedAt !== cacheRevision) rows = await cache<Contact[]>(scope, { action: "contacts" });
       if (!offline && startedAt === cacheRevision && currentScope(ctx)) {
         await cache(scope, { action: "snapshot", contacts: rows });
       }

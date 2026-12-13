@@ -45,6 +45,14 @@ async function loadHistory() {
   message.value = "";
   const current = () => request === controller && !controller.signal.aborted && props.quoteId === quoteId;
   try {
+    const cached = await teamQuotes.history(quoteId, controller.signal, true).catch(() => null);
+    if (!current()) return;
+    if (cached) {
+      records.value = cached;
+      if (!cached.versions.some(({ version }) => version === versionNumber.value)) {
+        versionNumber.value = cached.versions[0]?.version ?? null;
+      }
+    }
     const result = await teamQuotes.history(quoteId, controller.signal);
     if (!current()) return;
     if (!result.versions.some(({ version }) => version === versionNumber.value)) {
@@ -119,12 +127,12 @@ function price(value: number | null, currency: string) {
         @close="emit('close')"
       >
         <p v-if="loading" class="history-state" role="status">
-          <Icon name="loader" :size="16" class="spin" aria-hidden="true" /> Gönderim geçmişi yükleniyor…
+          <Icon name="loader" :size="16" class="spin" aria-hidden="true" /> {{ records ? "Gönderim geçmişi güncelleniyor…" : "Gönderim geçmişi yükleniyor…" }}
         </p>
-        <p v-else-if="message" class="history-state history-error" role="alert">
+        <p v-if="message" class="history-state history-error" role="alert">
           <Icon name="alert" :size="16" aria-hidden="true" /> {{ message }}
         </p>
-        <template v-else-if="records">
+        <template v-if="records">
           <p v-if="records.cached" class="history-cache" role="status">
             <Icon name="clock" :size="14" aria-hidden="true" /> Bu cihazda saklanan gönderim geçmişi gösteriliyor.
           </p>

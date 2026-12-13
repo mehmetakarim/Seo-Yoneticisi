@@ -13,6 +13,12 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.22.13
+
+- Daha önce açılmış sohbetleri, kayıtlı silinen teklifleri ve SEO içe aktarma incelemelerini çevrimdışıyken görüntüleyebilirsiniz.
+- Kişiler ve Teklifler eşitlemesinde yalnızca yeni veya değişen kayıtların içeriği indirilir. Sohbet bağlantı geri geldiğinde yeni mesajları alır.
+- Kayıtlı veriler ekranda kalırken yükleme ve arka plan güncellemelerinin durumu gösterilir.
+
 ## v0.22.12
 
 - **Kişiler ve Teklifler daha hızlı açılıyor.** Daha önce eşitlenen kayıtlar cihazdan gösterilir. Liste eşitlemesi arka planda sürer.

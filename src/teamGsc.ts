@@ -140,16 +140,16 @@ export function flushTeamGscSnapshots(): Promise<void> {
   return flushingSnapshots;
 }
 
-export function teamOutcomeInputs(): Promise<OutcomeInputs | null> {
+export function teamOutcomeInputs(cachedOnly = false): Promise<OutcomeInputs | null> {
   const workspace = teamWorkspace.value;
   if (!workspace || !teamUser.value || teamAccessIssue.value) return Promise.resolve(null);
   const key = scope();
-  if (outcomeRequest?.scope === key) return outcomeRequest.task;
+  if (!cachedOnly && outcomeRequest?.scope === key) return outcomeRequest.task;
   const client = online();
   const task = (async () => {
     const cached = await cache<{ data: OutcomeInputs; checked: number } | null>(key, { action: "read", key: "outcomes" });
     if (key !== scope() || teamAccessIssue.value) return null;
-    if (!client || (cached && Date.now() - cached.checked < 30000)) return cached?.data ?? null;
+    if (cachedOnly || !client || (cached && Date.now() - cached.checked < 30000)) return cached?.data ?? null;
     const result = await client.rpc("team_gsc_outcome_inputs", { target_workspace: workspace }).retry(false);
     if (key !== scope() || teamAccessIssue.value) return null;
     if (result.error) return result.status === 0 || result.status >= 500 ? cached?.data ?? null : null;
@@ -160,7 +160,7 @@ export function teamOutcomeInputs(): Promise<OutcomeInputs | null> {
   })().finally(() => {
     if (outcomeRequest?.task === task) outcomeRequest = undefined;
   });
-  outcomeRequest = { scope: key, task };
+  if (!cachedOnly) outcomeRequest = { scope: key, task };
   return task;
 }
 

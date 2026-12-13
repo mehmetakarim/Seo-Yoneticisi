@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { invoke } from "@tauri-apps/api/core";
 import { computed, nextTick, ref, watch } from "vue";
 import {
   disconnectTeam, teamAccessIssue, teamClient, teamProject, teamReachable,
@@ -22,7 +23,7 @@ const roleLabels: Record<Role, string> = {
 
 const workspaces = ref<Workspace[]>([]);
 const workspace = computed(() => workspaces.value.find((space) => space.id === teamWorkspace.value));
-const activeUser = computed(() => teamSession.value?.user.id);
+const activeUser = computed(() => teamUser.value);
 const loading = ref(false);
 const error = ref("");
 const retry = ref(0);
@@ -116,17 +117,23 @@ const connection = computed(() => {
 });
 
 watch([teamProject, teamUser], () => { workspaces.value = []; }, { flush: "sync" });
+watch(teamAccessIssue, (denied) => { if (denied) workspaces.value = []; }, { flush: "sync" });
 
 watch([teamClient, activeUser, teamProject, teamReachable, teamAccessIssue, retry], async ([client, user, project, reachable, denied], _, onCleanup) => {
   error.value = "";
   loading.value = false;
-  if (!client || !user || reachable === false || denied) return;
+  if (!user || !project || denied) return;
   const request = new AbortController();
   onCleanup(() => request.abort());
   const current = () => !request.signal.aborted && activeUser.value === user && teamProject.value === project
-    && teamClient.value === client && !teamAccessIssue.value && teamReachable.value !== false;
+    && teamClient.value === client && !teamAccessIssue.value;
+  const scope = JSON.stringify([project, user, "workspace-list"]);
   loading.value = true;
   try {
+    const cached = await invoke<Workspace[] | null>("team_cache", { scope, request: { action: "read", key: "workspaces" } }).catch(() => null);
+    if (!current()) return;
+    if (cached && !workspaces.value.length) workspaces.value = cached;
+    if (!client || reachable === false || teamSession.value?.user.id !== user) return;
     const [spaces, memberships] = await Promise.all([
       client.from("workspaces").select("id,name").order("name").abortSignal(request.signal).retry(false),
       client.from("workspace_members").select("workspace_id,role").eq("user_id", user).abortSignal(request.signal).retry(false),
@@ -138,6 +145,7 @@ watch([teamClient, activeUser, teamProject, teamReachable, teamAccessIssue, retr
       const role = roles.get(space.id);
       return role ? [{ ...space, role }] : [];
     });
+    void invoke("team_cache", { scope, request: { action: "write", key: "workspaces", data: workspaces.value } }).catch(() => {});
     if (!workspace.value) teamWorkspace.value = workspaces.value[0]?.id ?? "";
   } catch {
     if (current()) error.value = "Çalışma alanı bilgisi alınamadı. Tekrar deneyin.";

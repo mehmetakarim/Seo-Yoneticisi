@@ -158,29 +158,29 @@ async function availableCatalog() {
   return catalog;
 }
 
-export async function listTeamProducts(requiredRevision?: number) {
+export async function listTeamProducts(requiredRevision?: number, cachedOnly = false) {
   const scope = scopeKey();
   if (teamAccessIssue.value) throw new Error("Ortak katalog için çalışma alanına erişim gerekli.");
-  let snapshot = await refreshTeamCatalog();
+  let snapshot = await (cachedOnly ? readCachedTeamCatalog() : refreshTeamCatalog());
   if (requiredRevision !== undefined && (snapshot?.revision ?? 0) < requiredRevision && scope === scopeKey()) {
     // A list request that started before publication may have returned the previous revision.
     snapshot = await refreshTeamCatalog();
   }
   if (scope !== scopeKey()) throw new Error("Çalışma alanı değişti.");
   if (!snapshot) return null;
-  const seo = await listTeamProductSeo();
+  const seo = await listTeamProductSeo(cachedOnly);
   const rows = await invoke<ProductRow[]>("list_team_products", { products: snapshot.products, seoRecords: [...seo.values()] });
   return { rows, revision: snapshot.revision };
 }
 
-export async function getTeamProduct(sku: string, knownSeo?: TeamSeoRecord) {
+export async function getTeamProduct(sku: string, knownSeo?: TeamSeoRecord, cachedOnly = false) {
   const scope = teamProductSeoScope();
-  const catalog = await availableCatalog();
-  const product = catalog.products.find((row) => row.sku === sku);
-  if (!product) throw new Error("Ürün ortak katalogda bulunamadı.");
+  const catalog = cachedOnly ? await readCachedTeamCatalog() : await availableCatalog();
+  const product = catalog?.products.find((row) => row.sku === sku);
+  if (!catalog || !product) throw new Error("Ürün ortak katalogda bulunamadı.");
   const [seo, lastPush] = await Promise.all([
-    knownSeo ?? getTeamProductSeo(sku),
-    lastTeamIdeasoftPush(scope, sku).catch(() => null),
+    knownSeo ?? getTeamProductSeo(sku, cachedOnly),
+    lastTeamIdeasoftPush(scope, sku, cachedOnly).catch(() => null),
   ]);
   const detail = await invoke<ProductDetail>("get_team_product", { product, seoRecords: seo ? [seo] : [] });
   if (scope !== teamProductSeoScope()) throw new Error("Çalışma alanı değişti.");
@@ -198,10 +198,10 @@ export async function getTeamProductJsonld(sku: string, scope: string) {
   return invoke<string>("get_team_jsonld", { product, seoRecords: seo ? [seo] : [] });
 }
 
-async function lastTeamIdeasoftPush(scope: string, sku: string): Promise<string | null> {
+async function lastTeamIdeasoftPush(scope: string, sku: string, cachedOnly = false): Promise<string | null> {
   const slot = `ideasoft-last-push:${sku}`;
   const client = teamSession.value && (teamReachable.value ?? navigator.onLine) ? teamClient.value : null;
-  if (client && teamWorkspace.value && !teamAccessIssue.value) {
+  if (!cachedOnly && client && teamWorkspace.value && !teamAccessIssue.value) {
     const result = await client.from("team_seo_work_events").select("occurred_at")
       .eq("workspace_id", teamWorkspace.value).eq("sku", sku).eq("kind", "ideasoft_push").eq("reaches_store", true)
       .order("occurred_at", { ascending: false }).limit(1).maybeSingle().retry(false);
@@ -220,7 +220,7 @@ async function lastTeamIdeasoftPush(scope: string, sku: string): Promise<string 
 export async function searchTeamCatalog(term: string): Promise<CatalogMatch[]> {
   const query = term.trim().toLocaleLowerCase("tr");
   if (query.length < 3) return [];
-  const { products } = await availableCatalog();
+  const { products } = (await readCachedTeamCatalog() ?? await availableCatalog());
   return products.filter((item) => [item.name, item.sku].some((value) => value.toLocaleLowerCase("tr").includes(query)))
     .slice(0, 15).map(({ sku, name, facts }) => ({
       sku, name, slug: sku, id: Number(facts.id) || 0, stock: facts.quantity ?? 0,
@@ -229,7 +229,7 @@ export async function searchTeamCatalog(term: string): Promise<CatalogMatch[]> {
 }
 
 export async function prepareTeamCatalogLine(sku: string, currency: string, fx: number | null) {
-  const product = (await availableCatalog()).products.find((item) => item.sku === sku);
+  const product = ((await readCachedTeamCatalog() ?? await availableCatalog())).products.find((item) => item.sku === sku);
   if (!product) throw new Error("Ürün ortak katalogda bulunamadı.");
   return invoke<Omit<import("./types").QuoteItem, "id" | "net" | "margin">>(
     "prepare_team_catalog_line", { sku, currency, fx, product: { ...product.facts, name: product.name } },

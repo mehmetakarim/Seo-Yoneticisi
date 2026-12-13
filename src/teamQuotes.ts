@@ -1,3 +1,4 @@
+import { loadRevisionDelta } from "./teamRevisionDelta";
 import { invoke } from "@tauri-apps/api/core";
 import { shallowRef } from "vue";
 import { teamAccessIssue, teamClient, teamProject, teamReachable, teamSession, teamUser, teamWorkspace } from "./teamConnection";
@@ -336,30 +337,56 @@ async function list(cachedOnly = false): Promise<Quote[]> {
   assertQuoteScope(ctx);
   if (!cachedOnly && client) {
     const trashMarkers = refreshTrashMarkers(ctx).catch(() => {});
-    const rows: QuoteRow[] = [];
-    const pageSize = 200;
-    for (let start = 0; ; start += pageSize) {
-      const result = await client.from("team_quotes").select(columns).eq("workspace_id", workspace)
-        .order("id").range(start, start + pageSize - 1);
+    const saved = await cache<Quote[] | null>(scope, { action: "read", key: "quotes" });
+    const readPayload = async (ids?: string[], offset = 0) => {
+      const query = client.from("team_quotes").select(columns).eq("workspace_id", workspace);
+      if (ids) query.in("id", ids);
+      else query.order("id").range(offset, offset + 199);
+      const result = await query.retry(false);
       assertQuoteScope(ctx);
-      if (result.error) {
-        if (result.status !== 0 && result.status < 500) throw new Error(result.error.message);
-        break;
-      }
-      rows.push(...(result.data as unknown as QuoteRow[]));
-      if (result.data.length < pageSize) {
-        const documents = rows.map(unpackQuote);
-        const quotes = await invoke<Quote[]>("calculate_team_quotes", { quotes: documents });
+      if (result.error && result.status !== 0 && result.status < 500) throw new Error(result.error.message);
+      return result.data as unknown as QuoteRow[] | null;
+    };
+    let quotes: Quote[] | null;
+    if (saved) {
+      quotes = await loadRevisionDelta(saved, async (after, limit) => {
+        const query = client.from("team_quotes").select("id,revision,team_contacts(name),team_quote_versions(count)").eq("workspace_id", workspace)
+          .order("id").limit(limit).retry(false);
+        if (after) query.gt("id", after);
+        const result = await query;
         assertQuoteScope(ctx);
-        await cache(scope, { action: "write", key: "quotes", data: quotes });
-        const membership = await quoteMembership(client, workspace);
-        assertQuoteScope(ctx);
-        if (!membership.error) {
-          await cache(scope, { action: "write", key: "can-edit", data: canEditRole(membership.data?.role) });
+        if (result.error && result.status !== 0 && result.status < 500) throw new Error(result.error.message);
+        return result.data?.map((row) => ({ ...row,
+          contactName: (row.team_contacts as unknown as QuoteRow["team_contacts"])?.name ?? "",
+          versionCount: row.team_quote_versions[0]?.count ?? 0,
+        })) ?? null;
+      }, async (ids) => {
+        const rows = await readPayload(ids);
+        return rows ? invoke<Quote[]>("calculate_team_quotes", { quotes: rows.map(unpackQuote) }) : null;
+      }, (quote, head) => quote.contact_name === head.contactName && quote.version_count === head.versionCount);
+    } else {
+      const rows: QuoteRow[] = [];
+      quotes = null;
+      for (let offset = 0; ; offset += 200) {
+        const page = await readPayload(undefined, offset);
+        if (!page) break;
+        rows.push(...page);
+        if (page.length < 200) {
+          quotes = await invoke<Quote[]>("calculate_team_quotes", { quotes: rows.map(unpackQuote) });
+          break;
         }
-        await trashMarkers;
-        return overlay(ctx, quotes, false);
       }
+    }
+    if (quotes) {
+      assertQuoteScope(ctx);
+      await cache(scope, { action: "write", key: "quotes", data: quotes });
+      const membership = await quoteMembership(client, workspace);
+      assertQuoteScope(ctx);
+      if (!membership.error) {
+        await cache(scope, { action: "write", key: "can-edit", data: canEditRole(membership.data?.role) });
+      }
+      await trashMarkers;
+      return overlay(ctx, quotes, false);
     }
   }
   const quotes = await cache<Quote[] | null>(scope, { action: "read", key: "quotes" });
@@ -396,7 +423,7 @@ function readVersion(value: unknown): TeamQuoteVersion {
   };
 }
 
-async function history(id: string, signal?: AbortSignal): Promise<{ versions: TeamQuoteVersion[]; cached: boolean }> {
+async function history(id: string, signal?: AbortSignal, cachedOnly = false): Promise<{ versions: TeamQuoteVersion[]; cached: boolean }> {
   const ctx = context();
   const checkScope = () => {
     if (signal?.aborted || !sameScope(ctx)) {
@@ -406,7 +433,7 @@ async function history(id: string, signal?: AbortSignal): Promise<{ versions: Te
   };
   checkScope();
   const key = `history:${id}`;
-  if (ctx.client) {
+  if (!cachedOnly && ctx.client) {
     const pageSize = 50;
     const versions: TeamQuoteVersion[] = [];
     let previousVersion = Infinity;
@@ -454,22 +481,53 @@ function lifecycleError(error: { code?: string }, status: number) {
   return new Error("Teklif işlemi tamamlanamadı. Listeyi yenileyip tekrar deneyin.");
 }
 
-async function trashedQuotes(): Promise<TeamTrashedQuote[]> {
+async function trashedQuotes(cachedOnly = false): Promise<TeamTrashedQuote[]> {
   const ctx = context();
-  if (!ctx.client) throw new Error("Çöp kutusunu açmak için Supabase bağlantısı gerekiyor.");
   assertQuoteScope(ctx);
+  const key = "trash-details";
+  const saved = await cache<TeamTrashedQuote[] | null>(ctx.scope, { action: "read", key });
+  assertQuoteScope(ctx);
+  if (cachedOnly) return saved ?? [];
+  if (!ctx.client) {
+    if (!saved) throw new Error("Silinen teklifler bu cihaza henüz indirilmedi.");
+    return saved;
+  }
+
+  const markers = saved ? await refreshTrashMarkers(ctx) : null;
+  assertQuoteScope(ctx);
+  const active = markers?.filter((marker) => marker.trashed);
+  const previous = new Map(saved?.map((quote) => [quote.id, quote]));
+  const changed = active?.filter((marker) => previous.get(marker.quote_id)?.revision !== marker.revision);
+  const rows = active?.flatMap((marker) => {
+    const quote = previous.get(marker.quote_id);
+    return quote?.revision === marker.revision ? [quote] : [];
+  }) ?? [];
   const pageSize = 100;
-  const quotes: TeamTrashedQuote[] = [];
-  for (let start = 0; ; start += pageSize) {
-    const result = await ctx.client.rpc("team_quote_trash", { target_workspace: ctx.workspace })
-      .order("deleted_at", { ascending: false }).order("id").range(start, start + pageSize - 1).retry(false);
+  const read = async (offset: number, ids?: string[]) => {
+    const query = ctx.client!.rpc("team_quote_trash", { target_workspace: ctx.workspace })
+      .order("deleted_at", { ascending: false }).order("id").range(offset, offset + pageSize - 1).retry(false);
+    if (ids) query.in("id", ids);
+    const result = await query;
     assertQuoteScope(ctx);
     if (result.error) throw lifecycleError(result.error, result.status);
     if (!Array.isArray(result.data)) throw new Error("Çöp kutusu okunamadı. Tekrar deneyin.");
-    const page = result.data as TeamTrashedQuote[];
-    quotes.push(...page);
-    if (page.length < pageSize) return quotes;
+    return result.data as TeamTrashedQuote[];
+  };
+  if (changed) {
+    for (let offset = 0; offset < changed.length; offset += pageSize) {
+      rows.push(...await read(0, changed.slice(offset, offset + pageSize).map(({ quote_id }) => quote_id)));
+    }
+  } else {
+    for (let offset = 0; ; offset += pageSize) {
+      const page = await read(offset);
+      rows.push(...page);
+      if (page.length < pageSize) break;
+    }
   }
+  rows.sort((a, b) => b.deleted_at.localeCompare(a.deleted_at) || a.id.localeCompare(b.id));
+  assertQuoteScope(ctx);
+  await cache(ctx.scope, { action: "write", key, data: rows });
+  return rows;
 }
 
 function rememberTrashState(scope: string, markers: QuoteTrashMarker[]): Promise<boolean> {
@@ -497,7 +555,8 @@ function readTrashMarker(value: unknown): QuoteTrashMarker | null {
 }
 
 async function refreshTrashMarkers(ctx: Context) {
-  if (!ctx.client) return;
+  if (!ctx.client) return null;
+  const markersFound: QuoteTrashMarker[] = [];
   const pageSize = 200;
   let previousId = "";
   for (;;) {
@@ -505,16 +564,17 @@ async function refreshTrashMarkers(ctx: Context) {
       .eq("workspace_id", ctx.workspace).order("quote_id").limit(pageSize).retry(false);
     if (previousId) query.gt("quote_id", previousId);
     const result = await query;
-    if (!sameScope(ctx) || teamAccessIssue.value) return;
+    if (!sameScope(ctx) || teamAccessIssue.value) return null;
     // An older backend can lack the visibility table while regular quote reads still work.
-    if (result.error || !Array.isArray(result.data)) return;
+    if (result.error || !Array.isArray(result.data)) return null;
     const markers = result.data.map(readTrashMarker);
-    if (markers.some((marker) => !marker)) return;
+    if (markers.some((marker) => !marker)) return null;
     const page = markers.filter((marker): marker is QuoteTrashMarker => marker !== null);
     if (page.length) await rememberTrashState(ctx.scope, page);
-    if (page.length < pageSize) return;
+    markersFound.push(...page);
+    if (page.length < pageSize) return markersFound;
     const lastId = page[page.length - 1].quote_id;
-    if (lastId <= previousId) return;
+    if (lastId <= previousId) return null;
     previousId = lastId;
   }
 }

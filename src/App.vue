@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, provide, ref, watch, type Component } from "vue";
 import { isTauri } from "@tauri-apps/api/core";
-import { useStore } from "./store";
+import { crmReadPending, useStore } from "./store";
 import { markTeamDisconnected, probeTeamConnection, resetTeamConnectionStatus, resolveTeamWorkspace, restoreTeamSession, teamAccessIssue, teamClient, teamConnectionRetry, teamProject, teamReachable, teamRestoring, teamSession, teamUser, teamWorkspace } from "./teamConnection";
 import { contactSync, flushTeamContacts, teamContacts } from "./teamContacts";
 import { flushTeamQuotes, resetTeamQuoteIndicators, teamQuoteQueue, teamQuotes } from "./teamQuotes";
@@ -260,6 +260,22 @@ watch(
   { immediate: true },
 );
 
+const screenLoading = computed(() => {
+  if (store.page === "today" && store.todayBusy) return store.today ? "İş kuyruğu güncelleniyor…" : "İş kuyruğu yükleniyor…";
+  if (store.page === "products" && store.productDetailLoading) return "Ürün ayrıntıları yükleniyor…";
+  if (store.page === "products" && (store.loading || store.catalogBusy)) return "Ürün kataloğu yükleniyor…";
+  if (store.page === "contacts" && store.contactsBusy) return "Kişiler yükleniyor…";
+  if (store.page === "quotes" && store.quotesBusy) return "Teklifler yükleniyor…";
+  if (crmReadPending(store.page)) return store.page === "contacts" ? "Kişiler eşitleniyor…" : "Teklifler eşitleniyor…";
+  if (KIND_BY_PAGE[store.page] && store.storePagesBusy) {
+    return store.storePages.length ? "Mağaza kayıtları eşitleniyor…" : "Mağaza kayıtları yükleniyor…";
+  }
+  if (TOOL_PAGES.includes(store.page) && (store.opportunityBusy || store.opportunityLoading)) {
+    return store.opportunityBusy ? "Search Console analizi hazırlanıyor…" : "SEO raporu yükleniyor…";
+  }
+  return "";
+});
+
 function refreshTeamScreen(reuseTodayInputs = false, refreshTodayDecisions = false) {
   if (store.page === "today") return store.loadToday(reuseTodayInputs, refreshTodayDecisions);
   if (store.page === "contacts") return store.loadContacts();
@@ -398,9 +414,12 @@ async function checkTeamConnection(force = false) {
           pageKind ? flushTeamStorePages().then(() => store.loadStorePages(pageKind)) : undefined,
         ]);
       }
-    } else if ((store.page === "contacts" || store.page === "quotes") && Date.now() >= nextCrmCheck) {
+    } else if ((store.page === "contacts" || store.page === "quotes" || KIND_BY_PAGE[store.page])
+      && Date.now() >= nextCrmCheck) {
       nextCrmCheck = Date.now() + 60_000;
-      await refreshTeamScreen();
+      const kind = KIND_BY_PAGE[store.page];
+      if (kind) await store.loadStorePages(kind);
+      else await refreshTeamScreen();
     } else if (store.page === "products" && Date.now() >= nextCatalogCheck) {
       nextCatalogCheck = Date.now() + 60_000;
       await store.refreshOpenCatalog().catch(console.warn);
@@ -507,6 +526,9 @@ onUnmounted(() => {
           <!-- Odak seansı ekran değiştiğinde de görünür kalır. -->
           <FocusBar />
 
+          <div v-if="screenLoading" class="workspace-loading" role="status">
+            <span class="workspace-loading-spinner" aria-hidden="true"></span>{{ screenLoading }}
+          </div>
           <div class="workspace-viewport">
             <Transition name="surface-slide" @leave="removePreviousPage">
               <!-- Katalog ekranları aynı bileşeni kullandığı için geçişte seçim ve arama sıfırlanmalı. -->
@@ -753,4 +775,16 @@ onUnmounted(() => {
 .team-message-toast { display: flex; align-items: center; gap: 8px; }
 .team-message-toast svg { flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) { .team-message-toast, .spin { animation: none; } }
+.workspace-loading {
+  flex: none; display: flex; align-items: center; gap: 8px;
+  padding: 6px 20px; border-bottom: 1px solid var(--c-border);
+  color: var(--c-mid); font-size: 12px;
+}
+.workspace-loading-spinner {
+  width: 12px; height: 12px; border-radius: 50%;
+  border: 2px solid var(--c-border); border-top-color: var(--accent);
+  animation: workspace-loading-turn .75s linear infinite;
+}
+@keyframes workspace-loading-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .workspace-loading-spinner { animation: none; } }
 </style>

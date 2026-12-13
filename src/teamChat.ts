@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
 import {
@@ -83,6 +84,7 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
   const rosterIssue = ref<RosterIssue | null>(null);
   const loadingMessages = ref(false);
   const loadingOlder = ref(false);
+  const syncingMessages = ref(false);
   const hasOlder = ref(false);
   const sending = ref(false);
   const actionError = ref("");
@@ -208,13 +210,12 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
     }
   }
 
-  function inConversation(row: MessageRow, run: Transport, chat: Conversation) {
+  function inConversation(row: MessageRow, run: Pick<Transport, "workspace" | "user">, chat: Conversation) {
     return row.workspace_id === run.workspace && ((row.sender_id === run.user && row.recipient_id === chat.member)
       || (row.recipient_id === run.user && row.sender_id === chat.member));
   }
 
-  function mergeRows(rows: MessageRow[], run: Transport, chat: Conversation) {
-    if (!current(run, chat)) return;
+  function mergeRows(rows: MessageRow[], run: Pick<Transport, "workspace" | "user">, chat: Conversation) {
     const merged = new Map(messages.value.map((entry) => [entry.id, entry]));
     for (const row of rows) {
       if (inConversation(row, run, chat)) {
@@ -244,10 +245,55 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
     });
   }
 
+  function historyCache<T>(key: string, request: object) {
+    return invoke<T>("team_cache", { scope: `${key}:chat-history`, request });
+  }
+
+  function rememberMessages(run: Transport, chat: Conversation) {
+    const latest = chat.latest;
+    if (!latest) return;
+    const data = messages.value.filter((message) => messageOrder(message, latest) <= 0).slice(-pageSize).reverse().map((message) => ({
+      id: message.id, body: message.body, created_at: message.createdAt, workspace_id: run.workspace,
+      sender_id: message.sender, recipient_id: message.mine ? chat.member : run.user, attachments: message.attachments,
+    }));
+    void historyCache(run.scope, { action: "write", key: `conversation:${chat.member}`, data }).catch(() => {});
+  }
+
+  async function loadOfflineConversation(chat: Conversation) {
+    const key = scope.value;
+    const identity = { workspace: teamWorkspace.value, user: teamUser.value };
+    const currentOffline = () => key === scope.value && !onlineClient.value && chat === conversation;
+    loadingMessages.value = true;
+    try {
+      const rows = await historyCache<MessageRow[] | null>(key, { action: "read", key: `conversation:${chat.member}` });
+      if (!currentOffline()) return;
+      if (Array.isArray(rows)) mergeRows(rows, identity, chat);
+      else actionError.value = "Bu konuşma henüz bu cihaza alınmadı.";
+    } catch {
+      if (currentOffline()) actionError.value = "Yerel konuşma geçmişi okunamadı.";
+    } finally {
+      if (currentOffline()) loadingMessages.value = false;
+    }
+  }
+
   async function loadInitial(run: Transport, chat: Conversation) {
     if (loadingMessages.value || !current(run, chat)) return;
     loadingMessages.value = true;
     try {
+      const scope = `${run.scope}:chat-history`;
+      const key = `conversation:${chat.member}`;
+      const cached = await invoke<MessageRow[] | null>("team_cache", { scope, request: { action: "read", key } }).catch(() => null);
+      if (!current(run, chat)) return;
+      if (cached?.length) {
+        const newest = cached[0], oldest = cached[cached.length - 1];
+        mergeRows(cached, run, chat);
+        chat.latest = { id: newest.id, createdAt: newest.created_at };
+        chat.oldest = { id: oldest.id, createdAt: oldest.created_at };
+        chat.ready = true;
+        hasOlder.value = cached.length >= pageSize;
+        chat.refreshQueued = true;
+        return;
+      }
       const rows = await history(run, chat, "older", null);
       if (!current(run, chat)) return;
       const page = rows.slice(0, pageSize);
@@ -258,6 +304,7 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
       chat.ready = true;
       hasOlder.value = rows.length > pageSize;
       mergeRows(page, run, chat);
+      rememberMessages(run, chat);
     } catch {
       if (current(run, chat)) actionError.value = "Mesaj geçmişi alınamadı. Tekrar deneyin.";
     } finally {
@@ -278,6 +325,7 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
     chat.refreshQueued = false;
     if (!chat.ready) return loadInitial(run, chat);
     chat.catchingUp = true;
+    syncingMessages.value = true;
     try {
       let more = true;
       while (more && current(run, chat)) {
@@ -287,6 +335,7 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
         const newest = page[page.length - 1];
         if (newest) chat.latest = { id: newest.id, createdAt: newest.created_at };
         mergeRows(page, run, chat);
+        if (page.length) rememberMessages(run, chat);
         more = rows.length > pageSize;
       }
     } catch {
@@ -294,6 +343,7 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
     } finally {
       if (current(run, chat)) {
         chat.catchingUp = false;
+        syncingMessages.value = false;
         if (chat.refreshQueued) void refreshMessages(run);
       }
     }
@@ -316,6 +366,7 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
     conversation = { member: id, ready: false, oldest: null, latest: null, catchingUp: false, refreshQueued: false };
     const run = transport;
     if (run && rosterStatus.value === "ready") void loadInitial(run, conversation);
+    else if (!onlineClient.value && scope.value) void loadOfflineConversation(conversation);
   }
 
   async function loadOlder() {
@@ -409,6 +460,7 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
     presence.value = {};
     loadingMessages.value = false;
     loadingOlder.value = false;
+    syncingMessages.value = false;
     if (conversation) {
       conversation.catchingUp = false;
       conversation.refreshQueued = false;
@@ -426,6 +478,7 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
       resetInbox();
       memberStatus.reset();
       pendingSends.clear();
+      if (scope.value) void historyCache(scope.value, { action: "write", key: "roster", data: [] }).catch(() => {});
       activeSend = null;
       sending.value = false;
     }
@@ -475,6 +528,7 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
       }
       if (!byId.has(run.user)) return failRoster("membership");
       roster.value = [...byId.values()];
+      void historyCache(run.scope, { action: "write", key: "roster", data: roster.value }).catch(() => {});
       rosterStatus.value = "ready";
       if (selectedId.value && !byId.has(selectedId.value)) backToMembers();
       for (const id of unread.value.keys()) {
@@ -491,7 +545,10 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
       const receive = ({ new: value }: { new: unknown }) => {
         const row = messageRow(value);
         if (!row) return;
-        if (conversation) mergeRows([row], run, conversation);
+        if (conversation && inConversation(row, run, conversation)) {
+          mergeRows([row], run, conversation);
+          if (conversation.ready) void refreshMessages(run);
+        }
         const notice = recordIncoming(row, run);
         if (notice) incomingNotice.value = notice;
       };
@@ -523,7 +580,15 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
   }, { flush: "sync" });
 
   watch([scope, onlineClient, retryCount], ([key, client], _, onCleanup) => {
-    if (!key || !client) return;
+    if (!key) return;
+    if (!client) {
+      let active = true;
+      onCleanup(() => { active = false; });
+      if (!roster.value.length) void historyCache<typeof roster.value>(key, { action: "read", key: "roster" })
+        .then((saved) => { if (active && scope.value === key && Array.isArray(saved)) roster.value = saved; })
+        .catch(() => {});
+      return;
+    }
     const run: Transport = {
       client, scope: key, user: teamUser.value, workspace: teamWorkspace.value, channels: [], abort: new AbortController(),
       syncingInbox: false, inboxRefreshQueued: false,
@@ -545,7 +610,7 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
   }
 
   return {
-    members, selectedMember, messages, availability, loadingMessages, loadingOlder, hasOlder, sending, error,
+    members, selectedMember, messages, availability, loadingMessages, syncingMessages, loadingOlder, hasOlder, sending, error,
     unreadTotal, unreadByMember, incomingNotice, markRead, selectMember, backToMembers, loadOlder, sendMessage, shareProduct, retry,
     memberStatusAvailable: memberStatus.memberStatusAvailable, memberStatusSaving: memberStatus.memberStatusSaving,
     memberStatusError: memberStatus.memberStatusError, setMemberStatus: memberStatus.setMemberStatus,

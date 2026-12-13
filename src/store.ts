@@ -1,3 +1,4 @@
+import { shallowReactive } from "vue";
 import { defineStore } from "pinia";
 import { api } from "./api";
 import { flushTeamContacts, teamContacts, teamContactProgress, teamContactSource } from "./teamContacts";
@@ -59,8 +60,13 @@ import { acceptTodayConflict, flushTeamToday, loadTeamTodayInputs, queueTodayDec
 import type { ItemRef } from "./types";
 
 type Theme = "light" | "dark";
-const contactRefreshes = new Map<number, Promise<Contact[]>>();
-const quoteRefreshes = new Map<string, Promise<Quote[]>>();
+const contactRefreshes = shallowReactive(new Map<number, Promise<Contact[]>>());
+const quoteRefreshes = shallowReactive(new Map<string, Promise<Quote[]>>());
+
+export function crmReadPending(page: string) {
+  return page === "contacts" ? contactRefreshes.has(teamContactSource()) :
+    page === "quotes" && quoteRefreshes.has(quoteSource());
+}
 
 function shareRefresh<K, T>(requests: Map<K, Promise<T>>, scope: K, refresh: () => Promise<T>) {
   const existing = requests.get(scope);
@@ -120,6 +126,7 @@ interface State {
   catalogSyncPhase: "source" | "apply" | "cached" | null;
   generating: boolean;
   productDraftBusy: boolean;
+  productDetailLoading: boolean;
   generatingDetails: boolean;
   researching: boolean;
   research: SeoInsights | null;
@@ -127,6 +134,7 @@ interface State {
   imageCheck: ImageCheck[] | null;
   opportunity: OpportunityReport | null;
   opportunityBusy: boolean;
+  opportunityLoading: boolean;
   opportunityError: string;
   /** EOL url → halef önerisi. İstek üzerine dolar, önbelleklenir. */
   successors: Record<string, SuccessorSuggestion>;
@@ -299,6 +307,7 @@ export const useStore = defineStore("app", {
     catalogSyncPhase: null,
     generating: false,
     productDraftBusy: false,
+    productDetailLoading: false,
     generatingDetails: false,
     researching: false,
     research: null,
@@ -306,6 +315,7 @@ export const useStore = defineStore("app", {
     imageCheck: null,
     opportunity: null,
     opportunityBusy: false,
+    opportunityLoading: false,
     opportunityError: "",
     successors: {},
     successorBusy: {},
@@ -554,6 +564,14 @@ export const useStore = defineStore("app", {
       const request = ++productsRequest;
       const inWorkspace = Boolean(teamUser.value && teamWorkspace.value);
       const scope = teamCatalogScope();
+      if (inWorkspace && !catalogRefresh && !this.allRows.length) {
+        const saved = await listTeamProducts(undefined, true).catch(() => null);
+        if (request !== productsRequest || scope !== teamCatalogScope()) return;
+        if (saved) {
+          this.allRows = saved.rows;
+          this.productCatalogRevision = saved.revision;
+        }
+      }
       const shared = inWorkspace ? await listTeamProducts(requiredRevision) : null;
       const rows = inWorkspace ? shared?.rows ?? [] : await api.listProducts("hepsi", "");
       const current = () => request === productsRequest && scope === teamCatalogScope() && (catalogRefresh !== "background" ||
@@ -604,10 +622,11 @@ export const useStore = defineStore("app", {
       this.selectedSku = null;
       this.detail = null;
       this.productCatalogRevision = null;
+      this.productDetailLoading = false;
     },
 
-    async readSelectedProduct(sku: string) {
-      const detail = await (teamUser.value && teamWorkspace.value ? getTeamProduct(sku) : api.getProduct(sku));
+    async readSelectedProduct(sku: string, cachedOnly = false) {
+      const detail = await (teamUser.value && teamWorkspace.value ? getTeamProduct(sku, undefined, cachedOnly) : api.getProduct(sku));
       const scope = productStoreProofScope(detail, this.settings?.ideasoft_domain);
       detail.ideasoft_verification = { scope, parts: await readStoreProof(scope, sku).catch(() => ({})) };
       return detail;
@@ -661,14 +680,22 @@ export const useStore = defineStore("app", {
 
     /** Önbellekteki son analizi yükler (API'ye gitmez). Sayfa açılışında çağrılır. */
     async loadOpportunityCache() {
+      const shared = teamGscMode();
+      const scope = teamMeasurementScope();
+      const current = () => shared === teamGscMode() && scope === teamMeasurementScope();
+      const apply = (report: OpportunityReport | null) => {
+        if (current() && (!this.opportunity || !report || report.analyzed_at >= this.opportunity.analyzed_at)) {
+          this.opportunity = report;
+        }
+      };
+      this.opportunityLoading = true;
       try {
-        const shared = teamGscMode();
-        const scope = teamMeasurementScope();
-        const report = await loadGscReport();
-        if (shared !== teamGscMode() || scope !== teamMeasurementScope()) return;
-        if (!this.opportunity || !report || report.analyzed_at >= this.opportunity.analyzed_at) this.opportunity = report;
+        apply(await loadGscReport(shared));
+        if (shared && current()) apply(await loadGscReport());
       } catch {
-        // Önbellek okunamazsa sessiz kal — kullanıcı yine "Analizi çalıştır" diyebilir.
+        // A temporary read error leaves the last visible report available.
+      } finally {
+        if (current()) this.opportunityLoading = false;
       }
     },
 
@@ -1071,8 +1098,12 @@ export const useStore = defineStore("app", {
       this.research = null; // araştırma ürüne özel — seçim değişince sıfırla
       this.imageCheck = null;
       this.techDropped = [];
+      this.productDetailLoading = true;
       try {
-        const detail = prepared ?? await this.readSelectedProduct(sku);
+        const saved = !prepared && teamUser.value && teamWorkspace.value
+          ? await this.readSelectedProduct(sku, true).catch(() => null) : null;
+        if (request !== productRequest) return;
+        const detail = prepared ?? saved ?? await this.readSelectedProduct(sku);
         if (request !== productRequest) return;
         this.detail = detail;
         // Cache'lenmiş boyut sonucu varsa anında göster, sonra tazele
@@ -1080,6 +1111,8 @@ export const useStore = defineStore("app", {
         if (!detail.team_seo_scope) void this.checkImages(sku);
       } catch (e) {
         if (request === productRequest) this.toast(String(e), "error");
+      } finally {
+        if (request === productRequest) this.productDetailLoading = false;
       }
     },
 
@@ -1897,6 +1930,14 @@ export const useStore = defineStore("app", {
       }
       this.todayBusy = true;
       try {
+        if (source && !reuseInputs) {
+          const local = await loadTeamTodayInputs(source, true);
+          const cached = await api.getTodayQueue(local);
+          if (request !== todayRequest || source !== todaySource()) return;
+          this.today = cached;
+          todayInputs = local;
+          this.sessionCanStart = cached.items.some((item) => !item.done);
+        }
         let shared = source && reuseInputs && todayInputs?.focus_scope === source ? todayInputs : undefined;
         if (source) {
           shared = shared
@@ -1963,8 +2004,13 @@ export const useStore = defineStore("app", {
       const request = ++storePagesRequest;
       this.storePagesBusy = true;
       try {
+        const current = () => request === storePagesRequest && this.page === PAGE_BY_KIND[kind];
+        const cached = await listTeamStorePages(kind, true);
+        if (!current()) return;
+        this.storePages = cached;
+        if (!teamUser.value) return;
         const rows = await listTeamStorePages(kind);
-        if (request !== storePagesRequest || this.page !== PAGE_BY_KIND[kind]) return;
+        if (!current()) return;
         this.storePages = rows;
         const secili = this.storePage?.remote_id;
         if (secili != null) {
@@ -2036,6 +2082,9 @@ export const useStore = defineStore("app", {
       if (trash) this.quoteTrashError = "";
       try {
         if (trash) {
+          const cached = await teamQuotes.trash(true);
+          if (request !== quotesRequest) return;
+          this.quoteTrash = cached;
           const trashed = await teamQuotes.trash();
           if (request === quotesRequest) this.quoteTrash = trashed;
           return;
@@ -2058,7 +2107,6 @@ export const useStore = defineStore("app", {
       } catch (e) {
         if (request !== quotesRequest) return;
         if (trash) {
-          this.quoteTrash = [];
           this.quoteTrashError = e instanceof Error ? e.message : String(e);
         } else this.toast(String(e), "error");
       } finally {
@@ -2674,28 +2722,33 @@ export const useStore = defineStore("app", {
     },
 
     async loadOutcomes() {
-      try {
-        const inTeam = teamGscMode();
-        const scope = teamMeasurementScope();
-        const shared = inTeam ? await teamOutcomeInputs() : null;
-        if (inTeam !== teamGscMode() || scope !== teamMeasurementScope()) return;
+      const inTeam = teamGscMode();
+      const scope = teamMeasurementScope();
+      const current = () => inTeam === teamGscMode() && scope === teamMeasurementScope();
+      const apply = async (shared: Awaited<ReturnType<typeof teamOutcomeInputs>>) => {
+        if (!current()) return;
         if (inTeam && !shared) {
           this.outcomeSummary = null;
           this.outcomeBadges = {};
           return;
         }
-        const [ozet, rozetler] = await Promise.all([
-          api.getOutcomeSummary(shared),
-          api.getOutcomeBadges(shared),
+        const [summary, badges] = await Promise.all([
+          api.getOutcomeSummary(shared), api.getOutcomeBadges(shared),
         ]);
-        if (inTeam !== teamGscMode() || scope !== teamMeasurementScope()) return;
-        this.outcomeSummary = ozet;
-        // ⚠️ Anahtar `sku || url`: içerik rozetlerinin sku'su boş, yalnızca sku ile
-        // anahtarlansaydı hepsi tek bir boş anahtara çakışırdı (Faz İ).
-        this.outcomeBadges = Object.fromEntries(rozetler.map((b) => [b.sku || b.url, b]));
-      } catch (e) {
-        // Sessiz: sonuç verisi yardımcı bir katman, ekranı düşürmemeli.
-        console.warn("sonuç verisi okunamadı", e);
+        if (!current()) return;
+        this.outcomeSummary = summary;
+        this.outcomeBadges = Object.fromEntries(badges.map((badge) => [badge.sku || badge.url, badge]));
+      };
+      try {
+        if (inTeam) {
+          const cached = await teamOutcomeInputs(true);
+          if (cached) await apply(cached);
+          if (current()) await apply(await teamOutcomeInputs());
+        } else {
+          await apply(null);
+        }
+      } catch (error) {
+        console.warn("Sonuç verisi okunamadı", error);
       }
     },
 

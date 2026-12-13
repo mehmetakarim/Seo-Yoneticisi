@@ -14,7 +14,7 @@ const pending = (key: string) => cache<ReportOperation[]>(key, { action: "pendin
 const online = () => teamSession.value && (teamReachable.value ?? navigator.onLine) ? teamClient.value : null;
 let flushing: Promise<void> | undefined;
 
-export async function loadGscReport(): Promise<OpportunityReport | null> {
+export async function loadGscReport(cachedOnly = false): Promise<OpportunityReport | null> {
   if (!teamGscMode()) return api.getOpportunityCache();
   const key = scope();
   const workspace = teamWorkspace.value;
@@ -22,7 +22,7 @@ export async function loadGscReport(): Promise<OpportunityReport | null> {
   let report = await cache<OpportunityReport | null>(key, { action: "read", key: "latest" });
   if (scope() !== key) return null;
   const remote = online();
-  if (remote) {
+  if (!cachedOnly && remote) {
     const result = await remote.from("team_gsc_reports").select("report").eq("workspace_id", workspace).maybeSingle().retry(false);
     if (scope() !== key) return null;
     if (!result.error) {

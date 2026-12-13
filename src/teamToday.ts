@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { shallowRef } from "vue";
-import { refreshTeamCatalog } from "./teamCatalog";
+import { readCachedTeamCatalog, refreshTeamCatalog } from "./teamCatalog";
 import { teamAccessIssue, teamClient, teamProject, teamReachable, teamSession, teamUser, teamWorkspace } from "./teamConnection";
 import { teamContacts } from "./teamContacts";
 import { teamGscMode, teamOutcomeInputs } from "./teamGsc";
@@ -144,11 +144,14 @@ async function decisionOverlay(scope: string, canEdit?: boolean) {
   return [...latest.values()];
 }
 
-export async function loadTeamTodayInputs(scope: string): Promise<TeamTodayInputs> {
+export async function loadTeamTodayInputs(scope: string, cachedOnly = false): Promise<TeamTodayInputs> {
   current(scope);
   const [report, catalog, seo, outcomes, contacts, pages, decisions] = await Promise.all([
-    loadGscReport(), refreshTeamCatalog(), listTeamProductSeo(), teamOutcomeInputs(),
-    teamContacts.list("", false, "", ""), Promise.all(storeKinds.map(listTeamStorePages)), readDecisions(scope, true),
+    loadGscReport(cachedOnly), cachedOnly ? readCachedTeamCatalog() : refreshTeamCatalog(),
+    listTeamProductSeo(cachedOnly), teamOutcomeInputs(cachedOnly),
+    teamContacts.list("", false, "", "", cachedOnly),
+    Promise.all(storeKinds.map((kind) => listTeamStorePages(kind, cachedOnly))),
+    cachedOnly ? decisionOverlay(scope) : readDecisions(scope, true),
   ]);
   current(scope);
   return {

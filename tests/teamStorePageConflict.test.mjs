@@ -211,6 +211,26 @@ test("blocks a previously inspected draft after changing workspaces during verif
   assert.equal(writes.length, 0);
 });
 
+test("returns a local catalog page while its Supabase refresh is pending", async (t) => {
+  const { page, central } = fixture(t, "brand", false);
+  assert.equal((await pages.listTeamStorePages(page.kind))[0].revision, 5);
+  let started, finish;
+  const pending = new Promise((resolve) => { started = resolve; });
+  const held = new Promise((resolve) => { finish = resolve; });
+  central.row = { ...central.row, revision: 6 };
+  central.beforeRead = () => { started(); return held; };
+  const refresh = pages.listTeamStorePages(page.kind);
+  try {
+    await pending;
+    const reads = central.reads;
+    assert.equal((await pages.listTeamStorePages(page.kind, true))[0].revision, 5);
+    assert.equal(central.reads, reads);
+  } finally {
+    finish();
+  }
+  assert.equal((await refresh)[0].revision, 6);
+});
+
 test("keeps the newer snapshot when overlapping lists finish in reverse order", async (t) => {
   const { page, central } = fixture(t, "category", false);
   let firstStarted, finishFirst;

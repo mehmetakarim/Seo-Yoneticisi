@@ -99,7 +99,7 @@ function deletionDate(value: string) {
         </span>
       </div>
       <button v-if="teamUser && teamQuoteCanEdit" class="secondary-action trash-toggle" type="button"
-        :disabled="trashOpen ? store.quoteLifecycleBusy : trashBusy" @click="store.setQuoteTrashOpen(!trashOpen)">
+        :disabled="store.quoteLifecycleBusy || teamQuoteSaving" @click="store.setQuoteTrashOpen(!trashOpen)">
         <Icon :name="trashOpen ? 'fileEdit' : 'archive'" :size="14" aria-hidden="true" />
         {{ trashOpen ? "Tekliflere dön" : "Silinenler" }}
       </button>
@@ -148,12 +148,12 @@ function deletionDate(value: string) {
 
     <div ref="rowsPane" class="rows om-scroll">
       <template v-if="trashOpen">
-        <p v-if="store.quotesBusy" class="trash-state" role="status">Silinen teklifler yükleniyor…</p>
-        <div v-else-if="store.quoteTrashError" class="trash-state" role="alert">
+        <p v-if="store.quotesBusy" class="trash-state" role="status"><Icon name="loader" :size="14" class="spin" aria-hidden="true" /> {{ store.quoteTrash.length ? "Silinen teklifler güncelleniyor…" : "Silinen teklifler yükleniyor…" }}</p>
+        <div v-if="store.quoteTrashError" class="trash-state" role="alert">
           <p>{{ store.quoteTrashError }}</p>
           <button class="secondary-action" type="button" :disabled="trashBusy" @click="store.loadQuotes()">Tekrar dene</button>
         </div>
-        <ul v-else-if="store.quoteTrash.length" class="trash-list" aria-label="Silinen teklifler">
+        <ul v-if="store.quoteTrash.length" class="trash-list" aria-label="Silinen teklifler">
           <li v-for="quote in store.quoteTrash" :key="quote.id" class="trash-row">
             <div class="row-main">
               <div class="row-name" :title="quote.no">{{ quote.no }}</div>
@@ -163,7 +163,7 @@ function deletionDate(value: string) {
               :disabled="trashBusy" @click="store.restoreQuote(quote.id)">Geri yükle</button>
           </li>
         </ul>
-        <div v-else class="empty">Silinmiş teklif yok.</div>
+        <div v-else-if="!store.quotesBusy && !store.quoteTrashError" class="empty">Silinmiş teklif yok.</div>
       </template>
       <TransitionGroup v-else-if="store.quotes.length" name="quote-row" tag="div">
         <div

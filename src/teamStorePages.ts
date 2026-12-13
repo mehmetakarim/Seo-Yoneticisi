@@ -111,7 +111,7 @@ export async function sharedStoreInventoryStatus() {
   return key === scope() && !teamAccessIssue.value ? { queued, latest } : null;
 }
 
-export async function listTeamStorePages(kind: string): Promise<StorePageDetail[]> {
+export async function listTeamStorePages(kind: string, cachedOnly = false): Promise<StorePageDetail[]> {
   if (teamStorePageWriteMode() === "local") return api.listStorePages(kind);
   if (!teamWorkspace.value || !teamUser.value || teamAccessIssue.value) return [];
   const ctx = readContext();
@@ -122,7 +122,7 @@ export async function listTeamStorePages(kind: string): Promise<StorePageDetail[
   const cached = () => cache<Page[] | null>(key, { action: "read", key: kind });
   let rows = await cached();
   assertCurrent(ctx);
-  if (remote) {
+  if (!cachedOnly && remote) {
     const fetched: Page[] = [];
     for (let start = 0; ; start += 100) {
       const result = await remote.from("team_store_pages").select("remote_id,details,revision")

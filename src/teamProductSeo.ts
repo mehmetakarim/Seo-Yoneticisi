@@ -206,10 +206,10 @@ async function overlay(ctx: Context, rows: TeamSeoRecord[]) {
   return result;
 }
 
-export async function listTeamProductSeo() {
+export async function listTeamProductSeo(cachedOnly = false) {
   const ctx = context();
   const cached = () => cache<TeamSeoRecord[]>(ctx.scope, { action: "contacts" });
-  if (!ctx.client) return overlay(ctx, await cached());
+  if (cachedOnly || !ctx.client) return overlay(ctx, await cached());
   const started = generation;
   const rows: TeamSeoRecord[] = [];
   for (let offset = 0; ; offset += 200) {
@@ -235,11 +235,11 @@ export async function listTeamProductSeo() {
   return overlay(ctx, started === generation ? rows : await cached());
 }
 
-export async function getTeamProductSeo(sku: string) {
+export async function getTeamProductSeo(sku: string, cachedOnly = false) {
   const ctx = context();
   const queued = (await readOperations(ctx)).filter((op) => op.contact.sku === sku).pop();
   if (queued) return queued.contact;
-  if (ctx.client) {
+  if (!cachedOnly && ctx.client) {
     const started = generation;
     const result = await ctx.client.from("team_product_seo").select("sku,draft,revision")
       .eq("workspace_id", ctx.workspace).eq("sku", sku).maybeSingle().retry(false);

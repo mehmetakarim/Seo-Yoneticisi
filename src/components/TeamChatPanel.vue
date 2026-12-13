@@ -34,7 +34,7 @@ function isReading(memberId: string) {
 }
 
 const {
-  members, selectedMember, messages, availability, loadingMessages, loadingOlder, hasOlder, sending, error,
+  members, selectedMember, messages, availability, loadingMessages, syncingMessages, loadingOlder, hasOlder, sending, error,
   unreadTotal, unreadByMember, incomingNotice, markRead,
   memberStatusAvailable, memberStatusSaving, memberStatusError, setMemberStatus,
   selectMember, backToMembers, loadOlder, sendMessage, shareProduct, retry,
@@ -469,7 +469,7 @@ defineExpose({ productShareTarget, sendProductToConversation });
       <div v-if="showConnection" class="connection-note">
         <Icon name="alert" :size="15" aria-hidden="true" />
         <span role="status">
-          {{ availability === "offline" ? "Çevrimdışısınız. Mesaj göndermek için bağlantı gerekli." : "Ekip bağlantısı şu anda kullanılamıyor." }}
+          {{ availability === "offline" ? "Çevrimdışısınız. Bu cihaza alınmış mesajları okuyabilirsiniz. Göndermek için bağlantı gerekli." : "Ekip bağlantısı şu anda kullanılamıyor." }}
         </span>
         <button v-if="availability === 'unavailable'" type="button" class="text-action" @click="retry()">Yenile</button>
       </div>
@@ -563,7 +563,11 @@ defineExpose({ productShareTarget, sendProductToConversation });
               tabindex="0"
               @scroll="onMessageScroll"
             >
-              <div v-if="hasOlder || loadingOlder" class="history-row">
+              <div v-if="loadingMessages || syncingMessages" class="history-row" role="status">
+                <Icon name="loader" :size="15" class="spin" aria-hidden="true" />
+                {{ messages.length ? "Mesajlar güncelleniyor…" : "Konuşma geçmişi yükleniyor…" }}
+              </div>
+              <div v-if="availability === 'online' && (hasOlder || loadingOlder)" class="history-row">
                 <button ref="historyButton" class="secondary-action" type="button" :disabled="loadingOlder" @click="showOlder">
                   <Icon :name="loadingOlder ? 'loader' : 'clock'" :size="14" :class="{ spin: loadingOlder }" aria-hidden="true" />
                   {{ loadingOlder ? "Yükleniyor…" : "Önceki mesajları yükle" }}

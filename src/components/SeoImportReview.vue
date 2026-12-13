@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { invoke } from "@tauri-apps/api/core";
 import { computed, ref, watch } from "vue";
-import { teamClient, teamReachable, teamSession, teamWorkspace } from "../teamConnection";
+import { teamAccessIssue, teamClient, teamProject, teamReachable, teamSession, teamUser, teamWorkspace } from "../teamConnection";
 import Icon from "./Icon.vue";
 
 type Source = "local" | "backup";
@@ -19,7 +20,13 @@ const sku = ref("");
 const search = ref("");
 const choice = ref<Source | null>(null);
 const detail = ref<Selection | null>(null);
-const loading = ref(false);
+const listLoading = ref(false);
+const rowsLoading = ref(false);
+const detailLoading = ref(false);
+const importScope = computed(() => !teamAccessIssue.value && teamProject.value && teamUser.value && teamWorkspace.value
+  ? JSON.stringify([teamProject.value, teamUser.value, teamWorkspace.value, "seo-import-review"]) : "");
+const local = <T>(scope: string, request: object) => invoke<T>("team_cache", { scope, request });
+const loading = computed(() => listLoading.value || rowsLoading.value || detailLoading.value);
 const saving = ref(false);
 const error = ref("");
 const savedRevision = ref<number | null>(null);
@@ -69,65 +76,97 @@ watch(visibleSkus, (visible) => {
 });
 
 watch(() => batches.value.length > 0, (present) => emit("records", present), { immediate: true });
-watch([teamClient, teamWorkspace, () => teamSession.value?.user.id, teamReachable, retryList], async ([client, workspace, user, reachable], previous, cleanup) => {
+watch([importScope, teamClient, teamReachable, retryList], async ([scope, client, reachable], previous, cleanup) => {
   let active = true;
   cleanup(() => { active = false; });
-  if (!previous || client !== previous[0] || workspace !== previous[1] || user !== previous[2]) {
+  if (scope !== previous?.[0]) {
     batches.value = [];
     batch.value = "";
     listLoaded.value = false;
+    detail.value = null;
   }
   error.value = "";
-  loading.value = false;
-  if (!client || !workspace || !user || reachable === false) return;
-  loading.value = true;
-  const result = await client.from("team_seo_imports").select("id,created_at").eq("workspace_id", workspace)
-    .order("created_at", { ascending: false }).limit(100);
-  if (!active) return;
-  loading.value = false;
-  if (result.error) {
-    error.value = "Hazırlanan SEO aktarımları okunamadı.";
-    return;
+  listLoading.value = !!scope;
+  if (!scope) return;
+  const workspace = teamWorkspace.value;
+  const apply = (rows: typeof batches.value) => {
+    batches.value = rows;
+    listLoaded.value = true;
+    const selection = batch.value || props.initialBatch;
+    batch.value = rows.find((item) => item.id === selection)?.id ?? rows[0]?.id ?? "";
+  };
+  try {
+    const saved = await local<typeof batches.value | null>(scope, { action: "read", key: "batches" }).catch(() => null);
+    if (!active) return;
+    if (saved) apply(saved);
+    if (!client || reachable === false) return;
+    const added = new Map(saved?.map((item) => [item.id, item]));
+    const watermark = saved?.[0]?.created_at;
+    for (let offset = 0; ; offset += 100) {
+      const query = client.from("team_seo_imports").select("id,created_at").eq("workspace_id", workspace)
+        .order("created_at", { ascending: false }).order("id").range(offset, offset + 99).retry(false);
+      if (watermark) query.gte("created_at", watermark);
+      const result = await query;
+      if (!active) return;
+      if (result.error) throw new Error("Hazırlanan SEO aktarımları okunamadı.");
+      for (const item of result.data) added.set(item.id, item);
+      if (!watermark || result.data.length < 100) break;
+    }
+    const rows = [...added.values()].sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id)).slice(0, 100);
+    apply(rows);
+    void local(scope, { action: "write", key: "batches", data: rows }).catch(() => {});
+  } catch {
+    if (active) error.value = "Hazırlanan SEO aktarımları okunamadı.";
+  } finally {
+    if (active) listLoading.value = false;
   }
-  batches.value = result.data;
-  listLoaded.value = true;
-  const selection = batch.value || props.initialBatch;
-  batch.value = result.data.find((item) => item.id === selection)?.id ?? result.data[0]?.id ?? "";
 }, { immediate: true });
 
-watch([batch, teamReachable], async ([id, reachable], [previousId], cleanup) => {
+watch([batch, importScope, teamReachable], async ([id, scope, reachable], previous, cleanup) => {
   let active = true;
   cleanup(() => { active = false; });
-  if (id !== previousId) {
+  if (id !== previous?.[0] || scope !== previous?.[1]) {
     skus.value = [];
     sourceBySku.value = {};
     sourceFilter.value = "all";
     sku.value = "";
     search.value = "";
+    detail.value = null;
   }
-  const client = teamClient.value;
-  if (!client || !id || !teamWorkspace.value || reachable === false) return;
-  loading.value = true;
-  error.value = "";
-  const found = new Map<string, number>();
-  const workspace = teamWorkspace.value;
-  for (let offset = 0; ; offset += 200) {
-    const page = await client.from("team_seo_import_rows").select("sku,source").eq("workspace_id", workspace)
-      .eq("import_id", id).order("sku").order("source").range(offset, offset + 199);
+  rowsLoading.value = !!id && !!scope;
+  if (!id || !scope) return;
+  const key = `batch:${id}:rows`;
+  const apply = (rows: Record<string, number>) => {
+    sourceBySku.value = rows;
+    skus.value = Object.keys(rows);
+  };
+  try {
+    const saved = await local<Record<string, number> | null>(scope, { action: "read", key }).catch(() => null);
     if (!active) return;
-    if (page.error) {
-      loading.value = false;
-      error.value = "Hazırlanan ürün kodları okunamadı.";
+    if (saved) {
+      apply(saved);
       return;
     }
-    for (const row of page.data) {
-      found.set(row.sku, (found.get(row.sku) ?? 0) | (row.source === "local" ? 1 : 2));
+    const client = teamClient.value;
+    if (!client || reachable === false) return;
+    const found = new Map<string, number>();
+    const workspace = teamWorkspace.value;
+    for (let offset = 0; ; offset += 200) {
+      const page = await client.from("team_seo_import_rows").select("sku,source").eq("workspace_id", workspace)
+        .eq("import_id", id).order("sku").order("source").range(offset, offset + 199).retry(false);
+      if (!active) return;
+      if (page.error) throw new Error("Hazırlanan ürün kodları okunamadı.");
+      for (const row of page.data) found.set(row.sku, (found.get(row.sku) ?? 0) | (row.source === "local" ? 1 : 2));
+      if (page.data.length < 200) break;
     }
-    if (page.data.length < 200) break;
+    const data = Object.fromEntries(found);
+    apply(data);
+    void local(scope, { action: "write", key, data }).catch(() => {});
+  } catch {
+    if (active) error.value = "Hazırlanan ürün kodları okunamadı.";
+  } finally {
+    if (active) rowsLoading.value = false;
   }
-  loading.value = false;
-  sourceBySku.value = Object.fromEntries(found);
-  skus.value = [...found.keys()];
 });
 
 let request = 0;
@@ -136,34 +175,52 @@ async function readProduct() {
   detail.value = null;
   choice.value = null;
   savedRevision.value = null;
-  const client = teamClient.value;
+  const scope = importScope.value;
   const workspace = teamWorkspace.value;
-  if (!client || !batch.value || !sku.value || !workspace) return;
+  const id = batch.value;
   const selected = sku.value;
-  loading.value = true;
-  error.value = "";
-  const [catalog, current, staged] = await Promise.all([
-    client.from("team_catalog").select("name,active").eq("workspace_id", workspace).eq("sku", selected).maybeSingle(),
-    client.from("team_product_seo").select("draft,revision").eq("workspace_id", workspace).eq("sku", selected).maybeSingle(),
-    client.from("team_seo_import_rows").select("source,draft").eq("workspace_id", workspace)
-      .eq("import_id", batch.value).eq("sku", selected),
-  ]);
-  if (sequence !== request || client !== teamClient.value || workspace !== teamWorkspace.value) return;
-  loading.value = false;
-  if (catalog.error || current.error || staged.error) {
-    error.value = "Ürün ve taslaklar karşılaştırılamadı.";
-    return;
+  detailLoading.value = !!scope && !!id && !!selected;
+  if (!scope || !id || !selected) return;
+  const key = `batch:${id}:product:${selected}`;
+  const current = () => sequence === request && scope === importScope.value && id === batch.value && selected === sku.value;
+  try {
+    const saved = await local<Selection | null>(scope, { action: "read", key }).catch(() => null);
+    if (!current()) return;
+    if (saved) detail.value = saved;
+    const client = teamClient.value;
+    if (!client || teamReachable.value === false) return;
+    const [catalog, revision, staged] = await Promise.all([
+      client.from("team_catalog").select("name,active").eq("workspace_id", workspace).eq("sku", selected).maybeSingle().retry(false),
+      client.from("team_product_seo").select("revision").eq("workspace_id", workspace).eq("sku", selected).maybeSingle().retry(false),
+      saved ? null : client.from("team_seo_import_rows").select("source,draft").eq("workspace_id", workspace)
+        .eq("import_id", id).eq("sku", selected).retry(false),
+    ]);
+    if (!current()) return;
+    if (catalog.error || revision.error || staged?.error) throw new Error("Ürün ve taslaklar karşılaştırılamadı.");
+    let seo = saved?.current ?? null;
+    if (revision.data && seo?.revision !== revision.data.revision) {
+      const result = await client.from("team_product_seo").select("draft,revision")
+        .eq("workspace_id", workspace).eq("sku", selected).maybeSingle().retry(false);
+      if (!current()) return;
+      if (result.error) throw new Error("Ortak taslak okunamadı.");
+      seo = result.data;
+    } else if (!revision.data) seo = null;
+    const data: Selection = {
+      sku: selected, name: catalog.data?.name ?? selected, active: catalog.data?.active === true, current: seo,
+      sources: saved?.sources ?? {
+        local: staged?.data?.find((row) => row.source === "local")?.draft ?? null,
+        backup: staged?.data?.find((row) => row.source === "backup")?.draft ?? null,
+      },
+    };
+    detail.value = data;
+    void local(scope, { action: "write", key, data }).catch(() => {});
+  } catch {
+    if (current()) error.value = "Ürün ve taslaklar karşılaştırılamadı.";
+  } finally {
+    if (current()) detailLoading.value = false;
   }
-  detail.value = {
-    sku: selected, name: catalog.data?.name ?? selected, active: catalog.data?.active === true,
-    current: current.data,
-    sources: {
-      local: staged.data.find((row) => row.source === "local")?.draft ?? null,
-      backup: staged.data.find((row) => row.source === "backup")?.draft ?? null,
-    },
-  };
 }
-watch(sku, () => { void readProduct(); });
+watch([sku, teamReachable], () => { void readProduct(); });
 
 async function applyDraft() {
   const client = teamClient.value;
@@ -172,7 +229,7 @@ async function applyDraft() {
   const selected = detail.value;
   const source = choice.value;
   const importId = batch.value;
-  if (saving.value || teamReachable.value === false || matchesCurrent.value || !client || !workspace
+  if (loading.value || saving.value || !importScope.value || teamReachable.value === false || matchesCurrent.value || !client || !workspace
     || !user || !importId || !selected?.active || !source || !selected.sources[source]) return;
   const expected = selected.current?.revision ?? null;
   const key = JSON.stringify([workspace, user, importId, selected.sku, source, expected]);
@@ -197,6 +254,7 @@ async function applyDraft() {
       return;
     }
     detail.value = { ...selected, current: { draft: selected.sources[source]!, revision: result.data } };
+    void local(importScope.value, { action: "write", key: `batch:${importId}:product:${selected.sku}`, data: detail.value }).catch(() => {});
     savedRevision.value = result.data;
     choice.value = null;
   } catch {
@@ -242,7 +300,7 @@ function show(value: unknown) {
       {{ filter.label }} <span>{{ filter.count }}</span>
     </button>
   </div>
-  <p v-if="loading" role="status" class="review-note">SEO kayıtları okunuyor…</p>
+  <p v-if="loading" role="status" class="review-note"><Icon name="loader" :size="14" class="spin" aria-hidden="true" /> {{ detailLoading ? "Ürün taslakları karşılaştırılıyor…" : rowsLoading ? "Aktarımdaki ürünler yükleniyor…" : "Hazırlanan aktarımlar eşitleniyor…" }}</p>
   <p v-if="error" role="alert" class="review-note warning">{{ error }}</p>
   <button v-if="error && !listLoaded && teamReachable !== false" class="secondary-action review-retry"
     type="button" @click="retryList++">Yeniden dene</button>
@@ -296,7 +354,7 @@ function show(value: unknown) {
         </select>
       </label>
       <button type="button" class="primary-action" :class="{ busy: saving }"
-        :disabled="!choice || saving || matchesCurrent || teamReachable === false" @click="applyDraft">
+        :disabled="!choice || loading || saving || matchesCurrent || teamReachable === false" @click="applyDraft">
         {{ saving ? "Uygulanıyor…" : "Ortak taslağa uygula" }}
       </button>
     </div>
