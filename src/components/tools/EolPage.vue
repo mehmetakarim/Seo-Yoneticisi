@@ -214,13 +214,7 @@ function eylem(p: { id: string; key: string }) {
       @close="store.cancelCanonicalPicker()"
     >
       <div class="pick-row">
-        <input
-          v-model="store.canonicalQuery"
-          class="pick-in"
-          type="text"
-          placeholder="Ürün adı yazın (en az 3 harf)"
-          @keyup.enter="store.searchCanonicalTarget()"
-        />
+        <bl-input :value="store.canonicalQuery" class="pick-in" type="text" placeholder="Ürün adı yazın (en az 3 harf)" @keyup.enter="store.searchCanonicalTarget()" @bl-input="store.canonicalQuery = $event.detail" />
         <button
           class="succ-btn"
           :disabled="store.canonicalSearching || store.canonicalQuery.trim().length < 3"

@@ -280,7 +280,7 @@ function show(value: unknown) {
       </select>
     </label>
     <label v-if="batch">SKU filtrele
-      <input v-model="search" class="fx" placeholder="Ürün kodu" :disabled="saving" />
+      <bl-input :value="search" placeholder="Ürün kodu" :disabled="saving" @bl-input="search = $event.detail" />
     </label>
     <label v-if="batch">Ürün
       <select v-model="sku" class="fx" :disabled="saving || !visibleSkus.length">
@@ -315,7 +315,7 @@ function show(value: unknown) {
     </div>
     <p v-if="!detail.active" class="review-note warning">Ürün etkin ortak katalogda bulunamadı. Kaynak kayıtları inceleme alanında duruyor.</p>
     <div class="review-tools">
-      <label><input v-model="differencesOnly" type="checkbox" /> Yalnız farklı alanları göster</label>
+      <bl-checkbox :checked="differencesOnly" @bl-checkbox-change="differencesOnly = $event.detail">Yalnız farklı alanları göster</bl-checkbox>
       <bl-button v-if="selectedIndex >= 0 && selectedIndex < visibleSkus.length - 1" variant="secondary" kind="neutral" :disabled="saving" @bl-click="sku = visibleSkus[selectedIndex + 1]">Sonraki SKU</bl-button>
     </div>
     <p v-if="!fields.length" class="review-note">Karşılaştırılan kayıtlarda alan farkı yok.</p>

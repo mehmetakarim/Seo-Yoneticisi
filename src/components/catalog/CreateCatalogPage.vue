@@ -81,34 +81,16 @@ async function submit() {
           <fieldset :disabled="busy">
             <label>
               {{ kind === "blog" ? "Yazı başlığı" : kind === "category" ? "Kategori adı" : "Marka adı" }}
-              <input ref="nameInput" v-model.trim="draft.name" class="fx" maxlength="255" required />
+              <bl-input :value="draft.name" ref="nameInput" maxlength="255" required @bl-input="draft.name = $event.detail.trim()" />
             </label>
-            <label>
-              URL adı (isteğe bağlı)
-              <input v-model.trim="draft.slug" class="fx" maxlength="255" pattern="[a-z0-9\-]+" placeholder="ornek-sayfa" />
-            </label>
+            <bl-input label="URL adı (isteğe bağlı)" label-fixed :value="draft.slug" maxlength="255" pattern="[a-z0-9\-]+" placeholder="ornek-sayfa" @bl-input="draft.slug = $event.detail.trim()" />
             <template v-if="kind === 'blog'">
-              <label>
-                Kısa özet
-                <textarea v-model.trim="draft.excerpt" class="fx" rows="2" required></textarea>
-              </label>
-              <label>
-                Yazı metni
-                <textarea v-model.trim="draft.content" class="fx" rows="5" required></textarea>
-              </label>
+              <bl-textarea label="Kısa özet" label-fixed :value="draft.excerpt" rows="2" required @bl-input="draft.excerpt = $event.detail.trim()" />
+              <bl-textarea label="Yazı metni" label-fixed :value="draft.content" rows="5" required @bl-input="draft.content = $event.detail.trim()" />
             </template>
-            <label>
-              SEO başlığı (isteğe bağlı)
-              <input v-model.trim="draft.pageTitle" class="fx" maxlength="255" />
-            </label>
-            <label>
-              Meta açıklama (isteğe bağlı)
-              <textarea v-model.trim="draft.metaDescription" class="fx" maxlength="160" rows="2"></textarea>
-            </label>
-            <label class="publish">
-              <input v-model="draft.publish" type="checkbox" />
-              Oluşturduğumda mağazada yayınla
-            </label>
+            <bl-input label="SEO başlığı (isteğe bağlı)" label-fixed :value="draft.pageTitle" maxlength="255" @bl-input="draft.pageTitle = $event.detail.trim()" />
+            <bl-textarea label="Meta açıklama (isteğe bağlı)" label-fixed :value="draft.metaDescription" maxlength="160" rows="2" @bl-input="draft.metaDescription = $event.detail.trim()" />
+            <bl-checkbox class="publish" :checked="draft.publish" @bl-checkbox-change="draft.publish = $event.detail">Oluşturduğumda mağazada yayınla</bl-checkbox>
           </fieldset>
           <p v-if="error" class="create-error" role="alert">{{ error }}</p>
         </form>

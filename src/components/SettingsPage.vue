@@ -251,7 +251,6 @@ const seoCountry = ref("tr");
 const gscSiteUrl = ref("");
 const ideasoftDomain = ref("");
 const ideasoftToken = ref("");
-const showIsToken = ref(false);
 const isHint = ref("");
 const isOk = ref(false);
 const isBusy = ref(false);
@@ -259,8 +258,6 @@ const editedIdeaToken = ref(false);
 watch([ideasoftDomain, ideasoftToken], () => { isHint.value = ""; });
 watch(sharedIntegrationScope, () => { editedIdeaToken.value = false; });
 const gscEmail = ref("");
-const showKey = ref(false);
-const showCapKey = ref(false);
 const xmlHint = ref("");
 const xmlOk = ref(false);
 const keyHint = ref("");
@@ -827,21 +824,11 @@ async function restoreBackup() {
                 <div class="settings-fields">
                   <div>
                     <label class="lbl" for="local-ideasoft-origin">Mağaza adresi</label>
-                    <input id="local-ideasoft-origin" v-model="ideasoftDomain" class="fx inp" :disabled="isBusy"
-                           placeholder="https://magazaniz.myideasoft.com" />
+                    <bl-input :value="ideasoftDomain" id="local-ideasoft-origin" class="inp" :disabled="isBusy" placeholder="https://magazaniz.myideasoft.com" @bl-input="ideasoftDomain = $event.detail" />
                   </div>
                   <div>
                     <label class="lbl" for="local-ideasoft-token">Access Token</label>
-                    <div class="key-wrap">
-                      <input id="local-ideasoft-token" v-model="ideasoftToken" class="fx inp"
-                             :type="showIsToken ? 'text' : 'password'" :disabled="isBusy"
-                             autocomplete="off" spellcheck="false" placeholder="IdeaSoft panelindeki token"
-                             @input="editedIdeaToken = true" />
-                      <button class="eye" type="button" :aria-pressed="showIsToken"
-                              :aria-label="showIsToken ? 'Token’ı gizle' : 'Token’ı göster'" @click="showIsToken = !showIsToken">
-                        <Icon name="eye" :size="15" />
-                      </button>
-                    </div>
+                    <bl-input id="local-ideasoft-token" type="password" :disabled="isBusy" autocomplete="off" spellcheck="false" placeholder="IdeaSoft panelindeki token" :value="ideasoftToken" @bl-input="ideasoftToken = $event.detail; editedIdeaToken = true" />
                   </div>
                 </div>
                 <div class="settings-actions">
@@ -867,7 +854,7 @@ async function restoreBackup() {
               <div class="disclosure-content">
                 <label class="lbl" for="device-feed-url">{{ teamWorkspace ? "Bu cihazın XML adresi" : "XML adresi" }}</label>
                 <div class="input-row">
-                  <input id="device-feed-url" v-model="feedUrl" class="fx inp" placeholder="https://siteniz.com/feed/urunler.xml" @change="persist" />
+                  <bl-input id="device-feed-url" placeholder="https://siteniz.com/feed/urunler.xml" @bl-change="persist" :value="feedUrl" @bl-input="feedUrl = $event.detail" />
                   <bl-button variant="secondary" kind="neutral" @bl-click="testXml">Bağlantıyı test et</bl-button>
                 </div>
                 <p v-if="xmlHint" class="fhint" role="status" :class="{ success: xmlOk, error: !xmlOk }">{{ xmlHint }}</p>
@@ -920,7 +907,7 @@ async function restoreBackup() {
               <div class="card-body">
                 <div>
                   <label class="lbl" for="gsc-property">Mülk adresi</label>
-                  <input id="gsc-property" v-model="gscSiteUrl" class="fx inp" placeholder="sc-domain:siteniz.com veya https://siteniz.com/" @change="persist" />
+                  <bl-input id="gsc-property" placeholder="sc-domain:siteniz.com veya https://siteniz.com/" @bl-change="persist" :value="gscSiteUrl" @bl-input="gscSiteUrl = $event.detail" />
                 </div>
                 <div>
                   <div class="lbl">Hizmet hesabı</div>
@@ -942,13 +929,7 @@ async function restoreBackup() {
               <div class="disclosure-content">
                 <label class="lbl" for="capsolver-key">CapSolver API anahtarı</label>
                 <div class="input-row">
-                  <div class="key-wrap">
-                    <input id="capsolver-key" v-model="capsolverKey" class="fx inp" :type="showCapKey ? 'text' : 'password'"
-                           autocomplete="off" spellcheck="false" placeholder="CAP-…" @change="persist" />
-                    <button class="eye" type="button" :aria-pressed="showCapKey" :aria-label="showCapKey ? 'Anahtarı gizle' : 'Anahtarı göster'" @click="showCapKey = !showCapKey">
-                      <Icon name="eye" :size="15" />
-                    </button>
-                  </div>
+                  <bl-input id="capsolver-key" type="password" autocomplete="off" spellcheck="false" placeholder="CAP-…" @bl-change="persist" :value="capsolverKey" @bl-input="capsolverKey = $event.detail" />
                   <bl-button variant="secondary" kind="neutral" @bl-click="testCapsolver">Anahtarı test et</bl-button>
                 </div>
                 <p class="fhint" role="status" :class="{ success: capHint && capOk, error: capHint && !capOk }">
@@ -957,7 +938,7 @@ async function restoreBackup() {
                 <div class="follow-up-field">
                   <label class="lbl" for="research-country">Araştırma ülkesi</label>
                   <div class="input-row">
-                    <input id="research-country" v-model="seoCountry" class="fx inp country" maxlength="2" placeholder="tr" @change="persist" />
+                    <bl-input id="research-country" class="country" maxlength="2" placeholder="tr" @bl-change="persist" :value="seoCountry" @bl-input="seoCountry = $event.detail" />
                     <span class="country-hint">İki harfli ülke kodu, ör. tr</span>
                   </div>
                 </div>
@@ -978,9 +959,7 @@ async function restoreBackup() {
                 <form v-if="sharedGeminiRole === 'owner'" @submit.prevent="checkSharedGemini('save')">
                   <label class="lbl" for="shared-gemini-key">Yeni Gemini API anahtarı</label>
                   <div class="input-row">
-                    <input id="shared-gemini-key" v-model="sharedGeminiKey" class="fx inp" type="password"
-                           autocomplete="off" spellcheck="false" maxlength="1024"
-                           :disabled="!sharedGeminiReady || !!sharedGeminiBusy" required />
+                    <bl-input :value="sharedGeminiKey" id="shared-gemini-key" class="inp" type="password" autocomplete="off" spellcheck="false" maxlength="1024" :disabled="!sharedGeminiReady || !!sharedGeminiBusy" required @bl-input="sharedGeminiKey = $event.detail" />
                     <bl-button type="submit" :disabled="!sharedGeminiReady || !!sharedGeminiBusy || !sharedGeminiKey.trim()">{{ sharedGeminiBusy === "save" ? "Doğrulanıyor…" : "Doğrula ve ekibe kaydet" }}</bl-button>
                   </div>
                 </form>
@@ -1012,13 +991,7 @@ async function restoreBackup() {
                 <label class="lbl" for="device-gemini-key">Gemini API anahtarı</label>
                 <p v-if="teamWorkspace" class="zhint">Bu anahtar, ürün ve mağaza sayfası üretimi ile Asistan ve halef önerilerinde doğrudan Gemini’ye bağlanır.</p>
                 <div class="input-row">
-                  <div class="key-wrap">
-                    <input id="device-gemini-key" v-model="geminiKey" class="fx inp" :type="showKey ? 'text' : 'password'"
-                           autocomplete="off" spellcheck="false" placeholder="AIza…" @change="persist" />
-                    <button class="eye" type="button" :aria-pressed="showKey" :aria-label="showKey ? 'Anahtarı gizle' : 'Anahtarı göster'" @click="showKey = !showKey">
-                      <Icon name="eye" :size="15" />
-                    </button>
-                  </div>
+                  <bl-input id="device-gemini-key" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…" @bl-change="persist" :value="geminiKey" @bl-input="geminiKey = $event.detail" />
                   <bl-button variant="secondary" kind="neutral" @bl-click="testKey">Bağlantıyı test et</bl-button>
                 </div>
                 <p v-if="keyHint" class="fhint" role="status" :class="{ success: keyOk, error: !keyOk }">{{ keyHint }}</p>
@@ -1109,22 +1082,21 @@ async function restoreBackup() {
                     <div class="workflow-quote-fields">
                       <div>
                         <label class="lbl" for="quote-seller">Belgedeki firma adı</label>
-                        <input id="quote-seller" v-model="teklifSatici" class="inp fx" placeholder="Örn. Kurumsal IT" />
+                        <bl-input :value="teklifSatici" id="quote-seller" class="inp" placeholder="Örn. Kurumsal IT" @bl-input="teklifSatici = $event.detail" />
                       </div>
                       <div>
                         <label class="lbl" for="quote-validity">Geçerlilik (gün)</label>
-                        <input id="quote-validity" v-model.number="teklifGun" class="inp fx" type="number" min="1" max="365" required />
+                        <bl-input :value="teklifGun" id="quote-validity" class="inp" type="number" min="1" max="365" required @bl-input="teklifGun = Number($event.detail)" />
                       </div>
                       <div>
                         <label class="lbl" for="quote-tax">Elle girilen KDV (%)</label>
-                        <input id="quote-tax" v-model.number="teklifKdv" class="inp fx" type="number" min="0" max="100" required aria-describedby="quote-tax-note" />
+                        <bl-input :value="teklifKdv" id="quote-tax" class="inp" type="number" min="0" max="100" required aria-describedby="quote-tax-note" @bl-input="teklifKdv = Number($event.detail)" />
                       </div>
                     </div>
                     <p id="quote-tax-note" class="zhint">Katalog kalemleri ürünün kendi KDV oranını kullanır.</p>
                     <div>
                       <label class="lbl" for="quote-footer">Belge alt notu</label>
-                      <textarea id="quote-footer" v-model="teklifDipnot" class="inp fx om-scroll workflow-note"
-                                rows="4" placeholder="Ödeme koşulu, teslim süresi, garanti…"></textarea>
+                      <bl-textarea :value="teklifDipnot" id="quote-footer" class="inp om-scroll workflow-note" rows="4" placeholder="Ödeme koşulu, teslim süresi, garanti…" @bl-input="teklifDipnot = $event.detail" />
                     </div>
                   </div>
                 </article>
@@ -1146,11 +1118,11 @@ async function restoreBackup() {
                       <div class="workflow-focus-fields">
                         <div>
                           <label class="lbl" for="focus-duration">Çalışma (dk.)</label>
-                          <input id="focus-duration" v-model.number="seansDk" class="inp fx" type="number" min="5" max="90" required />
+                          <bl-input :value="seansDk" id="focus-duration" class="inp" type="number" min="5" max="90" required @bl-input="seansDk = Number($event.detail)" />
                         </div>
                         <div>
                           <label class="lbl" for="break-duration">Mola (dk.)</label>
-                          <input id="break-duration" v-model.number="molaDk" class="inp fx" type="number" min="1" max="30" required />
+                          <bl-input :value="molaDk" id="break-duration" class="inp" type="number" min="1" max="30" required @bl-input="molaDk = Number($event.detail)" />
                         </div>
                       </div>
                       <details class="workflow-measurements">
@@ -1171,14 +1143,12 @@ async function restoreBackup() {
                         <h4 id="workflow-reminder-title">Müşteri hatırlatması</h4>
                         <p class="zhint">Sonraki adım tarihi olmayan müşteriler, belirlediğin süre boyunca temas kurulmadığında Bugün listesine düşer.</p>
                       </div>
-                      <label class="workflow-switch">
-                        <input id="contact-reminder" v-model="reminderEnabled" type="checkbox" role="switch" aria-labelledby="workflow-reminder-title" />
-                        <span>{{ reminderEnabled ? "Açık" : "Kapalı" }}</span>
-                      </label>
+                      <bl-switch id="contact-reminder" class="workflow-switch" :checked="reminderEnabled" aria-labelledby="workflow-reminder-title"
+                        @bl-switch-toggle="reminderEnabled = $event.detail">{{ reminderEnabled ? "Açık" : "Kapalı" }}</bl-switch>
                       <div v-if="reminderEnabled" class="workflow-reminder-fields">
                         <div>
                           <label class="lbl" for="contact-inactivity">Temassız geçen gün</label>
-                          <input id="contact-inactivity" v-model.number="sessizGun" class="inp fx" type="number" min="1" max="365" required />
+                          <bl-input :value="sessizGun" id="contact-inactivity" class="inp" type="number" min="1" max="365" required @bl-input="sessizGun = Number($event.detail)" />
                         </div>
                         <p v-if="sessizlik.suggestion !== null" class="zhint">
                           {{ sessizlik.sample_contacts }} kişinin temas geçmişine göre
