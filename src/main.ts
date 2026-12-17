@@ -2,6 +2,7 @@ import { createApp } from "vue";
 import { createPinia } from "pinia";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import "./baklava";
 import "./styles.css";
 
 if (isTauri() && getCurrentWindow().label === "team-chat-player") {
