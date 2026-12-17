@@ -846,10 +846,7 @@ async function restoreBackup() {
                 </div>
                 <div class="settings-actions">
                   <p v-if="teamWorkspace" class="zhint">Çalışma alanı sahibi aynı mağaza için yeni token’ı kaydettiğinde ekip bağlantısı da güncellenir.</p>
-                  <button class="solid" type="submit" :disabled="isBusy || sharedIdeasoftBusy">
-                    <Icon :name="isBusy ? 'refresh' : 'check'" :size="14" :class="{ spin: isBusy }" />
-                    {{ isBusy ? "Doğrulanıyor…" : "Bağlantıyı doğrula ve kaydet" }}
-                  </button>
+                  <bl-button icon="check" type="submit" :disabled="isBusy || sharedIdeasoftBusy" :loading="isBusy">{{ isBusy ? "Doğrulanıyor…" : "Bağlantıyı doğrula ve kaydet" }}</bl-button>
                 </div>
                 <p v-if="isHint" class="fhint" role="status" :class="{ success: isOk, error: !isOk }">{{ isHint }}</p>
               </form>
@@ -857,12 +854,8 @@ async function restoreBackup() {
                 <summary><Icon name="link" :size="16" /> <span>Ortak bağlantı araçları</span><Icon class="disclosure-arrow" name="arrowRight" :size="15" /></summary>
                 <div class="disclosure-content">
                   <div class="css-row">
-                    <button class="ghost" type="button" :disabled="sharedIdeasoftBusy || isBusy" @click="checkSharedIdeasoft">
-                      {{ sharedIdeasoftBusy ? "Kontrol ediliyor…" : "Ortak bağlantıyı test et" }}
-                    </button>
-                    <button v-if="ideaSecretsUrl" class="ghost" type="button" @click="openIdeaSecrets">
-                      <Icon name="external" :size="13" /> Supabase Secrets
-                    </button>
+                    <bl-button variant="secondary" kind="neutral" :disabled="sharedIdeasoftBusy || isBusy" @bl-click="checkSharedIdeasoft">{{ sharedIdeasoftBusy ? "Kontrol ediliyor…" : "Ortak bağlantıyı test et" }}</bl-button>
+                    <bl-button v-if="ideaSecretsUrl" variant="secondary" kind="neutral" icon="external_link" @bl-click="openIdeaSecrets">Supabase Secrets</bl-button>
                   </div>
                   <p v-if="sharedIdeasoftHint" class="fhint" role="status" :class="{ success: sharedIdeasoftOk, error: !sharedIdeasoftOk }">{{ sharedIdeasoftHint }}</p>
                 </div>
@@ -875,7 +868,7 @@ async function restoreBackup() {
                 <label class="lbl" for="device-feed-url">{{ teamWorkspace ? "Bu cihazın XML adresi" : "XML adresi" }}</label>
                 <div class="input-row">
                   <input id="device-feed-url" v-model="feedUrl" class="fx inp" placeholder="https://siteniz.com/feed/urunler.xml" @change="persist" />
-                  <button class="ghost" type="button" @click="testXml">Bağlantıyı test et</button>
+                  <bl-button variant="secondary" kind="neutral" @bl-click="testXml">Bağlantıyı test et</bl-button>
                 </div>
                 <p v-if="xmlHint" class="fhint" role="status" :class="{ success: xmlOk, error: !xmlOk }">{{ xmlHint }}</p>
               </div>
@@ -886,10 +879,7 @@ async function restoreBackup() {
               <div class="disclosure-content">
                 <div class="settings-actions">
                   <p class="zhint">Kategori, marka ve blog kayıtlarını yeniler. İçerik açığı analizi bu listeyi kullanır.</p>
-                  <button class="ghost" :disabled="envYukleniyor" @click="envanterCek">
-                    <Icon name="refresh" :size="14" :class="{ spin: envYukleniyor }" />
-                    {{ envYukleniyor ? "Yenileniyor…" : "Envanteri yenile" }}
-                  </button>
+                  <bl-button variant="secondary" kind="neutral" icon="change" :disabled="envYukleniyor" @bl-click="envanterCek" :loading="envYukleniyor">{{ envYukleniyor ? "Yenileniyor…" : "Envanteri yenile" }}</bl-button>
                 </div>
                 <p v-if="envHint" class="fhint" role="status" :class="{ error: envHataMi }">{{ envHint }}</p>
                 <div v-if="envanter.length" class="env-tablo">
@@ -910,10 +900,8 @@ async function restoreBackup() {
               <div class="disclosure-content">
                 <p class="zhint">Teknik tabloların mağazada doğru görünmesi için bu CSS’i tema dosyanıza ekleyin.</p>
                 <div class="css-row">
-                  <button class="solid" @click="copyCss">
-                    <Icon :name="cssCopied ? 'check' : 'copy'" :size="14" /> {{ cssCopied ? "Kopyalandı" : "CSS’i kopyala" }}
-                  </button>
-                  <button class="ghost" :aria-expanded="cssOpen" @click="cssOpen = !cssOpen">{{ cssOpen ? "Kodu gizle" : "Kodu göster" }}</button>
+                  <bl-button :icon="cssCopied ? 'check' : 'copy'" @bl-click="copyCss">{{ cssCopied ? "Kopyalandı" : "CSS’i kopyala" }}</bl-button>
+                  <bl-button variant="secondary" kind="neutral" :aria-expanded="cssOpen" @bl-click="cssOpen = !cssOpen">{{ cssOpen ? "Kodu gizle" : "Kodu göster" }}</bl-button>
                 </div>
                 <pre v-if="cssOpen" class="css-block om-scroll">{{ TECH_TABLE_CSS }}</pre>
               </div>
@@ -927,7 +915,7 @@ async function restoreBackup() {
                   <h3 class="ch-title">Google Search Console</h3>
                   <p class="ch-sub">Arama sorgularını ve SEO değişikliklerinin sonuçlarını ölçün.</p>
                 </div>
-                <button type="button" class="ghost" @click="showGuide = true"><Icon name="info" :size="14" /> Kurulum rehberi</button>
+                <bl-button variant="secondary" kind="neutral" icon="info" @bl-click="showGuide = true">Kurulum rehberi</bl-button>
               </header>
               <div class="card-body">
                 <div>
@@ -939,11 +927,11 @@ async function restoreBackup() {
                   <div v-if="gscEmail" class="sa-loaded">
                     <div class="sa-info"><Icon name="badgeCheck" :size="16" class="success" /><span class="sa-email">{{ gscEmail }}</span></div>
                     <div class="sa-actions">
-                      <button class="ghost" type="button" @click="testGsc">Bağlantıyı test et</button>
-                      <button class="ghost danger" type="button" @click="removeSa">Kaldır</button>
+                      <bl-button variant="secondary" kind="neutral" @bl-click="testGsc">Bağlantıyı test et</bl-button>
+                      <bl-button variant="secondary" kind="danger" @bl-click="removeSa">Kaldır</bl-button>
                     </div>
                   </div>
-                  <button v-else class="ghost" type="button" @click="uploadSa"><Icon name="upload" :size="14" /> JSON yükle</button>
+                  <bl-button v-else variant="secondary" kind="neutral" icon="upload" @bl-click="uploadSa">JSON yükle</bl-button>
                   <p v-if="gscHint" class="fhint" role="status" :class="{ success: gscOk, error: !gscOk }">{{ gscHint }}</p>
                 </div>
               </div>
@@ -961,7 +949,7 @@ async function restoreBackup() {
                       <Icon name="eye" :size="15" />
                     </button>
                   </div>
-                  <button class="ghost" @click="testCapsolver">Anahtarı test et</button>
+                  <bl-button variant="secondary" kind="neutral" @bl-click="testCapsolver">Anahtarı test et</bl-button>
                 </div>
                 <p class="fhint" role="status" :class="{ success: capHint && capOk, error: capHint && !capOk }">
                   {{ capHint || "Ahrefs üzerinden anahtar kelime araştırması için kullanılır." }}
@@ -984,11 +972,7 @@ async function restoreBackup() {
                   <h3 class="ch-title">Ortak Gemini</h3>
                   <p class="ch-sub">Cihaz anahtarı girilmediyse ürün ve mağaza sayfası üretimi bu bağlantıyı kullanır.</p>
                 </div>
-                <button v-if="sharedGeminiCanTest" type="button" class="ghost"
-                        :disabled="!sharedGeminiReady || !!sharedGeminiBusy" @click="checkSharedGemini('test')">
-                  <Icon name="refresh" :size="14" :class="{ spin: sharedGeminiBusy === 'test' }" />
-                  {{ sharedGeminiBusy === "test" ? "Kontrol ediliyor…" : "Bağlantıyı test et" }}
-                </button>
+                <bl-button v-if="sharedGeminiCanTest" variant="secondary" kind="neutral" icon="change" :disabled="!sharedGeminiReady || !!sharedGeminiBusy" @bl-click="checkSharedGemini('test')" :loading="sharedGeminiBusy === 'test'">{{ sharedGeminiBusy === "test" ? "Kontrol ediliyor…" : "Bağlantıyı test et" }}</bl-button>
               </header>
               <div class="card-body">
                 <form v-if="sharedGeminiRole === 'owner'" @submit.prevent="checkSharedGemini('save')">
@@ -997,9 +981,7 @@ async function restoreBackup() {
                     <input id="shared-gemini-key" v-model="sharedGeminiKey" class="fx inp" type="password"
                            autocomplete="off" spellcheck="false" maxlength="1024"
                            :disabled="!sharedGeminiReady || !!sharedGeminiBusy" required />
-                    <button class="solid" type="submit" :disabled="!sharedGeminiReady || !!sharedGeminiBusy || !sharedGeminiKey.trim()">
-                      {{ sharedGeminiBusy === "save" ? "Doğrulanıyor…" : "Doğrula ve ekibe kaydet" }}
-                    </button>
+                    <bl-button type="submit" :disabled="!sharedGeminiReady || !!sharedGeminiBusy || !sharedGeminiKey.trim()">{{ sharedGeminiBusy === "save" ? "Doğrulanıyor…" : "Doğrula ve ekibe kaydet" }}</bl-button>
                   </div>
                 </form>
                 <p v-if="!sharedGeminiReady" class="zhint">Supabase bağlantısı bekleniyor.</p>
@@ -1018,14 +1000,8 @@ async function restoreBackup() {
               <details v-if="sharedGeminiCanTest" class="settings-disclosure inside-card">
                 <summary><Icon name="settings" :size="16" /> <span>Anahtar ve üretim araçları</span><Icon class="disclosure-arrow" name="arrowRight" :size="15" /></summary>
                 <div class="disclosure-content css-row">
-                  <button v-if="sharedGeminiRole === 'owner' && store.settings?.gemini_api_key.trim()" class="ghost" type="button"
-                          :disabled="!sharedGeminiReady || !!sharedGeminiBusy" @click="checkSharedGemini('reuse')">
-                    {{ sharedGeminiBusy === "reuse" ? "Doğrulanıyor…" : "Cihazdaki anahtarı ekibe kaydet" }}
-                  </button>
-                  <button class="ghost" type="button" :disabled="!sharedGeminiReady || !!sharedGeminiBusy" @click="checkSharedGemini('preview')">
-                    <Icon name="sparkles" :size="14" />
-                    {{ sharedGeminiBusy === "preview" ? "Üretiliyor…" : "Ortak bağlantıyla örnek üret" }}
-                  </button>
+                  <bl-button v-if="sharedGeminiRole === 'owner' && store.settings?.gemini_api_key.trim()" variant="secondary" kind="neutral" :disabled="!sharedGeminiReady || !!sharedGeminiBusy" @bl-click="checkSharedGemini('reuse')">{{ sharedGeminiBusy === "reuse" ? "Doğrulanıyor…" : "Cihazdaki anahtarı ekibe kaydet" }}</bl-button>
+                  <bl-button variant="secondary" kind="neutral" icon="ai" :disabled="!sharedGeminiReady || !!sharedGeminiBusy" @bl-click="checkSharedGemini('preview')">{{ sharedGeminiBusy === "preview" ? "Üretiliyor…" : "Ortak bağlantıyla örnek üret" }}</bl-button>
                 </div>
               </details>
             </article>
@@ -1043,7 +1019,7 @@ async function restoreBackup() {
                       <Icon name="eye" :size="15" />
                     </button>
                   </div>
-                  <button class="ghost" @click="testKey">Bağlantıyı test et</button>
+                  <bl-button variant="secondary" kind="neutral" @bl-click="testKey">Bağlantıyı test et</bl-button>
                 </div>
                 <p v-if="keyHint" class="fhint" role="status" :class="{ success: keyOk, error: !keyOk }">{{ keyHint }}</p>
               </div>
@@ -1054,10 +1030,7 @@ async function restoreBackup() {
               <div class="disclosure-content spaced-content">
                 <div class="settings-actions">
                   <p class="zhint">Bir model kota sınırına ulaşırsa uygulama sıradaki modeli dener.</p>
-                  <button class="ghost" :disabled="modelYukleniyor" @click="modelleriGetir">
-                    <Icon name="refresh" :size="14" :class="{ spin: modelYukleniyor }" />
-                    {{ modelYukleniyor ? "Getiriliyor…" : "Modelleri getir" }}
-                  </button>
+                  <bl-button variant="secondary" kind="neutral" icon="change" :disabled="modelYukleniyor" @bl-click="modelleriGetir" :loading="modelYukleniyor">{{ modelYukleniyor ? "Getiriliyor…" : "Modelleri getir" }}</bl-button>
                 </div>
                 <p v-if="modelHint" class="fhint" role="status" :class="{ error: modelHataMi }">{{ modelHint }}</p>
 
@@ -1070,10 +1043,10 @@ async function restoreBackup() {
                     <span v-if="denenen === m" class="m-not">Deneniyor…</span>
                     <span v-else-if="deneme[m]" class="m-not" :class="{ success: deneme[m]!.ok, error: !deneme[m]!.ok }">{{ deneme[m]!.metin }}</span>
                     <div class="model-actions">
-                      <button class="m-dug" title="Yukarı taşı" :aria-label="m + ' modelini yukarı taşı'" :disabled="i === 0" @click="tasi(z, i, -1)">↑</button>
-                      <button class="m-dug" title="Aşağı taşı" :aria-label="m + ' modelini aşağı taşı'" :disabled="i === z.liste.length - 1" @click="tasi(z, i, 1)">↓</button>
-                      <button class="m-dug" title="Bir Gemini isteği ile modeli dene" :disabled="!!denenen" @click="dene(m)">Dene</button>
-                      <button class="m-dug sil" title="Zincirden çıkar" :aria-label="m + ' modelini çıkar'" @click="cikar(z, i)">×</button>
+                      <bl-button variant="tertiary" kind="neutral" size="small" title="Yukarı taşı" :label="m + ' modelini yukarı taşı'" :disabled="i === 0" @bl-click="tasi(z, i, -1)">↑</bl-button>
+                      <bl-button variant="tertiary" kind="neutral" size="small" title="Aşağı taşı" :label="m + ' modelini aşağı taşı'" :disabled="i === z.liste.length - 1" @bl-click="tasi(z, i, 1)">↓</bl-button>
+                      <bl-button variant="tertiary" kind="neutral" size="small" title="Bir Gemini isteği ile modeli dene" :disabled="!!denenen" @bl-click="dene(m)">Dene</bl-button>
+                      <bl-button variant="tertiary" kind="danger" size="small" title="Zincirden çıkar" :label="m + ' modelini çıkar'" @bl-click="cikar(z, i)">×</bl-button>
                     </div>
                   </div>
                   <div class="m-ekle">
@@ -1081,14 +1054,14 @@ async function restoreBackup() {
                       <option value="">{{ modeller.length ? "Model seç…" : "Önce modelleri getirin" }}</option>
                       <option v-for="m in modeller.filter((model) => !z.liste.includes(model))" :key="m" :value="m">{{ m }}</option>
                     </select>
-                    <button class="ghost" :disabled="!z.secim" @click="ekle(z)">Ekle</button>
-                    <button class="ghost" @click="varsayilana(z)">Varsayılana dön</button>
+                    <bl-button variant="secondary" kind="neutral" :disabled="!z.secim" @bl-click="ekle(z)">Ekle</bl-button>
+                    <bl-button variant="secondary" kind="neutral" @bl-click="varsayilana(z)">Varsayılana dön</bl-button>
                   </div>
                 </section>
 
                 <div class="settings-actions">
                   <p class="zhint">{{ zincirKirli ? "Kaydedilmemiş değişiklik var." : "Boş zincirlerde varsayılan model sırası kullanılır." }}</p>
-                  <button class="solid" :disabled="!zincirKirli" @click="zincirleriKaydet">Model sırasını kaydet</button>
+                  <bl-button :disabled="!zincirKirli" @bl-click="zincirleriKaydet">Model sırasını kaydet</bl-button>
                 </div>
               </div>
             </details>
@@ -1221,10 +1194,7 @@ async function restoreBackup() {
                 <p class="zhint" role="status" :class="{ error: workflowError, success: workflowMessage && !workflowError }">
                   {{ workflowMessage || (workflowDirty && !workflowSaving ? "Kaydedilmemiş değişiklikler" : "") }}
                 </p>
-                <button class="solid" type="submit" :disabled="!workflowDirty || workflowSaving">
-                  <Icon :name="workflowSaving ? 'refresh' : 'check'" :size="15" :class="{ spin: workflowSaving }" aria-hidden="true" />
-                  {{ workflowSaving ? "Kaydediliyor…" : "Değişiklikleri kaydet" }}
-                </button>
+                <bl-button icon="check" type="submit" :disabled="!workflowDirty || workflowSaving" :loading="workflowSaving">{{ workflowSaving ? "Kaydediliyor…" : "Değişiklikleri kaydet" }}</bl-button>
               </footer>
             </form>
           </section>
@@ -1243,13 +1213,13 @@ async function restoreBackup() {
                       <option value="db">SQLite (.db)</option>
                       <option value="json">JSON (.json)</option>
                     </select>
-                    <button class="solid" type="submit">Dışa aktar</button>
+                    <bl-button type="submit">Dışa aktar</bl-button>
                   </form>
                 </div>
                 <div class="settings-row">
                   <span class="settings-row-icon"><Icon name="upload" :size="17" /></span>
                   <div class="settings-row-text"><strong>Yedekten geri yükle</strong><span>{{ importHint }}</span></div>
-                  <button class="ghost" @click="chooseBackup">Dosya seç</button>
+                  <bl-button variant="secondary" kind="neutral" @bl-click="chooseBackup">Dosya seç</bl-button>
                 </div>
               </div>
               <p class="card-note"><Icon name="info" :size="15" /> Yedekler müşteri iletişim bilgilerini ve görüşme notlarını içerir.</p>
@@ -1261,12 +1231,12 @@ async function restoreBackup() {
                 <div class="settings-row">
                   <span class="settings-row-icon"><Icon name="database" :size="17" /></span>
                   <div class="settings-row-text"><strong>Müşteri ve teklifler</strong><span>Yerel veritabanından veya bir SQLite yedeğinden.</span></div>
-                  <button class="ghost" type="button" @click="showTeamBackup = true">Supabase’e aktar</button>
+                  <bl-button variant="secondary" kind="neutral" @bl-click="showTeamBackup = true">Supabase’e aktar</bl-button>
                 </div>
                 <div class="settings-row">
                   <span class="settings-row-icon"><Icon name="search" :size="17" /></span>
                   <div class="settings-row-text"><strong>Ürün SEO yedeği</strong><span>Ürün taslaklarını ve geçmişini SKU bazında inceleyin.</span></div>
-                  <button class="ghost" type="button" @click="showSeoBackup = true">Yedeği karşılaştır</button>
+                  <bl-button variant="secondary" kind="neutral" @bl-click="showSeoBackup = true">Yedeği karşılaştır</bl-button>
                 </div>
               </div>
             </article>
@@ -1276,7 +1246,7 @@ async function restoreBackup() {
             <article class="card">
               <header class="card-head">
                 <div><h3 class="ch-title">Bakım kontrolü</h3><p class="ch-sub">Bağlantıların durumunu ve son veri güncellemelerini inceleyin.</p></div>
-                <button class="ghost" type="button" @click="healthPanel?.kontrolEt()"><Icon name="refresh" :size="14" /> Yeniden denetle</button>
+                <bl-button variant="secondary" kind="neutral" icon="change" @bl-click="healthPanel?.kontrolEt()">Yeniden denetle</bl-button>
               </header>
               <div class="card-body">
                 <HealthPanel v-if="maintenanceOpened" ref="healthPanel" compact settings-navigation @open-section="openFromHealth" />
@@ -1288,15 +1258,12 @@ async function restoreBackup() {
                 <div class="settings-row">
                   <span class="settings-row-icon"><Icon name="download" :size="17" /></span>
                   <div class="settings-row-text"><strong>Inside Manager <span class="settings-version">v{{ store.appVersion || "—" }}</span></strong><span>Uygulama açılışta yeni sürümleri denetler.</span></div>
-                  <button class="ghost" :disabled="store.updateChecking || store.updating" @click="store.checkUpdate(false)">
-                    <Icon name="refresh" :size="14" :class="{ spin: store.updateChecking }" />
-                    {{ store.updateChecking ? "Denetleniyor…" : "Güncellemeyi denetle" }}
-                  </button>
+                  <bl-button variant="secondary" kind="neutral" icon="change" :disabled="store.updateChecking || store.updating" @bl-click="store.checkUpdate(false)" :loading="store.updateChecking">{{ store.updateChecking ? "Denetleniyor…" : "Güncellemeyi denetle" }}</bl-button>
                 </div>
                 <div class="settings-row">
                   <span class="settings-row-icon"><Icon name="settings" :size="17" /></span>
                   <div class="settings-row-text"><strong>Kurulum sihirbazı</strong><span>Bağlantıları adım adım yapılandırın.</span></div>
-                  <button class="ghost" @click="store.openSetup()">Sihirbazı aç</button>
+                  <bl-button variant="secondary" kind="neutral" @bl-click="store.openSetup()">Sihirbazı aç</bl-button>
                 </div>
               </div>
             </article>
@@ -1313,8 +1280,8 @@ async function restoreBackup() {
       <div class="card-body">
         <p class="restore-warning"><Icon name="alert" :size="18" /> Seçilen yedek bu cihazdaki veritabanının üzerine yazılacak.</p>
         <div class="settings-actions">
-          <button type="button" class="ghost" autofocus :disabled="restoreBusy" @click="restoreDialog?.close()">Vazgeç</button>
-          <button type="button" class="solid destructive" :disabled="restoreBusy" @click="restoreBackup">{{ restoreBusy ? "Geri yükleniyor…" : "Geri yükle" }}</button>
+          <bl-button variant="secondary" kind="neutral" autofocus :disabled="restoreBusy" @bl-click="restoreDialog?.close()">Vazgeç</bl-button>
+          <bl-button kind="danger" :disabled="restoreBusy" @bl-click="restoreBackup">{{ restoreBusy ? "Geri yükleniyor…" : "Geri yükle" }}</bl-button>
         </div>
       </div>
     </dialog>
@@ -1666,29 +1633,6 @@ textarea.inp { display: block; height: auto; min-height: 60px; resize: vertical;
   cursor: pointer;
 }
 .eye:hover { background: var(--c-hover); }
-.ghost, .solid, .m-dug {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  flex: none;
-  min-height: 34px;
-  max-width: 100%;
-  padding: 5px 11px;
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  color: var(--c-text);
-  background: var(--c-input);
-  font-size: 12.5px;
-  font-weight: 590;
-  cursor: pointer;
-}
-.ghost:hover:not(:disabled), .m-dug:hover:not(:disabled) { background: var(--c-hover); }
-.solid { background: var(--accent); border-color: var(--accent); color: white; }
-.solid:hover:not(:disabled) { filter: brightness(1.08); }
-.ghost:disabled, .solid:disabled, .m-dug:disabled { opacity: 0.45; cursor: not-allowed; }
-.ghost.danger, .m-dug.sil { color: var(--red); }
-.solid.destructive { background: #ba3429; border-color: #ba3429; }
 .text-button { padding: 0; border: 0; background: transparent; color: var(--badge-bekliyor-c); font: inherit; font-weight: 630; cursor: pointer; }
 .text-button:hover { text-decoration: underline; }
 .settings :is(button, summary, select):focus-visible, .settings-heading h2:focus-visible {
@@ -1728,7 +1672,6 @@ textarea.inp { display: block; height: auto; min-height: 60px; resize: vertical;
 .m-ad, .k-ad { flex: 1 1 110px; min-width: 0; overflow-wrap: anywhere; font-weight: 620; }
 .m-not { flex: 1 1 115px; overflow-wrap: anywhere; }
 .model-actions { gap: 4px; }
-.m-dug { min-width: 28px; min-height: 28px; padding: 2px 6px; }
 .m-ekle { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 .m-ekle .inp { flex: 1 1 140px; }
 .k-sat { justify-content: space-between; }

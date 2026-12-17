@@ -78,9 +78,7 @@ const noteLines = computed<NoteLine[]>(() => {
     </div>
 
     <template #footer>
-      <button class="ghost" :disabled="store.updating" @click="store.dismissUpdate()">
-        Sonra
-      </button>
+      <bl-button variant="secondary" kind="neutral" :disabled="store.updating" @bl-click="store.dismissUpdate()">Sonra</bl-button>
       <div style="flex:1"></div>
       <button class="gen" :class="{ busy: store.updating }" :disabled="store.updating" @click="store.runUpdate()">
         <Icon :name="store.updating ? 'loader' : 'download'" :size="15" :class="{ spin: store.updating }" />
@@ -156,24 +154,6 @@ const noteLines = computed<NoteLine[]>(() => {
   font-size: 11.5px;
   color: var(--c-soft);
   font-variant-numeric: tabular-nums;
-}
-.ghost {
-  height: 38px;
-  padding: 0 14px;
-  border: 1px solid var(--c-border);
-  border-radius: 9px;
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 12.5px;
-  font-weight: 560;
-  cursor: pointer;
-}
-.ghost:hover:not(:disabled) {
-  background: var(--c-hover);
-}
-.ghost:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 .gen {
   display: inline-flex;

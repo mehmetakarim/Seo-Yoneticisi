@@ -281,9 +281,7 @@ function eylem(p: { id: string; key: string }) {
       </div>
 
       <template #footer>
-        <button class="ghost" :disabled="store.canonicalSearching" @click="store.cancelCanonicalPicker()">
-          Vazgeç
-        </button>
+        <bl-button variant="secondary" kind="neutral" :disabled="store.canonicalSearching" @bl-click="store.cancelCanonicalPicker()">Vazgeç</bl-button>
       </template>
     </ModalShell>
 
@@ -327,9 +325,7 @@ function eylem(p: { id: string; key: string }) {
       </div>
 
       <template #footer>
-        <button class="ghost" :disabled="store.canonicalBusy" @click="store.cancelCanonical()">
-          Vazgeç
-        </button>
+        <bl-button variant="secondary" kind="neutral" :disabled="store.canonicalBusy" @bl-click="store.cancelCanonical()">Vazgeç</bl-button>
         <div style="flex: 1"></div>
         <button class="run" :disabled="store.canonicalBusy" @click="store.confirmCanonical()">
           <Icon
@@ -500,25 +496,6 @@ function eylem(p: { id: string; key: string }) {
   color: var(--accent);
   cursor: pointer;
   font-weight: 560;
-}
-.ghost {
-  height: 38px;
-  padding: 0 14px;
-  border: 1px solid var(--c-border);
-  border-radius: 9px;
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 12.5px;
-  font-weight: 560;
-  cursor: pointer;
-  font-family: inherit;
-}
-.ghost:hover:not(:disabled) {
-  background: var(--c-hover);
-}
-.ghost:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 .run {
   display: inline-flex;

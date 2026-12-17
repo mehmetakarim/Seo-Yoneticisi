@@ -326,15 +326,8 @@ const tarih = (s: string) => s.slice(0, 10).split("-").reverse().join(".");
     <div class="head">
       <h2 ref="contactHeading" tabindex="-1">{{ yeni ? "Yeni kişi" : store.contact?.name }}</h2>
       <div class="head-btns">
-        <button
-          v-if="store.contact"
-          class="ghost"
-          :disabled="editBlocked"
-          @click="arsivDurumunuDegistir"
-        >
-          {{ store.contact.archived ? "Arşivden çıkar" : "Arşivle" }}
-        </button>
-        <button class="primary" :disabled="!kaydedilebilir || editBlocked" @click="kaydet">Kaydet</button>
+        <bl-button v-if="store.contact" variant="secondary" kind="neutral" :disabled="editBlocked" @bl-click="arsivDurumunuDegistir">{{ store.contact.archived ? "Arşivden çıkar" : "Arşivle" }}</bl-button>
+        <bl-button :disabled="!kaydedilebilir || editBlocked" @bl-click="kaydet">Kaydet</bl-button>
       </div>
     </div>
     <div v-if="hasConflict || contactHistory.length" class="conflict-actions">
@@ -468,9 +461,7 @@ const tarih = (s: string) => s.slice(0, 10).split("-").reverse().join(".");
           <input v-model="temas.nextStepAt" class="fx" type="date" />
           <input v-model="temas.nextStepNote" class="fx" placeholder="Sonraki adım (isteğe bağlı)" />
         </div>
-        <button class="primary" :disabled="editBlocked" @click="temasEkle">
-          {{ savingEvent ? "Kaydediliyor…" : "Temas kaydet" }}
-        </button>
+        <bl-button :disabled="editBlocked" @bl-click="temasEkle">{{ savingEvent ? "Kaydediliyor…" : "Temas kaydet" }}</bl-button>
       </div>
 
       <!-- Teklifler: kişinin ne aldığı/almadığı temas geçmişinin bir parçası. -->
@@ -560,27 +551,6 @@ h2 {
   .head { flex-wrap: wrap; }
   .head h2 { min-width: 0; overflow-wrap: anywhere; }
   .head-btns { max-width: 100%; flex-wrap: wrap; justify-content: flex-end; margin-inline-start: auto; }
-}
-.primary,
-.ghost {
-  height: 32px;
-  padding: 0 14px;
-  border-radius: 8px;
-  font-size: 12.5px;
-  font-weight: 560;
-  cursor: pointer;
-  border: 1px solid var(--c-border);
-  background: var(--c-input);
-  color: var(--c-mid);
-}
-.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-.primary:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 .grid {
   display: grid;
@@ -748,7 +718,7 @@ textarea {
   gap: 6px;
   margin-bottom: 9px;
 }
-.temas .primary {
+.temas bl-button {
   margin-top: 10px;
 }
 .gecmis {

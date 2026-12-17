@@ -71,7 +71,7 @@ const neden = computed(() => {
     </p>
 
     <template #footer>
-      <button class="ghost" @click="store.sessionSummary = null">Kapat</button>
+      <bl-button variant="secondary" kind="neutral" @bl-click="store.sessionSummary = null">Kapat</bl-button>
       <div style="flex: 1"></div>
       <button class="ana" @click="store.sessionSummary = null; store.startSession()">
         Yeni seans
@@ -127,21 +127,6 @@ const neden = computed(() => {
   font-size: 11.5px;
   line-height: 1.55;
   color: var(--c-faint);
-}
-.ghost {
-  height: 38px;
-  padding: 0 14px;
-  border: 1px solid var(--c-border);
-  border-radius: 9px;
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 12.5px;
-  font-weight: 560;
-  cursor: pointer;
-  font-family: inherit;
-}
-.ghost:hover {
-  background: var(--c-hover);
 }
 .ana {
   height: 38px;

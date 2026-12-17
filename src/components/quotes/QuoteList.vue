@@ -99,9 +99,7 @@ function deletionDate(value: string) {
         </span>
       </div>
       <bl-button v-if="teamUser && teamQuoteCanEdit" variant="secondary" kind="neutral" size="small" :icon="trashOpen ? 'edit' : 'archive'" class="trash-toggle" :disabled="store.quoteLifecycleBusy || teamQuoteSaving" @bl-click="store.setQuoteTrashOpen(!trashOpen)">{{ trashOpen ? "Tekliflere dön" : "Silinenler" }}</bl-button>
-      <button v-if="!trashOpen" class="eylem birincil" title="Yeni teklif" :disabled="!!teamUser && (!teamQuoteCanEdit || teamQuoteSaving || store.quoteLifecycleBusy)" @click="store.createQuote()">
-        <Icon name="plus" :size="15" :stroke-width="2.4" />
-      </button>
+      <bl-button v-if="!trashOpen" icon="plus" title="Yeni teklif" :disabled="!!teamUser && (!teamQuoteCanEdit || teamQuoteSaving || store.quoteLifecycleBusy)" @bl-click="store.createQuote()"></bl-button>
     </div>
 
     <div v-if="teamUser && (teamQuotesOffline || teamQuoteQueue.pending || teamQuoteQueue.conflicts)" class="ozet" role="status">

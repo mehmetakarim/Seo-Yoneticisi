@@ -552,40 +552,17 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
         </div>
       </div>
       <div class="head-btns">
-        <button class="ghost with-icon" @click="belgeAcik = true">
-          <Icon name="eye" :size="14" :stroke-width="2" aria-hidden="true" /> Belge
-        </button>
-        <button v-if="canViewHistory" ref="historyTrigger" type="button" class="ghost with-icon" aria-haspopup="dialog" @click="openHistory">
-          <Icon name="clock" :size="14" aria-hidden="true" /> Gönderim geçmişi
-        </button>
-        <button v-if="canViewHistory && archiveEntries.length" ref="archiveTrigger" type="button" class="ghost with-icon"
-          aria-haspopup="dialog" @click="openConflictArchive">
-          <Icon name="archive" :size="14" aria-hidden="true" /> Saklanan düzenlemeler
-        </button>
-        <button v-if="canManageQuote && q.status !== 'draft'" ref="reviseTrigger" type="button" class="ghost with-icon"
-          :disabled="statusLocked" aria-haspopup="dialog" @click="openLifecycle('revise')">
-          <Icon name="fileEdit" :size="14" aria-hidden="true" /> Düzenle
-        </button>
-        <button v-if="q.status === 'draft'" class="ghost" :disabled="statusLocked || kirli" @click="gonderildi">
-          Gönderildi olarak işaretle
-        </button>
-        <button
-          v-for="e in eylemler"
-          :key="e.to"
-          class="ghost"
-          :disabled="statusLocked"
-          @click="store.setQuoteStatus(e.to, e.neden ? kapatmaNedeni : '')"
-        >
-          {{ e.label }}
-        </button>
+        <bl-button variant="secondary" kind="neutral" icon="eye_on" @bl-click="belgeAcik = true">Belge</bl-button>
+        <bl-button v-if="canViewHistory" ref="historyTrigger" variant="secondary" kind="neutral" icon="clock" aria-haspopup="dialog" @bl-click="openHistory">Gönderim geçmişi</bl-button>
+        <bl-button v-if="canViewHistory && archiveEntries.length" ref="archiveTrigger" variant="secondary" kind="neutral" icon="archive" aria-haspopup="dialog" @bl-click="openConflictArchive">Saklanan düzenlemeler</bl-button>
+        <bl-button v-if="canManageQuote && q.status !== 'draft'" ref="reviseTrigger" variant="secondary" kind="neutral" icon="edit" :disabled="statusLocked" aria-haspopup="dialog" @bl-click="openLifecycle('revise')">Düzenle</bl-button>
+        <bl-button v-if="q.status === 'draft'" variant="secondary" kind="neutral" :disabled="statusLocked || kirli" @bl-click="gonderildi">Gönderildi olarak işaretle</bl-button>
+        <bl-button v-for="e in eylemler" :key="e.to" variant="secondary" kind="neutral" :disabled="statusLocked" @bl-click="store.setQuoteStatus(e.to, e.neden ? kapatmaNedeni : '')">{{ e.label }}</bl-button>
         <!-- Vazgeç yalnızca değişiklik VARKEN görünüyor: hep duran bir düğme, hiçbir şey
              yapmadığı anlarda gürültüdür. -->
-        <button v-if="kirli" class="ghost" @click="vazgec">Vazgeç</button>
-        <button v-if="!locked" class="primary" :disabled="!kirli || gecersizKur || satirEkleniyor || (central && teamQuoteSaving)" @click="kaydet">Kaydet</button>
-        <button v-if="canManageQuote" ref="trashTrigger" type="button" class="ghost with-icon quote-trash-action"
-          :disabled="statusLocked" aria-haspopup="dialog" @click="openLifecycle('trash')">
-          <Icon name="archive" :size="14" aria-hidden="true" /> Sil
-        </button>
+        <bl-button v-if="kirli" variant="secondary" kind="neutral" @bl-click="vazgec">Vazgeç</bl-button>
+        <bl-button v-if="!locked" :disabled="!kirli || gecersizKur || satirEkleniyor || (central && teamQuoteSaving)" @bl-click="kaydet">Kaydet</bl-button>
+        <bl-button v-if="canManageQuote" ref="trashTrigger" variant="secondary" kind="danger" icon="archive" :disabled="statusLocked" aria-haspopup="dialog" @bl-click="openLifecycle('trash')">Sil</bl-button>
       </div>
     </div>
 
@@ -631,8 +608,7 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
             @focus="customerOpen = true" @blur="closeCustomerSearch"
             @input="customerSearch = ($event.target as HTMLInputElement).value; customerIndex = 0; customerOpen = true"
             @keydown="navigateCustomers" />
-          <button v-if="f.contactId !== null && !locked" type="button" class="ghost"
-            aria-label="Müşteri seçimini kaldır" @click="chooseCustomer(null)">×</button>
+          <bl-button v-if="f.contactId !== null && !locked" variant="secondary" kind="neutral" label="Müşteri seçimini kaldır" @bl-click="chooseCustomer(null)">×</bl-button>
         </div>
         <div v-if="customerOpen && customerSearch.trim()" class="customer-results">
           <div id="quote-customer-results" role="listbox" aria-label="Eşleşen müşteriler">
@@ -809,12 +785,8 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
           </label>
           <p v-if="gecersizKur" class="hint" role="status">Geçerli bir pozitif USD/TRY kuru girin.</p>
           <div class="kur-ekle-islemleri">
-            <button type="button" class="ghost" :disabled="satirEkleniyor" @click="urunSecimi = null">Vazgeç</button>
-            <button
-              type="submit"
-              class="primary"
-              :disabled="satirKilidi || gecersizKur || (urunKurIstiyor && yazilanKur === null)"
-            >{{ satirEkleniyor ? 'Ekleniyor…' : 'Ürünü ekle' }}</button>
+            <bl-button variant="secondary" kind="neutral" :disabled="satirEkleniyor" @bl-click="urunSecimi = null">Vazgeç</bl-button>
+            <bl-button type="submit" :disabled="satirKilidi || gecersizKur || (urunKurIstiyor && yazilanKur === null)">{{ satirEkleniyor ? 'Ekleniyor…' : 'Ürünü ekle' }}</bl-button>
           </div>
         </form>
       </div>
@@ -867,7 +839,7 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
     <label class="tam">Not <textarea v-model="f.note" class="fx" rows="2" :readonly="locked"></textarea></label>
 
     <div v-if="typeof q.id === 'number'" class="alt">
-      <button class="ghost sil-teklif" @click="store.deleteQuote(q.id)">Teklifi sil</button>
+      <bl-button variant="secondary" kind="danger" class="sil-teklif" @bl-click="store.deleteQuote(q.id)">Teklifi sil</bl-button>
     </div>
 
     <Teleport to="body">
@@ -930,26 +902,6 @@ h2 {
   justify-content: flex-end;
 }
 .head > div:first-child { min-width: 0; overflow-wrap: anywhere; }
-.with-icon { display: inline-flex; align-items: center; gap: 6px; }
-.with-icon:hover { background: var(--c-hover); }
-.with-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.primary,
-.ghost {
-  height: 32px;
-  padding: 0 14px;
-  border-radius: 8px;
-  font-size: 12.5px;
-  font-weight: 560;
-  cursor: pointer;
-  border: 1px solid var(--c-border);
-  background: var(--c-input);
-  color: var(--c-mid);
-}
-.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
 .takip {
   display: flex;
   align-items: center;
@@ -999,10 +951,6 @@ h2 {
   background: var(--c-card);
 }
 .quote-conflict .hint { margin: 0; }
-.primary:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
 .neden {
   width: 100%;
   margin-bottom: 12px;
@@ -1246,7 +1194,6 @@ tbody tr:last-child td {
   font-size: 12.5px;
   cursor: pointer;
 }
-.quote-trash-action { color: var(--badge-eksik-c); }
 .s-sat:hover {
   background: var(--c-hover);
 }

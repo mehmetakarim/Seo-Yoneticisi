@@ -93,9 +93,7 @@ function kapat() {
     <p v-if="hata" class="warn">{{ hata }}</p>
 
     <!-- 1. adım: dosya -->
-    <button v-if="!on" class="solid" @click="dosyaSec">
-      <Icon name="upload" :size="14" :stroke-width="2" /> Dosya seç
-    </button>
+    <bl-button v-if="!on" icon="upload" @bl-click="dosyaSec">Dosya seç</bl-button>
 
     <template v-if="on && !ozet">
       <p class="bilgi">
@@ -166,15 +164,8 @@ function kapat() {
     </div>
 
     <template #footer>
-      <button class="ghost" @click="kapat">{{ ozet ? "Kapat" : "Vazgeç" }}</button>
-      <button
-        v-if="on && !ozet"
-        class="solid"
-        :disabled="yukleniyor || !adEslesti()"
-        @click="aktar"
-      >
-        {{ yukleniyor ? "Aktarılıyor…" : `${on.total_rows} satırı aktar` }}
-      </button>
+      <bl-button variant="secondary" kind="neutral" @bl-click="kapat">{{ ozet ? "Kapat" : "Vazgeç" }}</bl-button>
+      <bl-button v-if="on && !ozet" :disabled="yukleniyor || !adEslesti()" @bl-click="aktar">{{ yukleniyor ? "Aktarılıyor…" : `${on.total_rows} satırı aktar` }}</bl-button>
     </template>
   </ModalShell>
 </template>
@@ -247,29 +238,5 @@ select {
   font-size: 11.5px;
   opacity: 0.8;
   margin-top: 2px;
-}
-.solid,
-.ghost {
-  height: 32px;
-  padding: 0 14px;
-  border-radius: 8px;
-  font-size: 12.5px;
-  font-weight: 560;
-  cursor: pointer;
-  border: 1px solid var(--c-border);
-  background: var(--c-input);
-  color: var(--c-mid);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.solid {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-.solid:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 </style>

@@ -71,9 +71,7 @@ function tarihMetni(c: { next_step_at: string | null }) {
           placeholder="Ad, firma, telefon ara"
         />
       </div>
-      <button class="eylem birincil" title="Yeni kişi ekle" @click="store.closeContact()">
-        <Icon name="plus" :size="15" :stroke-width="2.4" />
-      </button>
+      <bl-button icon="plus" title="Yeni kişi ekle" @bl-click="store.closeContact()"></bl-button>
       <button v-if="!teamUser" class="eylem" title="CSV'den içe aktar" @click="iceAktarAcik = true">
         <Icon name="upload" :size="15" :stroke-width="2" />
       </button>
@@ -213,15 +211,6 @@ function tarihMetni(c: { next_step_at: string | null }) {
 .eylem:hover {
   color: var(--accent);
   border-color: var(--accent);
-}
-.eylem.birincil {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-.eylem.birincil:hover {
-  color: #fff;
-  opacity: 0.9;
 }
 .contact-filters { flex-wrap: wrap; }
 .customer-types {

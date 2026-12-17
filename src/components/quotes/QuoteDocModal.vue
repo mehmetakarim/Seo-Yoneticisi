@@ -20,7 +20,6 @@ import { ref, watch } from "vue";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { api } from "../../api";
 import { useStore } from "../../store";
-import Icon from "../Icon.vue";
 import ModalShell from "../ModalShell.vue";
 
 const props = defineProps<{ open: boolean; quoteId: number | string | null }>();
@@ -113,13 +112,9 @@ async function pdfAc() {
          (kural `#app`i gizliyor, gösterilecek kopya ise artık yok). -->
 
     <template #footer>
-      <button class="ghost" @click="emit('close')">Kapat</button>
-      <button class="ghost" @click="pdfAc">
-        <Icon name="external" :size="14" :stroke-width="2" /> PDF olarak kaydet
-      </button>
-      <button class="solid" @click="kopyala">
-        <Icon name="copy" :size="14" :stroke-width="2" /> Panoya kopyala
-      </button>
+      <bl-button variant="secondary" kind="neutral" @bl-click="emit('close')">Kapat</bl-button>
+      <bl-button variant="secondary" kind="neutral" icon="external_link" @bl-click="pdfAc">PDF olarak kaydet</bl-button>
+      <bl-button icon="copy" @bl-click="kopyala">Panoya kopyala</bl-button>
     </template>
   </ModalShell>
 </template>
@@ -144,25 +139,5 @@ async function pdfAc() {
   padding: 22px;
   display: flex;
   justify-content: center;
-}
-.solid,
-.ghost {
-  height: 32px;
-  padding: 0 14px;
-  border-radius: 8px;
-  font-size: 12.5px;
-  font-weight: 560;
-  cursor: pointer;
-  border: 1px solid var(--c-border);
-  background: var(--c-input);
-  color: var(--c-mid);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.solid {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
 }
 </style>

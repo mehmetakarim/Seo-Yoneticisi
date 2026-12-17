@@ -261,10 +261,7 @@ async function finish(goto: "products" | "overview") {
           placeholder="https://magazaniz.com/output/..."
           @keyup.enter="testFeed()"
         />
-        <button class="ghost" :disabled="feedBusy" @click="testFeed()">
-          <Icon :name="feedBusy ? 'loader' : 'check'" :size="14" :class="{ spin: feedBusy }" />
-          Test et
-        </button>
+        <bl-button variant="secondary" kind="neutral" icon="check" :disabled="feedBusy" @bl-click="testFeed()" :loading="feedBusy">Test et</bl-button>
       </div>
       <p class="hint">
         IdeaSoft panelinizde <b>Entegrasyon → XML</b> bölümünden alabilirsiniz.
@@ -289,10 +286,7 @@ async function finish(goto: "products" | "overview") {
           placeholder="AIza…"
           @keyup.enter="testGemini()"
         />
-        <button class="ghost" :disabled="geminiBusy" @click="testGemini()">
-          <Icon :name="geminiBusy ? 'loader' : 'check'" :size="14" :class="{ spin: geminiBusy }" />
-          Test et
-        </button>
+        <bl-button variant="secondary" kind="neutral" icon="check" :disabled="geminiBusy" @bl-click="testGemini()" :loading="geminiBusy">Test et</bl-button>
       </div>
       <p class="hint">
         <b>aistudio.google.com</b> adresinden ücretsiz alabilirsiniz: Google hesabınızla girin,
@@ -322,10 +316,7 @@ async function finish(goto: "products" | "overview") {
         </div>
         <div class="row">
           <input v-model="ideasoftToken" class="inp" type="password" placeholder="Admin API token" />
-          <button class="ghost" :disabled="!!optBusy" @click="testIdeasoft()">
-            <Icon :name="optBusy === 'ideasoft' ? 'loader' : 'check'" :size="14" :class="{ spin: optBusy === 'ideasoft' }" />
-            Test
-          </button>
+          <bl-button variant="secondary" kind="neutral" icon="check" :disabled="!!optBusy" @bl-click="testIdeasoft()" :loading="optBusy === 'ideasoft'">Test</bl-button>
         </div>
       </div>
 
@@ -333,10 +324,7 @@ async function finish(goto: "products" | "overview") {
         <div class="opt-h">Search Console <span class="tag">fırsat analizleri için</span></div>
         <div class="row">
           <input v-model="gscSiteUrl" class="inp" placeholder="sc-domain:magazaniz.com" />
-          <button class="ghost" :disabled="!!optBusy" @click="pickGscJson()">
-            <Icon :name="optBusy === 'gsc' ? 'loader' : 'upload'" :size="14" :class="{ spin: optBusy === 'gsc' }" />
-            JSON seç
-          </button>
+          <bl-button variant="secondary" kind="neutral" icon="upload" :disabled="!!optBusy" @bl-click="pickGscJson()" :loading="optBusy === 'gsc'">JSON seç</bl-button>
         </div>
       </div>
 
@@ -395,14 +383,12 @@ async function finish(goto: "products" | "overview") {
     </template>
 
     <template #footer>
-      <button v-if="step > 0 && step < 5" class="ghost" :disabled="syncBusy" @click="step -= 1">
-        Geri
-      </button>
+      <bl-button v-if="step > 0 && step < 5" variant="secondary" kind="neutral" :disabled="syncBusy" @bl-click="step -= 1">Geri</bl-button>
       <a v-if="step === 0" class="link" @click="close()">Şimdilik atla</a>
       <div style="flex: 1"></div>
 
       <template v-if="step === 5">
-        <button class="ghost" @click="finish('products')">Ürünler'e git</button>
+        <bl-button variant="secondary" kind="neutral" @bl-click="finish('products')">Ürünler'e git</bl-button>
         <button
           v-if="gscEmail || store.settings?.gsc_client_email"
           class="run"
@@ -524,28 +510,6 @@ async function finish(goto: "products" | "overview") {
   color: var(--green);
 }
 
-.ghost {
-  height: 38px;
-  padding: 0 14px;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  border: 1px solid var(--c-border);
-  border-radius: 9px;
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 12.5px;
-  font-weight: 560;
-  cursor: pointer;
-  font-family: inherit;
-}
-.ghost:hover:not(:disabled) {
-  background: var(--c-hover);
-}
-.ghost:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
 .run {
   display: inline-flex;
   align-items: center;

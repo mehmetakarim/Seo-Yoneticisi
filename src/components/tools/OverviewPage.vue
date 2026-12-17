@@ -103,10 +103,7 @@ function openGscSettings() {
             <span v-if="analyzed">Son analiz {{ analyzed }}</span>
           </div>
         </div>
-        <button type="button" class="overview-action primary" :disabled="store.opportunityBusy || loadingCache" @click="store.runOpportunityAnalysis()">
-          <Icon name="refresh" :size="15" :class="{ spin: store.opportunityBusy }" aria-hidden="true" />
-          {{ store.opportunityBusy ? "Analiz çalışıyor…" : report ? "Analizi yenile" : "Analizi çalıştır" }}
-        </button>
+        <bl-button icon="change" :disabled="store.opportunityBusy || loadingCache" @bl-click="store.runOpportunityAnalysis()" :loading="store.opportunityBusy">{{ store.opportunityBusy ? "Analiz çalışıyor…" : report ? "Analizi yenile" : "Analizi çalıştır" }}</bl-button>
       </header>
 
       <div v-if="store.opportunityError" class="overview-error" role="alert">
@@ -200,8 +197,6 @@ function openGscSettings() {
   font-size: 12.5px; font-weight: 610; cursor: pointer;
 }
 .overview-action:hover:not(:disabled) { background: var(--c-hover); }
-.overview-action.primary { color: white; background: var(--accent); border-color: var(--accent); }
-.overview-action.primary:hover:not(:disabled) { filter: brightness(1.08); background: var(--accent); }
 .overview-action:disabled { opacity: .5; cursor: wait; }
 .seo-overview button:focus-visible { outline: 2px solid var(--badge-bekliyor-c); outline-offset: 2px; }
 .overview-card { min-width: 0; border: 1px solid var(--c-border); border-radius: 12px; background: var(--c-card); }

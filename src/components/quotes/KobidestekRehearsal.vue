@@ -57,7 +57,7 @@ async function run(mode: Scenario, write = false) {
     <nav aria-label="Aktarım örnekleri">
       <button :disabled="busy" :aria-pressed="!!report && scenario === 'initial'" @click="run('initial')">İlk aktarımı önizle</button>
       <button :disabled="busy || !report?.revision" :aria-pressed="!!report && scenario === 'delta'" @click="run('delta')">Son farkı önizle</button>
-      <button class="primary" :disabled="busy || !report" @click="run(scenario, true)">Test veritabanına uygula</button>
+      <bl-button :disabled="busy || !report" @bl-click="run(scenario, true)">Test veritabanına uygula</bl-button>
     </nav>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="feedback" role="status">{{ feedback }}</p>
@@ -110,7 +110,6 @@ p { margin: 8px 0 14px; }
 nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
 button { padding: 8px 12px; border: 1px solid #8fa3a9; border-radius: 6px; background: #fff; color: #172b35; font: inherit; }
 button[aria-pressed="true"] { border-color: #245e65; box-shadow: inset 0 -3px #245e65; }
-button.primary { background: #245e65; color: white; }
 button:disabled { opacity: .55; }
 button:focus-visible { outline: 3px solid #b35423; outline-offset: 2px; }
 section { border: 1px solid #c5d2d5; border-radius: 8px; background: #fff; padding: 13px 16px; margin: 12px 0; }

@@ -217,7 +217,7 @@ watch(
         <span>Silinen sohbet geri getirilemez. Analiz verileriniz etkilenmez.</span>
       </div>
       <template #footer>
-        <button class="ghost" @click="cancelDelete()">Vazgeç</button>
+        <bl-button variant="secondary" kind="neutral" @bl-click="cancelDelete()">Vazgeç</bl-button>
         <div style="flex: 1"></div>
         <button class="danger-btn" @click="doDelete()">
           <Icon name="x" :size="14" :stroke-width="2.4" /> Sil
@@ -446,21 +446,6 @@ watch(
 }
 .link.danger {
   color: var(--badge-eksik-c);
-}
-.ghost {
-  height: 38px;
-  padding: 0 14px;
-  border: 1px solid var(--c-border);
-  border-radius: 9px;
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 12.5px;
-  font-weight: 560;
-  cursor: pointer;
-  font-family: inherit;
-}
-.ghost:hover {
-  background: var(--c-hover);
 }
 .danger-btn {
   display: inline-flex;
