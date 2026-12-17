@@ -32,6 +32,8 @@ const workFilter = ref<WorkState | "all">("all");
 const reasonFilter = ref<OpportunityReason | "all">("all");
 /** Kategori veya marka kesiti — "cat:Notebook" / "brand:Lenovo" biçiminde. */
 const sliceFilter = ref<string>("");
+/** bl-select boş değeri seçili gösteremediği için "hepsi" seçeneğinin değeri. */
+const ALL = "__all";
 
 const filtered = computed(() =>
   searched.value.filter((o) => {
@@ -259,15 +261,16 @@ const pct = (n: number) => (n * 100).toFixed(1).replace(".", ",");
     empty-text="Fırsat bulunamadı — Google'da bulunan ürünlerin tamamı konumuna göre beklenen performansta."
   >
     <template #filters>
-      <select v-if="all.length" v-model="sliceFilter" class="fx" aria-label="Kategori veya marka filtresi">
-        <option value="">Tüm kategori ve markalar</option>
-        <optgroup label="Kategori">
-          <option v-for="item in categories" :key="item.name" :value="'cat:' + item.name">{{ item.name || 'Belirtilmemiş' }} · {{ item.n }}</option>
-        </optgroup>
-        <optgroup label="Marka">
-          <option v-for="item in brands" :key="item.name" :value="'brand:' + item.name">{{ item.name || 'Belirtilmemiş' }} · {{ item.n }}</option>
-        </optgroup>
-      </select>
+      <bl-select v-if="all.length" title="Kategori veya marka filtresi" :value="sliceFilter || ALL"
+        @bl-select="sliceFilter = $event.detail?.value === ALL ? '' : String($event.detail?.value ?? '')">
+        <bl-select-option :value="ALL">Tüm kategori ve markalar</bl-select-option>
+        <bl-select-option v-for="item in categories" :key="'cat:' + item.name" :value="'cat:' + item.name">
+          Kategori: {{ item.name || 'Belirtilmemiş' }} · {{ item.n }}
+        </bl-select-option>
+        <bl-select-option v-for="item in brands" :key="'brand:' + item.name" :value="'brand:' + item.name">
+          Marka: {{ item.name || 'Belirtilmemiş' }} · {{ item.n }}
+        </bl-select-option>
+      </bl-select>
     </template>
     <SeoTable
       v-if="all.length"

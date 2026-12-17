@@ -554,3 +554,6 @@ bl-badge.tone-hatali { --bl-badge-bg-color: var(--badge-hatali-bg); --bl-badge-c
 bl-badge.tone-bekliyor { --bl-badge-bg-color: var(--badge-bekliyor-bg); --bl-badge-color: var(--badge-bekliyor-c); }
 bl-badge.tone-uygun { --bl-badge-bg-color: var(--badge-uygun-bg); --bl-badge-color: var(--badge-uygun-c); }
 bl-badge.tone-tamamlandi { --bl-badge-bg-color: var(--badge-tamamlandi-bg); --bl-badge-color: var(--badge-tamamlandi-c); }
+
+/* Baklava form alanları varsayılan olarak içeriği kadar yer tutar; formlarda satırı doldurur. */
+bl-input, bl-textarea, bl-select { display: block; min-width: 0; }

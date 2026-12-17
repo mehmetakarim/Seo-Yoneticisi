@@ -254,10 +254,11 @@ const durumCipleri = computed(() => [
     empty-text="Sıralandığınız ama sayfası uymayan bir arama bulunamadı."
   >
     <template #filters>
-      <select v-if="tipler.length" v-model="tipSuzgec" class="fx" aria-label="Sayfa türü filtresi">
-        <option value="hepsi">Tüm sayfa türleri</option>
-        <option v-for="[tip, adet] in tipler" :key="tip" :value="tip">{{ PK[tip] }} · {{ adet }}</option>
-      </select>
+      <bl-select v-if="tipler.length" title="Sayfa türü filtresi" :value="tipSuzgec"
+        @bl-select="tipSuzgec = $event.detail?.value ?? 'hepsi'">
+        <bl-select-option value="hepsi">Tüm sayfa türleri</bl-select-option>
+        <bl-select-option v-for="[tip, adet] in tipler" :key="tip" :value="tip">{{ PK[tip] }} · {{ adet }}</bl-select-option>
+      </bl-select>
     </template>
     <SeoTable
       :cols="cols"

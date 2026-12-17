@@ -524,19 +524,19 @@ const yayinTarihi = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeS
               {{ tBaslik.length }}/{{ BASLIK_MAX }}
             </span>
           </label>
-          <input id="catalog-page-title" v-model="tBaslik" :readonly="writing || hasDraftConflict" class="fx" />
+          <bl-input id="catalog-page-title" :value="tBaslik" :readonly="writing || hasDraftConflict" @bl-input="tBaslik = $event.detail" />
           <label class="lbl" for="catalog-meta-description">
             Meta açıklama
             <span class="say" :class="{ asti: tAciklama.length > ACIKLAMA_MAX }">
               {{ tAciklama.length }}/{{ ACIKLAMA_MAX }}
             </span>
           </label>
-          <textarea id="catalog-meta-description" v-model="tAciklama" :readonly="writing || hasDraftConflict" class="fx" rows="3"></textarea>
+          <bl-textarea id="catalog-meta-description" :value="tAciklama" :disabled="writing || hasDraftConflict" rows="3" expand max-rows="8" @bl-input="tAciklama = $event.detail" />
           <label class="lbl" for="catalog-target-keyword">Hedef kelime</label>
-          <input id="catalog-target-keyword" v-model="tKelime" :readonly="writing || hasDraftConflict" class="fx" />
+          <bl-input id="catalog-target-keyword" :value="tKelime" :readonly="writing || hasDraftConflict" @bl-input="tKelime = $event.detail" />
           <template v-if="metinAlaniVar">
             <label class="lbl" for="catalog-showcase-content">Tanıtım metni</label>
-            <textarea id="catalog-showcase-content" v-model="tMetin" :readonly="writing || hasDraftConflict" class="fx" rows="8"></textarea>
+            <bl-textarea id="catalog-showcase-content" :value="tMetin" :disabled="writing || hasDraftConflict" rows="8" expand max-rows="16" @bl-input="tMetin = $event.detail" />
           </template>
           <!-- ⚠️ Blogda alan YOK; olmayan bir alanı boş kutu olarak göstermek yerine
                nedenini yazıyoruz, yoksa "neden dolduramıyorum" sorusu doğar. -->
