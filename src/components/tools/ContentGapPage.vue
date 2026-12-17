@@ -230,6 +230,20 @@ async function ac(id: string) {
     store.toast(String(e), "error");
   }
 }
+
+/** Durum filtresi — diğer araç ekranlarıyla aynı yerde: tablonun üst şeridinde. */
+const durumCipleri = computed(() => [
+  { label: "Tümü", count: veri.value.length, active: suzgec.value === "hepsi", onClick: () => { suzgec.value = "hepsi"; } },
+  ...(Object.keys(KOVA) as GapKind[])
+    .filter((key) => sayim.value[key])
+    .map((key) => ({
+      label: KOVA[key].ad,
+      count: sayim.value[key],
+      tip: KOVA[key].aciklama,
+      active: suzgec.value === key,
+      onClick: () => { suzgec.value = key; },
+    })),
+]);
 </script>
 
 <template>
@@ -245,31 +259,17 @@ async function ac(id: string) {
         <option v-for="[tip, adet] in tipler" :key="tip" :value="tip">{{ PK[tip] }} · {{ adet }}</option>
       </select>
     </template>
-    <div class="suz">
-      <button :class="{ akt: suzgec === 'hepsi' }" @click="suzgec = 'hepsi'">
-        Tümü <span class="rk">{{ veri.length }}</span>
-      </button>
-      <button
-        v-for="(k, key) in KOVA"
-        :key="key"
-        :class="{ akt: suzgec === key }"
-        :disabled="!sayim[key as GapKind]"
-        @click="suzgec = key as GapKind"
-      >
-        {{ k.ad }} <span class="rk">{{ sayim[key as GapKind] }}</span>
-      </button>
-    </div>
-    <p v-if="suzgec !== 'hepsi'" class="kova-not">{{ KOVA[suzgec].aciklama }}</p>
-
     <SeoTable
       :cols="cols"
       :rows="rows"
       :focus-id="focusId"
       :state="rows.length ? 'normal' : 'empty'"
       :summary="`${suzulmus.length} içerik açığı · ${toplamKacan} tahmini ek tıklama`"
-      :count-label="`${suzulmus.length} satır`"
+      :count-label="`${suzulmus.length} satır`"
+      :chip-rows="[{ label: 'Durum', items: durumCipleri }]"
+      :note="suzgec !== 'hepsi' ? KOVA[suzgec].aciklama : ''"
       empty-label="Bu aramaya ve filtrelere uyan içerik açığı yok"
-      @action="(p) => (p.key === 'edit' ? iyilestir(p.id) : ac(p.id))"
+      @action="(p) => (p.key === 'edit' ? iyilestir(p.id) : ac(p.id))"
     />
 
     <!-- 🔴 Navigasyonel bölüm GİZLENMİYOR. Kullanıcı "en büyük hacim neden listede yok?"
@@ -302,46 +302,6 @@ async function ac(id: string) {
   color: var(--c-mid);
   line-height: 1.6;
   margin: 0 0 12px;
-}
-.suz {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
-}
-.suz button {
-  height: 28px;
-  padding: 0 11px;
-  border-radius: 8px;
-  border: 1px solid var(--c-border);
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 12px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  transition: background 0.18s cubic-bezier(0.32, 0.72, 0, 1);
-}
-.suz button.akt {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-.suz button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-.rk {
-  font-variant-numeric: tabular-nums;
-  opacity: 0.75;
-  font-size: 11px;
-}
-.kova-not {
-  font-size: 11.5px;
-  color: var(--c-faint);
-  margin: 0 0 10px;
-  line-height: 1.5;
 }
 .nav-bolum {
   margin-top: 18px;

@@ -61,10 +61,10 @@ function ac(id: string) {
       :rows="rows"
       :state="filtered.length ? 'normal' : 'empty'"
       :summary="`${filtered.length} aday sorgu · 4–20. sıra`"
-      :count-label="`${filtered.length} satır`"
+      :count-label="`${filtered.length} satır`"
       empty-label="Aramaya uyan sorgu yok"
       @row="ac"
-      @action="ac($event.id)"
+      @action="ac($event.id)"
     />
   </ToolShell>
 </template>

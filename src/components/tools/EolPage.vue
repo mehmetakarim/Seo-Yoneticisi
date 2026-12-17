@@ -175,46 +175,30 @@ function eylem(p: { id: string; key: string }) {
     :empty="!rows.length"
     empty-text="Katalog dışı sayfa trafiği yok — Google'da sıralanan her ürün sayfası satışta."
   >
-    <div class="head">
-      <p class="note">
-        Katalog dışında kalan adreslere gelen arama trafiği. Halef sayfayı inceleyip 301 iş listesine ekleyebilirsiniz.
-      </p>
-      <button
-        class="cat-sync"
-        :disabled="store.catalogBusy"
-        title="Tüm katalogla toplu eşleştirmeyi başlatır. Tek sayfayı düzenlerken o adres ayrıca bulunabilir."
-        @click="store.syncCatalog()"
-      >
-        <Icon
-          :name="store.catalogBusy ? 'loader' : 'refresh'"
-          :size="11"
-          :class="{ spin: store.catalogBusy }"
-        />
-        {{ store.catalogBusy ? "Katalog alınıyor…" : "Katalogla eşleştir" }}
-      </button>
-      <!-- ⚠️ CSV bir ÇIKTI, senkron kanalı değil: Excel'de doldurduğunuz hedefler
-           uygulamaya geri dönmez. Kararsız satırların hedef sütunu bilerek boş. -->
-      <button
-        class="cat-sync"
-        :disabled="disaAktariliyor"
-        title="Karar verilen adresler hedefiyle, diğerleri boş hedefle yazılır."
-        @click="csvIndir()"
-      >
-        <Icon :name="disaAktariliyor ? 'loader' : 'download'" :size="11" :class="{ spin: disaAktariliyor }" />
-        {{ disaAktariliyor ? "Yazılıyor…" : `301 listesi CSV${kararSayisi ? ` (${kararSayisi} karar)` : ""}` }}
-      </button>
-    </div>
-
     <SeoTable
       :cols="cols"
       :rows="tableRows"
       :focus-id="focusId"
       :state="filtered.length ? 'normal' : 'empty'"
       :summary="`${filtered.length} katalog dışı adres · ${clicks} tıklama`"
-      :count-label="`${filtered.length} satır`"
+      :count-label="`${filtered.length} satır`"
       empty-label="Aramaya uyan adres yok"
-      @action="eylem"
-    />
+      @action="eylem"
+      note="Katalog dışında kalan adreslere gelen arama trafiği. Halef sayfayı inceleyip 301 iş listesine ekleyebilirsiniz."
+    >
+      <template #actions>
+        <bl-button size="small" variant="secondary" kind="neutral" icon="change" :loading="store.catalogBusy"
+          title="Tüm katalogla toplu eşleştirmeyi başlatır." @bl-click="store.syncCatalog()">
+          {{ store.catalogBusy ? "Katalog alınıyor…" : "Katalogla eşleştir" }}
+        </bl-button>
+        <!-- ⚠️ CSV bir ÇIKTI, senkron kanalı değil: Excel'de doldurduğunuz hedefler
+             uygulamaya geri dönmez. Kararsız satırların hedef sütunu bilerek boş. -->
+        <bl-button size="small" variant="secondary" kind="neutral" icon="download" :loading="disaAktariliyor"
+          title="Karar verilen adresler hedefiyle, diğerleri boş hedefle yazılır." @bl-click="csvIndir()">
+          {{ disaAktariliyor ? "Yazılıyor…" : `301 listesi CSV${kararSayisi ? ` (${kararSayisi} karar)` : ""}` }}
+        </bl-button>
+      </template>
+    </SeoTable>
 
     <!-- Hedef seçme: halef önerisi boş çıktığında ya da öneri değiştirilmek istendiğinde.
          Yine TEK satır için — toplu seçim yok. -->
@@ -341,15 +325,6 @@ function eylem(p: { id: string; key: string }) {
 </template>
 
 <style scoped>
-.head {
-  display: flex;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  margin-bottom: 12px;
-  font-size: 12.5px;
-  color: var(--c-text);
-}
 .note {
   flex: 1 1 230px;
   margin: 0;
@@ -380,21 +355,6 @@ function eylem(p: { id: string; key: string }) {
   cursor: default;
 }/* "Halef yok" NÖTR renkte: başarısızlık değil, geçerli bir cevap. *//* Sayfa düzeyi eylem (satır eylemi DEĞİL) — bu yüzden işlem sütununda değil, başlıkta.
    Geometri `.succ-btn` ile aynı; ikisi de modal içindeki arama düğmesiyle kardeş. */
-.cat-sync {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
-  border: 1px dashed var(--c-border);
-  border-radius: 7px;
-  background: transparent;
-  color: var(--c-soft);
-  font-size: 11px;
-  cursor: pointer;
-  font-family: inherit;
-  flex: none;
-  align-self: flex-start;
-}
 
 /* Hedef seçme modali */
 .pick-row {

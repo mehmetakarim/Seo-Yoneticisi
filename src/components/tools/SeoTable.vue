@@ -12,6 +12,7 @@
  */
 import { computed, nextTick, ref, watch } from "vue";
 import Icon from "../Icon.vue";
+import Tip from "../Tip.vue";
 
 export type ColType = "text" | "num" | "pct" | "badge" | "change" | "actions";
 /** İşlem sütununa girebilecek eylemler. Yenisi `ACTIONS`'a eklenir, ekranlar değişmez. */
@@ -87,6 +88,8 @@ const props = withDefaults(
     groups?: TableGroup[] | null;
     state?: "normal" | "empty" | "loading" | "error";
     summary?: string;
+    /** Filtrelerin altında gösterilen tek satırlık açıklama (ör. seçili filtrenin anlamı). */
+    note?: string;
     countLabel?: string;
     /**
      * Filtre çipleri, satır satır. Fırsatlar ekranında üç grup var (Kategori · Marka ·
@@ -110,6 +113,7 @@ const props = withDefaults(
     groups: null,
     state: "normal",
     summary: "",
+    note: "",
     countLabel: "",
     chipRows: () => [],
     focusId: "",
@@ -159,11 +163,51 @@ function colStyle(col: TableCol) {
 }
 
 /* ---- sayfalama: düz listede satır, gruplu varyantta grup sayılır ---- */
-const PAGE_SIZES = [25, 50, 100];
+const PAGE_SIZES = [15, 30, 50];
 const pageOptions = PAGE_SIZES.map((value) => ({ text: String(value), value }));
 const page = ref(1);
 const perPage = ref(PAGE_SIZES[0]);
 const unitCount = computed(() => (props.groups ? props.groups.length : props.rows.length));
+
+/* ---- sıralama: sütun başlığına tıklanır (bl-table). Gruplu varyantta kapalı. ---- */
+const sortKey = ref("");
+const sortDirection = ref<"asc" | "desc" | "">("");
+const sortable = computed(() => !props.groups);
+function onSort(event: Event) {
+  const [key, direction] = (event as CustomEvent<string[]>).detail;
+  sortKey.value = direction ? key : "";
+  sortDirection.value = (direction || "") as "asc" | "desc" | "";
+  page.value = 1;
+}
+/** "1.522", "%3,4", "−15" gibi biçimli metinleri sayıya çevirir; sayı değilse null. */
+function toNumber(value: unknown): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (value === undefined || value === null) return null;
+  let text = String(value).replace(/[%\s]/g, "").replace(/[−–]/g, "-");
+  if (text.includes(",")) text = text.replace(/\./g, "").replace(",", ".");
+  const parsed = Number(text);
+  return text !== "" && Number.isFinite(parsed) ? parsed : null;
+}
+function sortValue(row: TableRow, col: TableCol, first: boolean): string | number | null {
+  if (col.type === "badge") return row.badges?.[col.key]?.label ?? null;
+  if (col.type === "change") return toNumber(row.changes?.[col.key]?.to);
+  if (col.type === "text") return (first ? row.name : row.values?.[col.key])?.toString() ?? null;
+  return toNumber(row.values?.[col.key]);
+}
+const sortedRows = computed<TableRow[]>(() => {
+  const index = props.cols.findIndex((col) => col.key === sortKey.value);
+  if (index < 0 || !sortDirection.value) return props.rows;
+  const col = props.cols[index];
+  const sign = sortDirection.value === "asc" ? 1 : -1;
+  const collator = new Intl.Collator("tr", { numeric: true, sensitivity: "base" });
+  return [...props.rows].sort((a, b) => {
+    const x = sortValue(a, col, index === 0);
+    const y = sortValue(b, col, index === 0);
+    // Boş değerler yönden bağımsız olarak sonda kalır.
+    if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+    return sign * (typeof x === "number" && typeof y === "number" ? x - y : collator.compare(String(x), String(y)));
+  });
+});
 watch(unitCount, () => { page.value = 1; });
 function onPage(event: Event) {
   const detail = (event as CustomEvent<{ selectedPage: number; itemsPerPage: number }>).detail;
@@ -174,7 +218,7 @@ function onPage(event: Event) {
 function pageOf(id: string): number {
   const index = props.groups
     ? props.groups.findIndex((g) => g.label === id || g.rows.some((r) => r.id === id))
-    : props.rows.findIndex((r) => r.id === id);
+    : sortedRows.value.findIndex((r) => r.id === id);
   return index < 0 ? 0 : Math.floor(index / perPage.value) + 1;
 }
 
@@ -247,7 +291,7 @@ const pageItems = computed<BodyItem[]>(() => {
     }
     return out;
   }
-  return props.rows.slice(start, start + perPage.value).map((row) => ({ kind: "row" as const, row, indent: false }));
+  return sortedRows.value.slice(start, start + perPage.value).map((row) => ({ kind: "row" as const, row, indent: false }));
 });
 
 /** Satırın eylemleri; taşma varsa son yuva "⋯" olur. */
@@ -296,23 +340,20 @@ function sayi(row: TableRow, col: TableCol): string {
     <div v-if="summary" class="strip">
       <div class="strip-top">
         <div class="summary">{{ summary }}</div>
-        <span v-if="countLabel" class="count">{{ countLabel }}</span>
+        <div class="strip-side">
+          <slot name="actions" />
+          <span v-if="countLabel" class="count">{{ countLabel }}</span>
+        </div>
       </div>
       <div v-for="(cr, ri) in chipRows" :key="ri" class="chips">
         <span v-if="cr.label" class="chips-label">{{ cr.label }}</span>
-        <bl-tag
-          v-for="ch in cr.items"
-          :key="ch.label"
-          size="small"
-          variant="selectable"
-          :selected="!!ch.active"
-          :class="{ 'tip-below': !!ch.tip }"
-          :data-tip="ch.tip"
-          @bl-tag-click="chipClick($event, ch)"
-        >
-          {{ ch.label }}<span v-if="ch.count !== undefined" class="chip-count">{{ ch.count }}</span>
-        </bl-tag>
+        <Tip v-for="ch in cr.items" :key="ch.label" :text="ch.tip" placement="bottom">
+          <bl-tag size="small" variant="selectable" :selected="!!ch.active" @bl-tag-click="chipClick($event, ch)">
+            {{ ch.label }}<span v-if="ch.count !== undefined" class="chip-count">{{ ch.count }}</span>
+          </bl-tag>
+        </Tip>
       </div>
+      <p v-if="note" class="note">{{ note }}</p>
     </div>
 
     <!-- hata: KALICI ve son başarılı veriyi gizlemez -->
@@ -327,10 +368,10 @@ function sayi(row: TableRow, col: TableCol): string {
       <div class="empty-hint">{{ emptyHint }}</div>
     </div>
 
-    <bl-table v-else class="tbl" aria-label="SEO rapor tablosu">
+    <bl-table v-else class="tbl" aria-label="SEO rapor tablosu" :sortable="sortable" :sort-key="sortKey" :sort-direction="sortDirection" @bl-sort="onSort">
       <bl-table-header>
         <bl-table-row>
-          <bl-table-header-cell v-for="col in cols" :key="col.key" :style="colStyle(col)">
+          <bl-table-header-cell v-for="col in cols" :key="col.key" :style="colStyle(col)" :sort-key="sortable && col.type !== 'actions' ? col.key : undefined">
             <span class="cell" :class="{ right: sagaYasla(col.type) }">{{ col.label }}</span>
           </bl-table-header-cell>
         </bl-table-row>
@@ -362,16 +403,15 @@ function sayi(row: TableRow, col: TableCol): string {
               <div v-if="col.type === 'text'" class="cell text" :class="{ indent: ci === 0 && item.indent }">
                 <div class="cell-name">{{ metin(item.row, col, ci === 0) }}</div>
                 <template v-if="ci === 0 && item.row.sub">
-                  <span v-if="item.row.subAction" class="cell-sub-link" :class="{ 'tip-below': !!item.row.subTip }"
-                    :data-tip="item.row.subTip" @click.stop>
-                    <bl-button variant="tertiary" size="small"
-                      @bl-click="emit('action', { id: item.row.id, key: item.row.subAction, danger: false })">
-                      {{ item.row.sub }}
-                    </bl-button>
-                  </span>
-                  <div v-else class="cell-sub" :class="{ 'tip-below': !!item.row.subTip }" :data-tip="item.row.subTip">
-                    {{ item.row.sub }}
-                  </div>
+                  <Tip :text="item.row.subTip" placement="bottom">
+                    <span v-if="item.row.subAction" class="cell-sub-link" @click.stop>
+                      <bl-button variant="tertiary" size="small"
+                        @bl-click="emit('action', { id: item.row.id, key: item.row.subAction, danger: false })">
+                        {{ item.row.sub }}
+                      </bl-button>
+                    </span>
+                    <div v-else class="cell-sub">{{ item.row.sub }}</div>
+                  </Tip>
                 </template>
               </div>
 
@@ -381,8 +421,8 @@ function sayi(row: TableRow, col: TableCol): string {
               </span>
 
               <!-- rozet -->
-              <span v-else-if="col.type === 'badge'" class="cell" :class="{ 'tip-below': !!item.row.badges?.[col.key]?.tip }"
-                :data-tip="item.row.badges?.[col.key]?.tip">
+              <span v-else-if="col.type === 'badge'" class="cell">
+                <Tip :text="item.row.badges?.[col.key]?.tip">
                 <bl-badge
                   size="small"
                   :style="{
@@ -390,6 +430,7 @@ function sayi(row: TableRow, col: TableCol): string {
                     '--bl-badge-color': `var(--badge-${item.row.badges?.[col.key]?.tone ?? 'tamamlandi'}-c)`,
                   }"
                 >{{ item.row.badges?.[col.key]?.label ?? "—" }}</bl-badge>
+                </Tip>
               </span>
 
               <!-- değişim: önce soluk → sonra vurgulu -->
@@ -461,6 +502,8 @@ function sayi(row: TableRow, col: TableCol): string {
   gap: var(--bl-size-xs);
   flex-wrap: wrap;
 }
+.strip-side { display: flex; align-items: center; gap: var(--bl-size-xs); flex-wrap: wrap; }
+.note { margin: var(--bl-size-2xs) 0 0; font: var(--bl-font-body-text-3); color: var(--bl-color-neutral-dark); }
 .summary { font: var(--bl-font-title-3-regular); color: var(--bl-color-neutral-darker); }
 .count { font: var(--bl-font-body-text-3); color: var(--bl-color-neutral-dark); font-variant-numeric: tabular-nums; }
 .chips {

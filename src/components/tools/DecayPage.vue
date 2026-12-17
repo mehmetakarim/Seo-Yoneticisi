@@ -61,10 +61,10 @@ const rows = computed<TableRow[]>(() =>
       :focus-id="focusId"
       :state="filtered.length ? 'normal' : 'empty'"
       :summary="`${filtered.length} gerileyen sayfa · ${lost} tıklama kaybı`"
-      :count-label="`${filtered.length} satır`"
+      :count-label="`${filtered.length} satır`"
       empty-label="Aramaya uyan ürün yok"
       @row="store.openProduct($event)"
-      @action="store.openProduct($event.id)"
+      @action="store.openProduct($event.id)"
     />
   </ToolShell>
 </template>
