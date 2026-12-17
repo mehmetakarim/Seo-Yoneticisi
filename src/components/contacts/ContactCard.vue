@@ -22,6 +22,8 @@ import ContactConflictModal from "./ContactConflictModal.vue";
 const store = useStore();
 
 const KANALLAR = ["", "mail", "telefon", "instagram", "fuar", "referans", "diğer"];
+/** bl-select boş değeri seçili gösteremediği için "kanal yok" seçeneğinin değeri. */
+const NONE = "__none";
 const TEMAS_TURLERI = [
   { key: "call", label: "Telefon" },
   { key: "email", label: "E-posta" },
@@ -319,6 +321,11 @@ async function temasEkle() {
 }
 
 const tarih = (s: string) => s.slice(0, 10).split("-").reverse().join(".");
+
+function toggleCustomerType(kind: keyof typeof customerTypes, checked: boolean) {
+  const types = f.value.profile.customer_types.filter((item) => item !== kind);
+  f.value.profile.customer_types = checked ? [...types, kind] : types;
+}
 </script>
 
 <template>
@@ -345,29 +352,26 @@ const tarih = (s: string) => s.slice(0, 10).split("-").reverse().join(".");
     </p>
 
     <div class="grid">
-      <label>Ad soyad <input v-model="f.name" class="fx" placeholder="Zorunlu" /></label>
-      <label>Firma <input v-model="f.company" class="fx" /></label>
-      <label>E-posta <input v-model="f.email" class="fx" type="email" /></label>
-      <label>Telefon <input v-model="f.phone" class="fx" /></label>
-      <label>
-        Kanal
-        <select v-model="f.channel" class="fx">
-          <option v-for="k in KANALLAR" :key="k" :value="k">{{ k || "—" }}</option>
-        </select>
-      </label>
+      <bl-input label="Ad soyad" label-fixed :value="f.name" placeholder="Zorunlu" @bl-input="f.name = $event.detail" />
+      <bl-input label="Firma" label-fixed :value="f.company" @bl-input="f.company = $event.detail" />
+      <bl-input label="E-posta" label-fixed :value="f.email" type="email" @bl-input="f.email = $event.detail" />
+      <bl-input label="Telefon" label-fixed :value="f.phone" @bl-input="f.phone = $event.detail" />
+      <bl-select label="Kanal" label-fixed :value="f.channel || NONE"
+        @bl-select="f.channel = $event.detail?.value === NONE ? '' : String($event.detail?.value ?? '')">
+        <bl-select-option v-for="k in KANALLAR" :key="k" :value="k || NONE">{{ k || "—" }}</bl-select-option>
+      </bl-select>
     </div>
 
     <div v-if="showSalesProfile" class="grid">
-      <label>Ad <input v-model="f.profile.first_name" class="fx" /></label>
-      <label>Soyad <input v-model="f.profile.last_name" class="fx" /></label>
-      <label>Adres <textarea v-model="f.profile.address" class="fx" rows="2"></textarea></label>
-      <label>Ülke kodu <input v-model="f.profile.country_code" class="fx" /></label>
-      <label>Posta kodu <input v-model="f.profile.postal_code" class="fx" /></label>
+      <bl-input label="Ad" label-fixed :value="f.profile.first_name" @bl-input="f.profile.first_name = $event.detail" />
+      <bl-input label="Soyad" label-fixed :value="f.profile.last_name" @bl-input="f.profile.last_name = $event.detail" />
+      <bl-textarea label="Adres" label-fixed :value="f.profile.address" rows="2" @bl-input="f.profile.address = $event.detail" />
+      <bl-input label="Ülke kodu" label-fixed :value="f.profile.country_code" @bl-input="f.profile.country_code = $event.detail" />
+      <bl-input label="Posta kodu" label-fixed :value="f.profile.postal_code" @bl-input="f.profile.postal_code = $event.detail" />
       <fieldset>
         <legend>Müşteri türü</legend>
-        <label v-for="(label, key) in customerTypes" :key="key">
-          <input v-model="f.profile.customer_types" type="checkbox" :value="key" /> {{ label }}
-        </label>
+        <bl-checkbox v-for="(label, key) in customerTypes" :key="key" :checked="f.profile.customer_types.includes(key)"
+          @bl-checkbox-change="toggleCustomerType(key, $event.detail)">{{ label }}</bl-checkbox>
       </fieldset>
     </div>
     <p v-if="store.contact?.kobidestek_legacy" class="hint">KOBİ Destek müşteri kaydı {{ store.contact.kobidestek_legacy.id }}</p>
@@ -380,12 +384,12 @@ const tarih = (s: string) => s.slice(0, 10).split("-").reverse().join(".");
         <span class="adim-not">tarih verirseniz o gün Bugün listesinde çıkar</span>
       </div>
       <div class="adim-alan">
-        <input v-model="f.nextStepAt" class="fx" type="date" />
-        <input v-model="f.nextStepNote" class="fx" placeholder="Ne yapılacak? (ör. fiyat ver)" />
+        <bl-input :value="f.nextStepAt" type="date" @bl-input="f.nextStepAt = $event.detail" />
+        <bl-input :value="f.nextStepNote" placeholder="Ne yapılacak? (ör. fiyat ver)" @bl-input="f.nextStepNote = $event.detail" />
       </div>
     </div>
 
-    <label class="tam">Not <textarea v-model="f.note" class="fx" rows="2"></textarea></label>
+    <bl-textarea label="Not" label-fixed :value="f.note" class="tam" rows="2" @bl-input="f.note = $event.detail" />
 
     <template v-if="store.contact">
       <!-- İlgi etiketleri: kanal "nereden geldi", etiket "neyle ilgileniyor". -->
@@ -398,12 +402,7 @@ const tarih = (s: string) => s.slice(0, 10).split("-").reverse().join(".");
               <Icon name="x" :size="11" :stroke-width="2.6" />
             </button>
           </span>
-          <input
-            v-model="yeniEtiket"
-            class="fx et-giris"
-            placeholder="Etiket ekle…"
-            @keyup.enter="etiketEkle(yeniEtiket)"
-          />
+          <bl-input :value="yeniEtiket" class="et-giris" placeholder="Etiket ekle…" @keyup.enter="etiketEkle(yeniEtiket)" @bl-input="yeniEtiket = $event.detail" />
         </div>
         <div v-if="etiketOnerileri.length" class="et-oneri">
           <span class="ono">Kullandıklarınız:</span>
@@ -423,13 +422,7 @@ const tarih = (s: string) => s.slice(0, 10).split("-").reverse().join(".");
             <Icon name="x" :size="11" :stroke-width="2.6" />
           </button>
         </div>
-        <input
-          class="fx"
-          :value="urunArama"
-          :placeholder="typeof store.contact.id === 'string' ? 'Ortak katalogda ürün ara' : 'Ürün ara ve bağla (en az 3 harf)'"
-          aria-label="Bağlanacak ürünü ara"
-          @input="urunAra(($event.target as HTMLInputElement).value)"
-        />
+        <bl-input :value="urunArama" :placeholder="typeof store.contact.id === 'string' ? 'Ortak katalogda ürün ara' : 'Ürün ara ve bağla (en az 3 harf)'" aria-label="Bağlanacak ürünü ara" @bl-input="urunAra($event.detail)" />
         <p v-if="urunHatasi" class="hint" role="status">{{ urunHatasi }}</p>
         <div v-if="urunSonuc.length" class="urun-sonuc om-scroll">
           <button v-for="m in urunSonuc" :key="m.sku" class="us-sat" :disabled="editBlocked" @click="urunBagla(m)">
@@ -455,11 +448,11 @@ const tarih = (s: string) => s.slice(0, 10).split("-").reverse().join(".");
             {{ t.label }}
           </button>
         </div>
-        <input v-model="temas.note" class="fx" placeholder="Ne konuşuldu?" />
+        <bl-input :value="temas.note" placeholder="Ne konuşuldu?" @bl-input="temas.note = $event.detail" />
         <!-- Temas + yeni randevu TEK adımda — ayrılırsa ikincisi unutulur. -->
         <div class="adim-alan">
-          <input v-model="temas.nextStepAt" class="fx" type="date" />
-          <input v-model="temas.nextStepNote" class="fx" placeholder="Sonraki adım (isteğe bağlı)" />
+          <bl-input :value="temas.nextStepAt" type="date" @bl-input="temas.nextStepAt = $event.detail" />
+          <bl-input :value="temas.nextStepNote" placeholder="Sonraki adım (isteğe bağlı)" @bl-input="temas.nextStepNote = $event.detail" />
         </div>
         <bl-button :disabled="editBlocked" @bl-click="temasEkle">{{ savingEvent ? "Kaydediliyor…" : "Temas kaydet" }}</bl-button>
       </div>
@@ -609,13 +602,13 @@ textarea {
   gap: 8px;
   margin-top: 9px;
 }
-.adim-alan input:first-child {
+.adim-alan bl-input:first-child {
   flex: none;
   width: 150px;
 }
 @container contact-detail (max-width: 360px) {
   .adim-alan { flex-direction: column; }
-  .adim-alan input:first-child { width: 100%; }
+  .adim-alan bl-input:first-child { width: 100%; }
 }
 .etiket {
   margin-top: 16px;

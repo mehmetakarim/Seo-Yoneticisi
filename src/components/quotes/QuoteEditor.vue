@@ -588,12 +588,7 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
     </div>
 
     <!-- Kaybetme nedeni: raporlanabilmesi fazın bitiş şartı, o yüzden kapatmadan önce isteniyor. -->
-    <input
-      v-if="q.status === 'sent'"
-      v-model="kapatmaNedeni"
-      class="fx neden"
-      placeholder="Kaybedildiyse nedeni (fiyat, termin, rakip…)"
-    />
+    <bl-input :value="kapatmaNedeni" v-if="q.status === 'sent'" class="neden" placeholder="Kaybedildiyse nedeni (fiyat, termin, rakip…)" @bl-input="kapatmaNedeni = $event.detail" />
 
     <div class="grid">
       <div class="customer-picker">
@@ -621,147 +616,77 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
           <p v-if="!customerMatches.length" role="status">Eşleşen müşteri yok.</p>
         </div>
       </div>
-      <label>
-        Para birimi
-        <select
-          v-model="f.currency"
-          class="fx"
-          :disabled="locked || q.items.length > 0 || satirEkleniyor"
-          :title="q.items.length ? 'Para birimi ilk kalem eklenmeden seçilir.' : undefined"
-        >
-          <option value="TRY">TRY</option>
-          <option value="USD">USD</option>
-        </select>
-      </label>
+      <bl-select label="Para birimi" label-fixed :value="f.currency"
+        :disabled="locked || q.items.length > 0 || satirEkleniyor"
+        :title="q.items.length ? 'Para birimi ilk kalem eklenmeden seçilir.' : undefined"
+        @bl-select="f.currency = $event.detail?.value ?? f.currency">
+        <bl-select-option value="TRY">TRY</bl-select-option>
+        <bl-select-option value="USD">USD</bl-select-option>
+      </bl-select>
       <label v-if="f.currency === 'USD' && !urunSecimi">
         USD/TRY kuru
-        <input
-          v-model="f.fxRate"
-          class="fx"
-          inputmode="decimal"
-          :readonly="locked || satirEkleniyor"
-          :aria-invalid="gecersizKur || undefined"
-          placeholder="Örn. 47,59"
-        />
+        <bl-input :value="f.fxRate" inputmode="decimal" :readonly="locked || satirEkleniyor" :aria-invalid="gecersizKur || undefined" placeholder="Örn. 47,59" @bl-input="f.fxRate = $event.detail" />
       </label>
-      <label>Geçerlilik <input v-model="f.validUntil" class="fx" type="date" :readonly="locked" /></label>
+      <bl-input label="Geçerlilik" label-fixed :value="f.validUntil" type="date" :readonly="locked" @bl-input="f.validUntil = $event.detail" />
     </div>
 
     <p v-if="gecersizKur && !urunSecimi" class="hint" role="status">Geçerli bir pozitif USD/TRY kuru girin.</p>
 
     <!-- Satırlar -->
     <div class="tablo om-scroll-x">
-      <table>
-        <!-- Genişlikler tek yerde: başlık ve hücreler ayrı ayrı ayarlanmıyor. -->
-        <colgroup>
-          <col />
-          <col style="width: 78px" />
-          <col style="width: 104px" />
-          <col style="width: 72px" />
-          <col style="width: 108px" />
-          <col style="width: 72px" />
-          <col style="width: 58px" />
-        </colgroup>
-        <thead>
-          <tr>
-            <th class="w-ad">Kalem</th>
-            <th class="sag">Adet</th>
-            <th class="sag">Birim</th>
-            <th class="sag">KDV</th>
-            <th class="sag">Tutar</th>
-            <th class="sag">Marj</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="it in q.items" :key="it.id">
-            <td>
-              <input
-                class="hucre"
-                :readonly="satirKilidi"
-                :value="it.name"
-                @change="satirKaydet(it, { name: ($event.target as HTMLInputElement).value })"
-              />
+      <bl-table class="dense kalemler">
+        <bl-table-header>
+          <bl-table-row>
+            <bl-table-header-cell>Kalem</bl-table-header-cell>
+            <bl-table-header-cell style="--bl-table-header-cell-width: 90px"><span class="cell-end">Adet</span></bl-table-header-cell>
+            <bl-table-header-cell style="--bl-table-header-cell-width: 120px"><span class="cell-end">Birim</span></bl-table-header-cell>
+            <bl-table-header-cell style="--bl-table-header-cell-width: 84px"><span class="cell-end">KDV</span></bl-table-header-cell>
+            <bl-table-header-cell style="--bl-table-header-cell-width: 120px"><span class="cell-end">Tutar</span></bl-table-header-cell>
+            <bl-table-header-cell style="--bl-table-header-cell-width: 76px"><span class="cell-end">Marj</span></bl-table-header-cell>
+            <bl-table-header-cell style="--bl-table-header-cell-width: 76px"></bl-table-header-cell>
+          </bl-table-row>
+        </bl-table-header>
+        <bl-table-body>
+          <bl-table-row v-for="it in q.items" :key="it.id">
+            <bl-table-cell>
+              <bl-input size="small" class="hucre" :readonly="satirKilidi" :value="it.name" @bl-change="satirKaydet(it, { name: $event.detail })" />
               <span v-if="!it.sku" class="elle">elle</span>
-            </td>
-            <td class="sag">
-              <input
-                class="hucre num"
-                :readonly="satirKilidi"
-                type="number"
-                min="0"
-                step="1"
-                :value="it.qty"
-                @change="satirKaydet(it, { qty: Number(($event.target as HTMLInputElement).value) })"
-              />
-            </td>
-            <td class="sag">
-              <input
-                class="hucre num"
-                :readonly="satirKilidi"
-                type="number"
-                min="0"
-                step="0.01"
-                :value="it.unit_price"
-                @change="satirKaydet(it, { unit_price: Number(($event.target as HTMLInputElement).value) })"
-              />
-            </td>
-            <td class="sag">
-              <input
-                class="hucre num"
-                :readonly="satirKilidi"
-                type="number"
-                min="0"
-                step="1"
-                :value="it.tax_rate"
-                @change="satirKaydet(it, { tax_rate: Number(($event.target as HTMLInputElement).value) })"
-              />
-            </td>
-            <td class="sag metin tut">{{ bicim(it.net) }}</td>
+            </bl-table-cell>
+            <bl-table-cell>
+              <bl-input size="small" class="hucre num" :readonly="satirKilidi" type="number" min="0" step="1" :value="it.qty" @bl-change="satirKaydet(it, { qty: Number($event.detail) })" />
+            </bl-table-cell>
+            <bl-table-cell>
+              <bl-input size="small" class="hucre num" :readonly="satirKilidi" type="number" min="0" step="0.01" :value="it.unit_price" @bl-change="satirKaydet(it, { unit_price: Number($event.detail) })" />
+            </bl-table-cell>
+            <bl-table-cell>
+              <bl-input size="small" class="hucre num" :readonly="satirKilidi" type="number" min="0" step="1" :value="it.tax_rate" @bl-change="satirKaydet(it, { tax_rate: Number($event.detail) })" />
+            </bl-table-cell>
+            <bl-table-cell><span class="cell-end tut">{{ bicim(it.net) }}</span></bl-table-cell>
             <!-- 🔴 Yalnızca ekranda. -->
-            <td class="sag metin">
+            <bl-table-cell><span class="cell-end">
               <span v-if="it.margin" class="marj" :class="it.margin.state">
                 %{{ it.margin.pct.toFixed(0) }}
               </span>
               <span v-else class="marj yok">—</span>
-            </td>
-            <td v-if="!locked" class="eylem-h">
+            </span></bl-table-cell>
+            <bl-table-cell v-if="!locked"><span class="cell-end satir-eylem">
               <!-- Geri alma yalnızca o satırda değişiklik yapıldıysa görünüyor; yer
                    ayrılmış durumda ki düğme belirince satırlar kaymasın. -->
-              <button
-                v-if="geriAlYedegi[it.id]"
-                class="sil geri"
-                title="Bu satırdaki son değişikliği geri al"
-                :disabled="satirKilidi"
-                @click="satirGeriAl(it)"
-              >
-                <Icon name="undo" :size="12" :stroke-width="2.2" />
-              </button>
-              <span v-else class="yer"></span>
-              <button class="sil" title="Satırı sil" :disabled="satirKilidi" @click="store.deleteQuoteLine(it.id)">
-                <Icon name="x" :size="12" :stroke-width="2.4" />
-              </button>
-            </td>
-            <td v-else></td>
-          </tr>
-          <tr v-if="!q.items.length">
-            <td colspan="7" class="bos">{{ locked ? "Teklifte kalem yok." : "Aşağıdan katalogdan ürün ekleyin veya elle satır yazın." }}</td>
-          </tr>
-        </tbody>
-      </table>
+              <bl-button v-if="geriAlYedegi[it.id]" variant="tertiary" kind="neutral" size="small" icon="turn_back" title="Bu satırdaki son değişikliği geri al" label="Bu satırdaki son değişikliği geri al" :disabled="satirKilidi" @bl-click="satirGeriAl(it)" />
+              <bl-button variant="tertiary" kind="danger" size="small" icon="close" title="Satırı sil" label="Satırı sil" :disabled="satirKilidi" @bl-click="store.deleteQuoteLine(it.id)" />
+              </span>
+            </bl-table-cell>
+            <bl-table-cell v-else />
+          </bl-table-row>
+        </bl-table-body>
+      </bl-table>
+      <p v-if="!q.items.length" class="bos">{{ locked ? "Teklifte kalem yok." : "Aşağıdan katalogdan ürün ekleyin veya elle satır yazın." }}</p>
     </div>
 
     <!-- Satır ekleme -->
     <div v-if="!locked" class="ekle">
       <div class="ek-alan">
-        <input
-          class="fx"
-          :value="urunArama"
-          :readonly="satirKilidi"
-          aria-label="Teklife ürün eklemek için katalogda ara"
-          :placeholder="central ? 'Ortak katalogda ürün ara' : 'Katalogdan ürün ara (en az 3 harf)'"
-          @input="urunAra(($event.target as HTMLInputElement).value)"
-        />
+        <bl-input :value="urunArama" :readonly="satirKilidi" aria-label="Teklife ürün eklemek için katalogda ara" :placeholder="central ? 'Ortak katalogda ürün ara' : 'Katalogdan ürün ara (en az 3 harf)'" @bl-input="urunAra($event.detail)" />
         <p v-if="urunAramaHatasi" class="hint" role="status">{{ urunAramaHatasi }}</p>
         <div v-if="urunSonuc.length" class="sonuc om-scroll">
           <button v-for="m in urunSonuc" :key="m.sku" type="button" class="s-sat" :disabled="satirKilidi" @click="urunSec(m)">
@@ -773,15 +698,7 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
           <p v-if="urunKurIstiyor" class="hint">Mağazanın TL fiyatı girdiğiniz USD/TRY kuruyla çevrilir.</p>
           <label v-if="f.currency === 'USD'">
             USD/TRY kuru
-            <input
-              ref="kurAlani"
-              v-model="f.fxRate"
-              class="fx"
-              inputmode="decimal"
-              placeholder="Örn. 47,59"
-              :readonly="satirKilidi"
-              :aria-invalid="gecersizKur || undefined"
-            />
+            <bl-input :value="f.fxRate" ref="kurAlani" inputmode="decimal" placeholder="Örn. 47,59" :readonly="satirKilidi" :aria-invalid="gecersizKur || undefined" @bl-input="f.fxRate = $event.detail" />
           </label>
           <p v-if="gecersizKur" class="hint" role="status">Geçerli bir pozitif USD/TRY kuru girin.</p>
           <div class="kur-ekle-islemleri">
@@ -791,13 +708,7 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
         </form>
       </div>
       <div class="ek-alan">
-        <input
-          v-model="elleAd"
-          class="fx"
-          :readonly="satirKilidi || paraBirimiDegisti"
-          placeholder="Elle satır (montaj, nakliye…)"
-          @keyup.enter="elleEkle"
-        />
+        <bl-input :value="elleAd" :readonly="satirKilidi || paraBirimiDegisti" placeholder="Elle satır (montaj, nakliye…)" @keyup.enter="elleEkle" @bl-input="elleAd = $event.detail" />
         <p v-if="paraBirimiDegisti" class="hint">Elle kalem eklemeden önce para birimini kaydedin.</p>
       </div>
     </div>
@@ -824,8 +735,8 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
     </p>
 
     <div v-if="q.sales_context !== undefined" class="tam">
-      <label>Teklif kaynağı <input v-model="f.source" class="fx" :readonly="locked" /></label>
-      <label>Ürün segmenti <input v-model="f.segment" class="fx" :readonly="locked" /></label>
+      <bl-input label="Teklif kaynağı" label-fixed :value="f.source" :readonly="locked" @bl-input="f.source = $event.detail" />
+      <bl-input label="Ürün segmenti" label-fixed :value="f.segment" :readonly="locked" @bl-input="f.segment = $event.detail" />
     </div>
     <details v-if="q.kobidestek_legacy" class="tam">
       <summary>KOBİ Destek teklif kaydı</summary>
@@ -836,7 +747,7 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
         </li>
       </ul>
     </details>
-    <label class="tam">Not <textarea v-model="f.note" class="fx" rows="2" :readonly="locked"></textarea></label>
+    <bl-textarea label="Not" label-fixed :value="f.note" class="tam" rows="2" :disabled="locked" @bl-input="f.note = $event.detail" />
 
     <div v-if="typeof q.id === 'number'" class="alt">
       <bl-button variant="secondary" kind="danger" class="sil-teklif" @bl-click="store.deleteQuote(q.id)">Teklifi sil</bl-button>
@@ -1271,4 +1182,8 @@ tbody tr:last-child td {
 .customer-results [role="option"] { cursor: pointer; border-radius: 5px; }
 .customer-results [role="option"]:hover, .customer-results .active { background: var(--c-hover); }
 .customer-results small { display: block; color: var(--c-mid); }
+/* Kalem tablosu: Baklava bl-table; hücre içi alanlar küçük boy bl-input. */
+.kalemler bl-input { width: 100%; }
+.satir-eylem { display: flex; align-items: center; gap: var(--bl-size-4xs); }
+.bos { margin: var(--bl-size-xs) 0 0; font: var(--bl-font-body-text-3); color: var(--bl-color-neutral-dark); text-align: center; }
 </style>
