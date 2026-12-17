@@ -6,12 +6,12 @@
  *
  * Kroma (`.list-panel`, `.search`, `.filters`) `styles.css`ten.
  */
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, watch } from "vue";
 import { useStore } from "../../store";
-import { quoteActivity } from "../../quoteOrder";
 import { teamClient, teamSession, teamUser, teamWorkspace } from "../../teamConnection";
 import { teamQuoteCanEdit, teamQuoteQueue, teamQuoteSaving, teamQuotesOffline } from "../../teamQuotes";
 import Icon from "../Icon.vue";
+import ListPanel from "../ListPanel.vue";
 
 const store = useStore();
 // Teklif listesinde arama kutusu yok (sayı az). ⌘F sözleşmesi boş geçiliyor.
@@ -70,18 +70,13 @@ const ozet = computed(() => store.quoteSummary);
 const trashOpen = computed(() => !!teamUser.value && teamQuoteCanEdit.value && store.quoteTrashOpen);
 const trashBusy = computed(() => store.quoteLifecycleBusy || teamQuotesOffline.value || teamQuoteSaving.value);
 const dateFormat = new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short" });
-const rowsPane = ref<HTMLElement | null>(null);
-
-watch(() => store.quotes, (quotes, previous) => {
-  const selected = store.quote;
-  const newest = quotes[0];
-  if (trashOpen.value || !selected || newest?.id !== selected.id || previous[0]?.id === selected.id) return;
-  const previousRow = previous.find(({ id }) => id === selected.id);
-  if (previousRow && quoteActivity(newest) > quoteActivity(previousRow)
-    && quoteActivity(selected) === quoteActivity(newest) && rowsPane.value?.scrollTop) {
-    rowsPane.value.scrollTop = 0;
-  }
-}, { flush: "post" });
+const statusFilter = computed({
+  get: () => store.quoteStatusFilter,
+  set: (value: string) => {
+    store.quoteStatusFilter = value;
+    void store.loadQuotes();
+  },
+});
 
 function deletionDate(value: string) {
   const date = new Date(value);
@@ -90,290 +85,121 @@ function deletionDate(value: string) {
 </script>
 
 <template>
-  <section class="list-panel">
-    <div class="search-wrap">
+  <ListPanel
+    v-model:filter="statusFilter"
+    :items="trashOpen ? [] : store.quotes"
+    :item-key="(q) => q.id"
+    :selected-key="store.quote?.id"
+    :filters="trashOpen ? [] : DURUMLAR"
+    @select="(q) => store.openQuote(q.id)"
+  >
+    <template #toolbar>
       <div class="baslik">
         <b>{{ trashOpen ? "Silinenler" : `${store.quotes.length} teklif` }}</b>
-        <span v-if="!trashOpen && acikTeklifler.length" class="acik">
+        <span v-if="!trashOpen && acikTeklifler.length" class="lp-sub">
           {{ acikTeklifler.length }} açık · {{ acikToplamlar }}
         </span>
       </div>
-      <bl-button v-if="teamUser && teamQuoteCanEdit" variant="secondary" kind="neutral" size="small" :icon="trashOpen ? 'edit' : 'archive'" class="trash-toggle" :disabled="store.quoteLifecycleBusy || teamQuoteSaving" @bl-click="store.setQuoteTrashOpen(!trashOpen)">{{ trashOpen ? "Tekliflere dön" : "Silinenler" }}</bl-button>
-      <bl-button v-if="!trashOpen" icon="plus" title="Yeni teklif" :disabled="!!teamUser && (!teamQuoteCanEdit || teamQuoteSaving || store.quoteLifecycleBusy)" @bl-click="store.createQuote()"></bl-button>
-    </div>
+      <bl-button v-if="teamUser && teamQuoteCanEdit" variant="secondary" kind="neutral" size="small"
+        :icon="trashOpen ? 'edit' : 'archive'" :disabled="store.quoteLifecycleBusy || teamQuoteSaving"
+        @bl-click="store.setQuoteTrashOpen(!trashOpen)">
+        {{ trashOpen ? "Tekliflere dön" : "Silinenler" }}
+      </bl-button>
+      <bl-button v-if="!trashOpen" icon="plus" title="Yeni teklif" label="Yeni teklif"
+        :disabled="!!teamUser && (!teamQuoteCanEdit || teamQuoteSaving || store.quoteLifecycleBusy)"
+        @bl-click="store.createQuote()" />
+    </template>
 
-    <div v-if="teamUser && (teamQuotesOffline || teamQuoteQueue.pending || teamQuoteQueue.conflicts)" class="ozet" role="status">
-      <span v-if="teamQuotesOffline" class="o-sat">Çevrimdışı · Bu cihazdaki son kayıtlar</span>
-      <span v-if="teamQuoteQueue.pending" class="o-sat">{{ teamQuoteQueue.pending }} işlem eşitlenmeyi bekliyor</span>
-      <span v-if="teamQuoteQueue.conflicts" class="o-sat o-kay">{{ teamQuoteQueue.conflicts }} işlem eşitlenemedi</span>
-    </div>
-
-    <div v-if="!trashOpen" class="filters">
-      <button
-        v-for="d in DURUMLAR"
-        :key="d.key"
-        class="filter"
-        :class="{ on: store.quoteStatusFilter === d.key }"
-        @click="
-          store.quoteStatusFilter = d.key;
-          store.loadQuotes();
-        "
-      >
-        {{ d.label }}
-      </button>
-    </div>
-
-    <!-- Kazanma/kaybetme özeti: fazın bitiş şartı "kayıp nedeni raporlanabiliyor".
-         Hiç kapanmış teklif yokken çizilmiyor — boş rapor gürültüdür. -->
-    <div v-if="!trashOpen && ozet && (ozet.won_count || ozet.lost_count)" class="ozet">
-      <div class="o-sat">
-        <span class="o-kaz">{{ ozet.won_count }} kazanıldı</span>
-        <span v-for="[c, v] in ozet.won_totals" :key="c" class="o-tut">{{ para(v, c) }}</span>
+    <template #summary>
+      <div v-if="teamUser && (teamQuotesOffline || teamQuoteQueue.pending || teamQuoteQueue.conflicts)" class="ozet" role="status">
+        <bl-badge v-if="teamQuotesOffline" size="small" class="tone-tamamlandi">Çevrimdışı · Bu cihazdaki son kayıtlar</bl-badge>
+        <bl-badge v-if="teamQuoteQueue.pending" size="small" class="tone-bekliyor">{{ teamQuoteQueue.pending }} işlem eşitlenmeyi bekliyor</bl-badge>
+        <bl-badge v-if="teamQuoteQueue.conflicts" size="small" class="tone-eksik">{{ teamQuoteQueue.conflicts }} işlem eşitlenemedi</bl-badge>
       </div>
-      <div class="o-sat">
-        <span class="o-kay">{{ ozet.lost_count }} kaybedildi</span>
+      <!-- Kazanma/kaybetme özeti: fazın bitiş şartı "kayıp nedeni raporlanabiliyor".
+           Hiç kapanmış teklif yokken çizilmiyor — boş rapor gürültüdür. -->
+      <div v-if="!trashOpen && ozet && (ozet.won_count || ozet.lost_count)" class="ozet">
+        <bl-badge size="small" class="tone-uygun">{{ ozet.won_count }} kazanıldı</bl-badge>
+        <span v-for="[c, v] in ozet.won_totals" :key="c" class="lp-sub">{{ para(v, c) }}</span>
+        <bl-badge size="small" class="tone-eksik">{{ ozet.lost_count }} kaybedildi</bl-badge>
+        <span v-for="[neden, n] in ozet.lost_reasons.slice(0, 4)" :key="neden" class="lp-sub">{{ neden }} <b>{{ n }}</b></span>
       </div>
-      <div v-if="ozet.lost_reasons.length" class="o-neden">
-        <span v-for="[neden, n] in ozet.lost_reasons.slice(0, 4)" :key="neden" class="o-n">
-          {{ neden }} <b>{{ n }}</b>
-        </span>
-      </div>
-    </div>
+    </template>
 
-    <div ref="rowsPane" class="rows om-scroll">
-      <template v-if="trashOpen">
-        <p v-if="store.quotesBusy" class="trash-state" role="status"><Icon name="loader" :size="14" class="spin" aria-hidden="true" /> {{ store.quoteTrash.length ? "Silinen teklifler güncelleniyor…" : "Silinen teklifler yükleniyor…" }}</p>
-        <div v-if="store.quoteTrashError" class="trash-state" role="alert">
-          <p>{{ store.quoteTrashError }}</p>
-          <bl-button variant="secondary" kind="neutral" :disabled="trashBusy" @bl-click="store.loadQuotes()">Tekrar dene</bl-button>
-        </div>
-        <ul v-if="store.quoteTrash.length" class="trash-list" aria-label="Silinen teklifler">
-          <li v-for="quote in store.quoteTrash" :key="quote.id" class="trash-row">
-            <div class="row-main">
-              <div class="row-name" :title="quote.no">{{ quote.no }}</div>
-              <time class="row-sub" :datetime="quote.deleted_at">{{ deletionDate(quote.deleted_at) }}</time>
-            </div>
-            <bl-button variant="secondary" kind="neutral" size="small" class="trash-restore" :label="`${quote.no} teklifini geri yükle`" :disabled="trashBusy" @bl-click="store.restoreQuote(quote.id)">Geri yükle</bl-button>
-          </li>
-        </ul>
-        <div v-else-if="!store.quotesBusy && !store.quoteTrashError" class="empty">Silinmiş teklif yok.</div>
-      </template>
-      <TransitionGroup v-else-if="store.quotes.length" name="quote-row" tag="div">
-        <div
-          v-for="q in store.quotes"
-          :key="q.id"
-          class="row"
-          :class="{ sel: q.id === store.quote?.id }"
-          @click="store.openQuote(q.id)"
-        >
-          <div class="row-main">
-            <div class="row-name">
-              {{ q.no }}
-              <span class="badge" :class="`b-${TON[q.status] ?? 'bekliyor'}`">
-                {{ q.status_label }}
+    <template v-if="trashOpen" #body>
+      <p v-if="store.quotesBusy" class="trash-state" role="status">
+        <bl-spinner size="var(--bl-size-m)" /> {{ store.quoteTrash.length ? "Silinen teklifler güncelleniyor…" : "Silinen teklifler yükleniyor…" }}
+      </p>
+      <bl-alert v-if="store.quoteTrashError" variant="danger" :description="store.quoteTrashError" role="alert">
+        <bl-button slot="action" :disabled="trashBusy" @bl-click="store.loadQuotes()">Tekrar dene</bl-button>
+      </bl-alert>
+      <bl-table v-if="store.quoteTrash.length" class="dense" aria-label="Silinen teklifler">
+        <bl-table-body>
+          <bl-table-row v-for="quote in store.quoteTrash" :key="quote.id">
+            <bl-table-cell>
+              <div>
+                <div class="lp-name" :title="quote.no">{{ quote.no }}</div>
+                <time class="lp-sub" :datetime="quote.deleted_at">{{ deletionDate(quote.deleted_at) }}</time>
+              </div>
+            </bl-table-cell>
+            <bl-table-cell>
+              <span class="cell-end">
+                <bl-button variant="secondary" kind="neutral" size="small" :label="`${quote.no} teklifini geri yükle`"
+                  :disabled="trashBusy" @bl-click="store.restoreQuote(quote.id)">Geri yükle</bl-button>
               </span>
-              <!-- Süresi geçmiş açık teklif: kapatılmayı bekleyen bir iş. -->
-              <span v-if="suresiGecti(q)" class="gecti">süresi geçti</span>
-            </div>
-            <div class="row-sub">
-              {{ q.contact_name || "kişi seçilmedi" }} · {{ q.items.length }} kalem
-              <template v-if="q.version_count"> · v{{ q.version_count + (q.status === 'draft' ? 1 : 0) }}</template>
-            </div>
-          </div>
-          <div class="tutar">
-            <div class="t-ana">{{ para(q.grand_total, q.currency) }}</div>
-            <!-- 🔴 Marj yalnızca burada; müşteriye giden çıktıda yok. -->
-            <div v-if="q.margin" class="t-marj" :class="q.margin.state">
-              %{{ q.margin.pct.toFixed(0) }}
-            </div>
-          </div>
-        </div>
-      </TransitionGroup>
+            </bl-table-cell>
+          </bl-table-row>
+        </bl-table-body>
+      </bl-table>
+      <div v-else-if="!store.quotesBusy && !store.quoteTrashError" class="empty">Silinmiş teklif yok.</div>
+    </template>
 
-      <div v-else-if="!store.quotesBusy" class="empty">
-        <Icon name="fileEdit" :size="30" :stroke-width="1.6" style="margin-bottom: 10px" />
+    <template #row="{ item: q }">
+      <div class="lp-name">{{ q.no }}</div>
+      <div class="lp-sub">
+        {{ q.contact_name || "kişi seçilmedi" }} · {{ q.items.length }} kalem
+        <template v-if="q.version_count"> · v{{ q.version_count + (q.status === 'draft' ? 1 : 0) }}</template>
+      </div>
+      <div class="lp-badges">
+        <bl-badge size="small" :class="`tone-${TON[q.status] ?? 'bekliyor'}`">{{ q.status_label }}</bl-badge>
+        <!-- Süresi geçmiş açık teklif: kapatılmayı bekleyen bir iş. -->
+        <bl-badge v-if="suresiGecti(q)" size="small" class="tone-eksik">süresi geçti</bl-badge>
+      </div>
+    </template>
+
+    <template #meta="{ item: q }">
+      <span class="lp-stack">
+        <span class="lp-name">{{ para(q.grand_total, q.currency) }}</span>
+        <!-- 🔴 Marj yalnızca burada; müşteriye giden çıktıda yok. -->
+        <span v-if="q.margin" class="t-marj" :class="q.margin.state">%{{ q.margin.pct.toFixed(0) }}</span>
+      </span>
+    </template>
+
+    <template #empty>
+      <template v-if="!store.quotesBusy">
+        <Icon name="fileEdit" :size="30" style="margin-bottom: 10px" />
         <div>{{ store.quoteStatusFilter ? "Bu durumda teklif yok" : "Henüz teklif yok" }}</div>
         <p v-if="!store.quoteStatusFilter" class="e-alt">
           <b>+</b> ile teklif açın, satırları kataloğunuzdan ekleyin. Fiyat ve KDV ürünün
           kendi verisinden geliyor.
         </p>
-      </div>
-    </div>
-  </section>
+      </template>
+    </template>
+  </ListPanel>
 </template>
 
 <style scoped>
-.search-wrap {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.baslik {
-  flex: 1;
-  min-width: 0;
-  font-size: 13px;
-  color: var(--c-text);
-}
-.acik {
-  display: block;
-  font-size: 11.5px;
-  color: var(--c-faint);
-  margin-top: 2px;
-}
-.eylem {
-  flex: none;
-  width: 36px;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--accent);
-  border-radius: 9px;
-  background: var(--accent);
-  color: #fff;
-  cursor: pointer;
-}
-.eylem:hover {
-  opacity: 0.9;
-}
-.trash-toggle, .trash-restore { flex: none; }
-.trash-list { padding: 0; margin: 0; list-style: none; }
-.trash-row { display: flex; gap: 8px; align-items: center; padding: 11px 14px; border-bottom: 1px solid var(--c-border); }
-.trash-state { margin: 0; padding: 14px; color: var(--c-mid); font-size: 12px; }
-.trash-state p { margin: 0 0 8px; }
+.baslik { flex: 1; min-width: 0; display: flex; flex-direction: column; font: var(--bl-font-title-3-medium); }
 .ozet {
-  padding: 10px 16px 12px;
-  border-bottom: 1px solid var(--c-border);
-  background: var(--c-list);
-}
-.o-sat {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--c-faint);
-}
-.o-kaz {
-  color: var(--badge-tamamlandi-c);
-  font-weight: 560;
-}
-.o-kay {
-  color: var(--badge-eksik-c);
-  font-weight: 560;
-}
-.o-tut {
-  font-variant-numeric: tabular-nums;
-  color: var(--c-text);
-}
-/* Kayıp nedenleri: hangi sebebin kaç kez tekrarladığı tek bakışta görünsün. */
-.o-neden {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 6px;
-}
-.o-n {
-  font-size: 11px;
-  color: var(--c-mid);
-  background: var(--c-chip);
-  border-radius: 20px;
-  padding: 1px 8px;
-}
-.rows {
-  flex: 1;
-  overflow-y: auto;
-  min-height: 0;
-}
-.row {
-  display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 11px 16px;
-  border-bottom: 1px solid var(--c-border);
-  cursor: pointer;
-  transition: background 0.14s cubic-bezier(0.32, 0.72, 0, 1);
+  gap: var(--bl-size-3xs) var(--bl-size-2xs);
+  padding: 0 var(--bl-size-xs) var(--bl-size-2xs);
 }
-.quote-row-move {
-  transition: transform var(--slide-duration) var(--slide-easing), background 0.14s cubic-bezier(0.32, 0.72, 0, 1);
-}
-@media (prefers-reduced-motion: reduce) {
-  .quote-row-move { transition: none; }
-}
-.row:hover {
-  background: var(--c-hover);
-}
-.row.sel {
-  background: var(--accent-tint);
-}
-.row-main {
-  flex: 1;
-  min-width: 0;
-}
-.row-name {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13.5px;
-  font-weight: 560;
-  color: var(--c-text);
-}
-.row-sub {
-  font-size: 11.5px;
-  color: var(--c-faint);
-  margin-top: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.badge {
-  flex: none;
-  padding: 1px 7px;
-  border-radius: 20px;
-  font-size: 10px;
-  font-weight: 620;
-}
-.b-eksik { background: var(--badge-eksik-bg); color: var(--badge-eksik-c); }
-.b-uygun { background: var(--badge-uygun-bg); color: var(--badge-uygun-c); }
-.b-bekliyor { background: var(--badge-bekliyor-bg); color: var(--badge-bekliyor-c); }
-.b-hatali { background: var(--badge-hatali-bg); color: var(--badge-hatali-c); }
-.b-tamamlandi { background: var(--badge-tamamlandi-bg); color: var(--badge-tamamlandi-c); }
-.gecti {
-  font-size: 10px;
-  color: var(--warn-text);
-  font-weight: 560;
-}
-.tutar {
-  flex: none;
-  text-align: right;
-}
-.t-ana {
-  font-size: 13px;
-  font-weight: 620;
-  color: var(--c-text);
-  font-variant-numeric: tabular-nums;
-}
-.t-marj {
-  font-size: 11px;
-  font-weight: 560;
-  color: var(--c-faint);
-  font-variant-numeric: tabular-nums;
-}
-.t-marj.low {
-  color: var(--warn-text);
-}
-.t-marj.negative {
-  color: var(--badge-eksik-c);
-}
-.empty {
-  padding: 44px 24px;
-  text-align: center;
-  color: var(--c-faint);
-  font-size: 13px;
-}
-.e-alt {
-  margin: 8px auto 0;
-  max-width: 250px;
-  font-size: 12px;
-  line-height: 1.55;
-}
+.trash-state { display: flex; align-items: center; gap: var(--bl-size-2xs); margin: 0 0 var(--bl-size-2xs); font: var(--bl-font-body-text-3); }
+.t-marj { font: var(--bl-font-body-text-3); font-variant-numeric: tabular-nums; color: var(--bl-color-neutral-dark); }
+.t-marj.low { color: var(--warn-text); }
+.t-marj.negative { color: var(--red); }
+.e-alt { margin: 8px 0 0; font: var(--bl-font-body-text-3); line-height: 1.5; }
 </style>
