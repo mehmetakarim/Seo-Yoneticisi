@@ -6,7 +6,8 @@ body {
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
-textarea, input, button { font-family: inherit; }
+textarea, input, button, select { font-family: inherit; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--bl-color-primary); }
 
 /* Renkler Baklava (Trendyol) tasarım sisteminden gelir. Uygulamanın kendi adları (--accent,
    --c-*) korunur ve Baklava değişkenlerine bağlanır; böylece 76 bileşen tek yerden yeniden
@@ -217,7 +218,7 @@ textarea, input, button { font-family: inherit; }
   width: max-content;
   max-width: 232px;
   padding: 6px 9px;
-  border-radius: 7px;
+  border-radius: var(--bl-border-radius-s);
   background: var(--tip-bg);
   color: var(--tip-text);
   font-size: 11.5px;
@@ -335,31 +336,30 @@ textarea, input, button { font-family: inherit; }
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border: 1px solid var(--c-border);
-  border-radius: 7px;
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 11.5px;
-  font-weight: 500;
+  gap: var(--bl-size-3xs);
+  flex: none;
+  height: var(--bl-size-xl);
+  padding: 0 var(--bl-size-2xs);
+  border: 1px solid var(--bl-color-neutral-lighter);
+  border-radius: var(--bl-size-xs);
+  background: var(--bl-color-neutral-full);
+  color: var(--bl-color-neutral-darker);
+  font: var(--bl-font-title-4-medium);
   cursor: pointer;
-  font-family: inherit;
-  transition: background 0.18s cubic-bezier(0.32, 0.72, 0, 1),
-    border-color 0.18s cubic-bezier(0.32, 0.72, 0, 1);
+  white-space: nowrap;
+  user-select: none;
 }
-.chip:hover {
-  background: var(--c-hover);
-}
+.chip:hover:not(.on):not(:disabled) { background: var(--bl-color-neutral-lightest); }
 .chip.on {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-  font-weight: 600;
+  background: var(--bl-color-neutral-darker);
+  border-color: var(--bl-color-neutral-darker);
+  color: var(--bl-color-neutral-full);
 }
 .chip:disabled {
-  opacity: 0.45;
-  cursor: default;
+  background: var(--bl-color-neutral-lightest);
+  border-color: var(--bl-color-neutral-lightest);
+  color: var(--bl-color-neutral-light);
+  cursor: not-allowed;
 }
 .chip-count {
   font-size: 10.5px;
@@ -371,8 +371,8 @@ textarea, input, button { font-family: inherit; }
   font-variant-numeric: tabular-nums;
 }
 .chip.on .chip-count {
-  background: rgba(255, 255, 255, 0.22);
-  color: #fff;
+  background: color-mix(in srgb, var(--bl-color-neutral-full) 22%, transparent);
+  color: var(--bl-color-neutral-full);
 }
 
 /* ---------------------------------------------------------------------------
@@ -402,15 +402,17 @@ textarea, input, button { font-family: inherit; }
 }
 .search input {
   width: 100%;
-  height: 36px;
-  padding: 0 12px 0 34px;
-  border: 1px solid var(--c-border);
-  border-radius: 9px;
+  height: var(--bl-size-2xl);
+  padding: 0 var(--bl-size-xs) 0 34px;
+  border: 1px solid var(--bl-color-neutral-lighter);
+  border-radius: var(--bl-border-radius-s);
   background: var(--c-input);
-  font-size: 13px;
-  color: var(--c-text);
+  font: var(--bl-font-body-text-2);
+  color: var(--bl-color-neutral-darker);
   outline: none;
 }
+.search input:focus { border-color: var(--bl-color-primary); }
+.search:focus-within .search-icon { color: var(--bl-color-primary); }
 .filters {
   display: flex;
   gap: 4px;
@@ -418,25 +420,26 @@ textarea, input, button { font-family: inherit; }
   overflow-x: auto;
 }
 .filter {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--bl-size-3xs);
   flex: none;
-  padding: 6px 11px;
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 12.5px;
-  font-weight: 500;
+  height: var(--bl-size-xl);
+  padding: 0 var(--bl-size-2xs);
+  border: 1px solid var(--bl-color-neutral-lighter);
+  border-radius: var(--bl-size-xs);
+  background: var(--bl-color-neutral-full);
+  color: var(--bl-color-neutral-darker);
+  font: var(--bl-font-title-4-medium);
   cursor: pointer;
   white-space: nowrap;
+  user-select: none;
 }
+.filter:hover:not(.on) { background: var(--bl-color-neutral-lightest); }
 .filter.on {
-  background: var(--accent);
-  color: #fff;
-  border-color: var(--accent);
-  font-weight: 600;
+  background: var(--bl-color-neutral-darker);
+  border-color: var(--bl-color-neutral-darker);
+  color: var(--bl-color-neutral-full);
 }
 .filter .count {
   font-size: 11px;
@@ -447,8 +450,8 @@ textarea, input, button { font-family: inherit; }
   font-weight: 600;
 }
 .filter.on .count {
-  background: rgba(255, 255, 255, 0.22);
-  color: #fff;
+  background: color-mix(in srgb, var(--bl-color-neutral-full) 22%, transparent);
+  color: var(--bl-color-neutral-full);
 }
 
 /* ---------------------------------------------------------------------------
@@ -501,49 +504,55 @@ textarea, input, button { font-family: inherit; }
   font-size: 13px;
 }
 
-/* Modal birincil eylemi */
-.primary-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 9px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 590;
-  cursor: pointer;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-}
-.primary-action:hover {
-  filter: brightness(1.05);
-}
-.primary-action.busy {
-  opacity: 0.75;
-  cursor: default;
-}
-.primary-action:disabled:not(.busy) {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
+/* Ortak eylem düğmeleri. Ölçü ve durumlar Baklava bl-button'dan alınır (orta boy: 32px,
+   6px köşe, 14px/500). .primary-action = primary; .secondary-action = secondary + neutral. */
+.primary-action,
 .secondary-action {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 14px;
-  border: 1px solid var(--c-border);
-  border-radius: 9px;
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 12.5px;
-  font-weight: 560;
+  justify-content: center;
+  gap: var(--bl-size-2xs);
+  height: var(--bl-size-2xl);
+  min-width: var(--bl-size-2xl);
+  padding: 0 var(--bl-size-m);
+  border: 1px solid var(--btn-main);
+  border-radius: var(--bl-border-radius-m);
+  font: var(--bl-font-title-3-medium);
+  white-space: nowrap;
   cursor: pointer;
+  user-select: none;
 }
-.secondary-action:hover {
-  background: var(--c-hover);
+.primary-action {
+  --btn-main: var(--bl-color-primary);
+  background: var(--btn-main);
+  color: var(--bl-color-neutral-full);
 }
-.secondary-action:disabled { opacity: 0.45; cursor: not-allowed; }
+.primary-action:hover:not(:disabled) {
+  --btn-main: var(--bl-color-primary-highlight);
+}
+.secondary-action {
+  --btn-main: var(--bl-color-neutral-darker);
+  background: transparent;
+  color: var(--btn-main);
+}
+.secondary-action:hover:not(:disabled) {
+  --btn-main: var(--bl-color-neutral-darkest);
+  background: var(--btn-main);
+  color: var(--bl-color-neutral-full);
+}
+.primary-action:focus-visible,
+.secondary-action:focus-visible {
+  outline: 2px solid var(--btn-main);
+  outline-offset: 2px;
+}
+.primary-action.busy {
+  opacity: 0.75;
+  cursor: wait;
+}
+.primary-action:disabled:not(.busy),
+.secondary-action:disabled {
+  --btn-main: var(--bl-color-neutral-lightest);
+  background: var(--btn-main);
+  color: var(--bl-color-neutral-lighter);
+  cursor: not-allowed;
+}
