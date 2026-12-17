@@ -9,7 +9,7 @@
  *
  * Ölçüm (2026-07-29): 120 sorgu / 69 ürün.
  */
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import { useStore } from "../../store";
 import ToolShell from "./ToolShell.vue";
 import { useReportSearch } from "../../useReportSearch";
@@ -18,7 +18,6 @@ import SeoTable, { type TableCol, type TableRow } from "./SeoTable.vue";
 const store = useStore();
 const veri = computed(() => store.opportunity?.striking ?? []);
 const { search, filtered } = useReportSearch(veri, (row) => [row.query, row.name, row.sku]);
-const limit = ref(40);
 
 const cols: TableCol[] = [
   { key: "name", label: "Sorgu / Ürün", type: "text" },
@@ -31,7 +30,7 @@ const cols: TableCol[] = [
 
 const n = (x: number) => Math.round(x).toString();
 const rows = computed<TableRow[]>(() =>
-  filtered.value.slice(0, limit.value).map((q) => ({
+  filtered.value.map((q) => ({
     id: q.sku + q.query,
     name: q.query,
     sub: q.name,
@@ -62,12 +61,10 @@ function ac(id: string) {
       :rows="rows"
       :state="filtered.length ? 'normal' : 'empty'"
       :summary="`${filtered.length} aday sorgu · 4–20. sıra`"
-      :count-label="`${rows.length} / ${filtered.length} satır`"
-      :more-label="filtered.length > limit ? `Daha fazla göster (${filtered.length - limit} kaldı)` : ''"
+      :count-label="`${filtered.length} satır`"
       empty-label="Aramaya uyan sorgu yok"
       @row="ac"
-      @action="ac($event.id)"
-      @more="limit += 40"
+      @action="ac($event.id)"
     />
   </ToolShell>
 </template>

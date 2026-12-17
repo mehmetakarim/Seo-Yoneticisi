@@ -28,10 +28,9 @@ const { search, filtered } = useReportSearch(rows, (row) => [row.slug, row.url])
 const clicks = computed(() => Math.round(filtered.value.reduce((sum, row) => sum + row.clicks, 0)));
 
 /** Liste uzun olabilir (bu mağazada 2.190 sayfa) — önce en değerlileri. */
-const limit = ref(25);
 
 /** Bugün kuyruğundan gelen odak satırı; hedef kırpmanın ötesindeyse liste açılıyor. */
-const focusId = useRowFocus("eol", () => rows.value.map((e) => e.url), limit);
+const focusId = useRowFocus("eol", () => rows.value.map((e) => e.url));
 watch(focusId, (id) => { if (id) search.value = ""; });
 
 // Kararlar KALICI (Faz D) — halef önerilerinin aksine uygulama kapanınca kaybolmuyorlar.
@@ -99,7 +98,7 @@ const cols: TableCol[] = [
 
 const n = (x: number) => Math.round(x).toString();
 const tableRows = computed<TableRow[]>(() =>
-  filtered.value.slice(0, limit.value).map((e) => {
+  filtered.value.map((e) => {
     const s = store.successors[e.url];
     const bakiliyor = !!store.successorBusy[e.url];
     // Karar verilmişse satır ONU gösteriyor — öneri ikinci planda kalır.
@@ -212,11 +211,9 @@ function eylem(p: { id: string; key: string }) {
       :focus-id="focusId"
       :state="filtered.length ? 'normal' : 'empty'"
       :summary="`${filtered.length} katalog dışı adres · ${clicks} tıklama`"
-      :count-label="`${tableRows.length} / ${filtered.length} satır`"
-      :more-label="filtered.length > limit ? `Daha fazla göster (${filtered.length - limit} kaldı)` : ''"
+      :count-label="`${filtered.length} satır`"
       empty-label="Aramaya uyan adres yok"
-      @action="eylem"
-      @more="limit += 50"
+      @action="eylem"
     />
 
     <!-- Hedef seçme: halef önerisi boş çıktığında ya da öneri değiştirilmek istendiğinde.

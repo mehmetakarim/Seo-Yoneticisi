@@ -7,12 +7,8 @@
  * 1px, diğerinde 2px'e sapmıştı (brain.md 0at). Kartlarda aynı hastalık Kalem 1/2'de
  * görülmüştü — kopyalanan geometri zamanla sapıyor. Geometri artık **yalnızca burada**.
  *
- * Tasarım kaynağı: `design/faz-b-tablo-sistemi-handoff.zip` (Claude Design, "Tablo Sistemi").
- * Ölçüler oradan birebir: hücre dolgusu 9/12, işlem sütunu 156px, ikon düğme 26px,
- * grup girintisi 14px, geçiş 180ms `cubic-bezier(.32,.72,0,1)`.
- *
- * ⚠️ `<table>` değil **CSS grid**: sütun genişlikleri tür bazlı (`minmax`) tanımlanıyor ve
- * gruplu varyantta başlık satırı tüm genişliği kaplayabiliyor. Tabloyla ikisi de zor.
+ * Görsel dil Baklava (Trendyol): `bl-table` satır/hücreleri, filtreler `bl-tag`, eylemler
+ * `bl-button`, sayfalama `bl-pagination`. Sütun hizası tablonun kendi yerleşiminden gelir.
  */
 import { computed, nextTick, ref, watch } from "vue";
 import Icon from "../Icon.vue";
@@ -97,7 +93,6 @@ const props = withDefaults(
      * durum); etiketsiz tek satır da geçerli — düz liste bir gruptur.
      */
     chipRows?: { label?: string; items: Chip[] }[];
-    moreLabel?: string;
     /**
      * Kuyruktan gelen odak satırı (Faz K). Verilirse bileşen o satırı görünür alana
      * kaydırır. Satırın SEÇİLİ görünmesi çağıranın işi (`TableRow.selected`) — burada
@@ -117,7 +112,6 @@ const props = withDefaults(
     summary: "",
     countLabel: "",
     chipRows: () => [],
-    moreLabel: "",
     focusId: "",
     emptyLabel: "Bu görünümde kayıt yok",
     emptyHint: "Filtreleri genişletin veya yeni bir analiz çalıştırın.",
@@ -130,7 +124,6 @@ const props = withDefaults(
 const emit = defineEmits<{
   row: [id: string];
   action: [payload: { id: string; key: ActionKey; danger: boolean }];
-  more: [];
   retry: [];
 }>();
 
@@ -143,15 +136,15 @@ const emit = defineEmits<{
 const ACTIONS: Record<ActionKey, { tip: string; icon: string; danger?: boolean }> = {
   // ⚠️ İpucu "Ürünü aç" DEĞİL: Faz İ ile bu tablo kategori/marka/blog satırları da
   // taşıyor ve o satırlarda ürün yok.
-  open: { tip: "Sayfayı aç", icon: "external" },
-  successor: { tip: "Halef öner", icon: "gitBranch" },
+  open: { tip: "Sayfayı aç", icon: "external_link" },
+  successor: { tip: "Halef öner", icon: "external_share" },
   canonical: { tip: "Canonical ayarla", icon: "link", danger: true },
-  review: { tip: "Sonucu incele", icon: "chartLine" },
-  queue: { tip: "Kuyruğa ekle", icon: "listPlus" },
-  redirect: { tip: "301 listesine ekle", icon: "cornerUpRight", danger: true },
+  review: { tip: "Sonucu incele", icon: "graphic" },
+  queue: { tip: "Kuyruğa ekle", icon: "add_note" },
+  redirect: { tip: "301 listesine ekle", icon: "go_forward", danger: true },
   // Faz İ: mağaza sayfasının meta ve tanıtım metnini iyileştir. `danger` DEĞİL — panel
   // açıyor, mağazaya dokunmuyor; yazma işi panelin içinde ayrı bir onayla yapılıyor.
-  edit: { tip: "Sayfayı iyileştir", icon: "fileEdit" },
+  edit: { tip: "Sayfayı iyileştir", icon: "edit" },
 };
 
 /** 5 yuva sığıyor; 6. eylemden itibaren son yuva "diğer eylemler" menüsüne dönüşür. */
@@ -159,46 +152,41 @@ const MAX_SLOTS = 5;
 
 const sagaYasla = (t: ColType) => t === "num" || t === "pct" || t === "change" || t === "actions";
 
-/**
- * Sütun türüne göre grid izi.
- *
- * 🔴 **KURAL: hiçbir iz içeriğe bağlı olamaz** (`min-content` · `max-content` · `auto` YOK).
- *
- * Sebebi yapısal: **her satır kendi grid konteyneri.** İçeriğe bağlı bir iz, her satırda O
- * SATIRIN içeriğine göre çözülür — "Çalışıldı" rozetli satırla "Dokunulmamış" rozetli satır
- * farklı genişlik alır ve tablo kayar. Başlık satırı da ayrı bir grid olduğu için sütun
- * başlıkları verinin üstüne oturmaz.
- *
- * Ölçüldü (2026-08-07, saha geri bildirimi): `min-content` tabanına geçince başlık x=512,
- * satırlar x=526 ve x=534 çıktı — üç farklı hizalama. Yalnızca **sabit px · % · fr** izleri
- * her satırda aynı çözülür.
- *
- * ⚠️ Bedeli kabul edilmiş: 10 sütunlu Fırsatlar dar pencerede yatay kaydırma açıyor. Hizasız
- * bir tablo, kaydırmalı bir tablodan daha kötü.
- */
-function track(col: TableCol): string {
-  if (col.w) return col.w;
-  if (col.type === "actions") return "156px";
-  if (col.type === "text") return "minmax(180px, 2.2fr)";
-  // Sabit: en uzun rozet "Dokunulmamış" (104px) + hücre dolgusu (24px) = 128px.
-  if (col.type === "badge") return "132px";
-  if (col.type === "change") return "minmax(104px, 1fr)";
-  // 76px en geniş sayısal başlığı ("Gösterim" 75px) karşılıyor; artan yeri `1fr` dağıtıyor.
-  return "minmax(76px, 1fr)";
+/** Sütun genişliği: metin sütunları esner, diğerleri içeriği kadar yer tutar. */
+function colStyle(col: TableCol) {
+  if (col.type === "text") return { "--bl-table-header-cell-min-width": "220px" };
+  return { "--bl-table-header-cell-width": "1%" };
 }
-/** Yatay kaydırmanın devreye gireceği eşik için kaba alt sınırlar (min-content tahmini 60px). */
-const grid = computed(() => props.cols.map(track).join(" "));
 
-/**
- * ⚠️ Burada **`min-width` YOK** — bilinçli.
- *
- * Önce elle hesaplanan bir toplam (`sum(MIN[type])`) inline `min-width` olarak veriliyordu.
- * Bu, grid'in zaten yaptığı işin ikinci ve DAHA KÖTÜ bir modeliydi: Fırsatlar ekranı 10
- * sütuna çıkınca tahmin 972px dedi, gerçek içerik 865px'ti ve ekran boşuna yatay kaydırma
- * açtı (ölçüldü, 2026-08-07). Grid izleri `min-content` tabanlı olduğu için sütunlar zaten
- * içeriğin altına inemiyor; toplam kapsayıcıyı aşarsa `overflow-x` kendiliğinden devreye
- * giriyor. Tek doğruluk kaynağı grid.
- */
+/* ---- sayfalama: düz listede satır, gruplu varyantta grup sayılır ---- */
+const PAGE_SIZES = [25, 50, 100];
+const pageOptions = PAGE_SIZES.map((value) => ({ text: String(value), value }));
+const page = ref(1);
+const perPage = ref(PAGE_SIZES[0]);
+const unitCount = computed(() => (props.groups ? props.groups.length : props.rows.length));
+watch(unitCount, () => { page.value = 1; });
+function onPage(event: Event) {
+  const detail = (event as CustomEvent<{ selectedPage: number; itemsPerPage: number }>).detail;
+  perPage.value = detail.itemsPerPage;
+  page.value = detail.selectedPage;
+}
+/** Odak satırının bulunduğu sayfa; satır yoksa 0. */
+function pageOf(id: string): number {
+  const index = props.groups
+    ? props.groups.findIndex((g) => g.label === id || g.rows.some((r) => r.id === id))
+    : props.rows.findIndex((r) => r.id === id);
+  return index < 0 ? 0 : Math.floor(index / perPage.value) + 1;
+}
+
+/** bl-tag tıklanınca kendi seçimini çevirir; gerçek durum çağıranın `active` değeridir. */
+function chipClick(event: Event, chip: Chip) {
+  const tag = event.currentTarget as HTMLElement & { selected: boolean };
+  chip.onClick?.();
+  void nextTick(() => {
+    const current = props.chipRows.flatMap((row) => row.items).find((item) => item.label === chip.label);
+    tag.selected = !!current?.active;
+  });
+}
 
 /**
  * Odak satırını görünür alana kaydırır.
@@ -214,6 +202,8 @@ watch(
   () => props.focusId,
   async (id) => {
     if (!id) return;
+    const target = pageOf(id);
+    if (target) page.value = target;
     await nextTick();
     const sec = `[data-row-id="${CSS.escape(id)}"]`;
     // ⚠️ Satırı bulmak YETMİYOR: satır DOM'da olsa bile kaydırma kabı o anda henüz
@@ -247,16 +237,17 @@ type BodyItem =
   | { kind: "group"; label: string; count?: string; meta?: string }
   | { kind: "row"; row: TableRow; indent: boolean };
 
-const body = computed<BodyItem[]>(() => {
+const pageItems = computed<BodyItem[]>(() => {
+  const start = (page.value - 1) * perPage.value;
   if (props.groups) {
     const out: BodyItem[] = [];
-    for (const g of props.groups) {
+    for (const g of props.groups.slice(start, start + perPage.value)) {
       out.push({ kind: "group", label: g.label, count: g.count, meta: g.meta });
       for (const r of g.rows) out.push({ kind: "row", row: r, indent: true });
     }
     return out;
   }
-  return props.rows.map((row) => ({ kind: "row" as const, row, indent: false }));
+  return props.rows.slice(start, start + perPage.value).map((row) => ({ kind: "row" as const, row, indent: false }));
 });
 
 /** Satırın eylemleri; taşma varsa son yuva "⋯" olur. */
@@ -278,7 +269,7 @@ function actionsOf(row: TableRow) {
     };
   });
   if (tasma) {
-    items.push({ key: "more" as ActionKey, icon: "dots", danger: false, disabled: false, tip: "Diğer eylemler" });
+    items.push({ key: "more" as ActionKey, icon: "more_horizontal", danger: false, disabled: false, tip: "Diğer eylemler" });
   }
   return items;
 }
@@ -297,22 +288,11 @@ function sayi(row: TableRow, col: TableCol): string {
   const v = row.values?.[col.key];
   return v === undefined || v === null || v === "" ? "—" : String(v);
 }
-
-/** İskelet satırları sütun genişliklerini korur — tablo yükleme sırasında yerinden oynamaz. */
-const skeletons = computed(() =>
-  [0, 1, 2, 3, 4].map((i) => ({
-    i,
-    cells: props.cols.map((col, ci) => {
-      const w = col.type === "text" ? ["62%", "74%", "55%", "68%"] : col.type === "actions" ? ["66px"] : ["38px", "46px", "30px"];
-      return { w: w[(i + ci) % w.length], text: col.type === "text", opacity: 1 - i * 0.13 };
-    }),
-  })),
-);
 </script>
 
 <template>
   <div ref="kok" class="tbl-shell">
-    <!-- üst şerit: özet + sayaç + filtre çipleri -->
+    <!-- üst şerit: özet + sayaç + filtre etiketleri -->
     <div v-if="summary" class="strip">
       <div class="strip-top">
         <div class="summary">{{ summary }}</div>
@@ -320,436 +300,227 @@ const skeletons = computed(() =>
       </div>
       <div v-for="(cr, ri) in chipRows" :key="ri" class="chips">
         <span v-if="cr.label" class="chips-label">{{ cr.label }}</span>
-        <button
+        <bl-tag
           v-for="ch in cr.items"
           :key="ch.label"
-          class="chip"
-          type="button"
-          :class="{ on: ch.active, 'tip-below': !!ch.tip }"
-          :aria-pressed="ch.active"
+          size="small"
+          variant="selectable"
+          :selected="!!ch.active"
+          :class="{ 'tip-below': !!ch.tip }"
           :data-tip="ch.tip"
-          @click="ch.onClick?.()"
+          @bl-tag-click="chipClick($event, ch)"
         >
-          <span>{{ ch.label }}</span>
-          <span v-if="ch.count !== undefined" class="chip-count">{{ ch.count }}</span>
-        </button>
+          {{ ch.label }}<span v-if="ch.count !== undefined" class="chip-count">{{ ch.count }}</span>
+        </bl-tag>
       </div>
     </div>
 
-    <!-- hata şeridi: KALICI ve son başarılı veriyi gizlemez -->
-    <div v-if="isError" class="err">
-      <Icon name="alert" :size="15" :stroke-width="1.9" class="err-icon" />
-      <div class="err-body">
-        <div class="err-title">{{ errorTitle }}</div>
-        <div v-if="errorDetail" class="err-detail">{{ errorDetail }}</div>
-      </div>
-      <button class="err-btn" @click="emit('retry')">Yeniden dene</button>
+    <!-- hata: KALICI ve son başarılı veriyi gizlemez -->
+    <bl-alert v-if="isError" class="err" variant="danger" icon :caption="errorTitle" :description="errorDetail || undefined">
+      <bl-button slot="action" @bl-click="emit('retry')">Yeniden dene</bl-button>
+    </bl-alert>
+
+    <!-- boş: sakin, suçlayıcı değil -->
+    <div v-if="isEmpty" class="empty">
+      <Icon name="trendUp" :size="24" />
+      <div class="empty-label">{{ emptyLabel }}</div>
+      <div class="empty-hint">{{ emptyHint }}</div>
     </div>
 
-    <div class="scroll om-scroll-x" tabindex="0" role="region" aria-label="SEO rapor tablosu">
-      <div>
-        <div v-if="!isEmpty" class="head" :style="{ gridTemplateColumns: grid }">
-          <div
-            v-for="col in cols"
-            :key="col.key"
-            class="th"
-            :class="{ right: sagaYasla(col.type) }"
-          >
-            {{ col.label }}
-          </div>
-        </div>
+    <bl-table v-else class="tbl" aria-label="SEO rapor tablosu">
+      <bl-table-header>
+        <bl-table-row>
+          <bl-table-header-cell v-for="col in cols" :key="col.key" :style="colStyle(col)">
+            <span class="cell" :class="{ right: sagaYasla(col.type) }">{{ col.label }}</span>
+          </bl-table-header-cell>
+        </bl-table-row>
+      </bl-table-header>
 
-        <template v-if="isNormal">
-          <template v-for="(item, i) in body" :key="item.kind === 'row' ? item.row.id : `g${i}`">
-            <div v-if="item.kind === 'group'" class="group" :data-row-id="item.label">
-              <div class="group-left">
-                <Icon name="search" :size="13" :stroke-width="1.9" class="group-icon" />
+      <bl-table-body v-if="isNormal">
+        <template v-for="(item, i) in pageItems" :key="item.kind === 'row' ? item.row.id : `g${i}`">
+          <!-- grup başlığı: ilk hücrede yazılır, satır boyunca tek şerit gibi görünür -->
+          <bl-table-row v-if="item.kind === 'group'" class="group" :data-row-id="item.label">
+            <bl-table-cell v-for="(col, ci) in cols" :key="col.key">
+              <span v-if="ci === 0" class="group-left">
+                <Icon name="search" :size="13" class="group-icon" />
                 <span class="group-label">{{ item.label }}</span>
                 <span v-if="item.count" class="group-count">{{ item.count }}</span>
-              </div>
-              <span v-if="item.meta" class="group-meta">{{ item.meta }}</span>
-            </div>
+              </span>
+              <span v-else-if="ci === cols.length - 1 && item.meta" class="cell right group-meta">{{ item.meta }}</span>
+            </bl-table-cell>
+          </bl-table-row>
 
-            <div
-              v-else
-              class="row"
-              :data-row-id="item.row.id"
-              :class="{ sel: item.row.selected }"
-              :style="{ gridTemplateColumns: grid }"
-              @click="emit('row', item.row.id)"
-            >
-              <div
-                v-for="(col, ci) in cols"
-                :key="col.key"
-                class="td"
-                :class="{ right: sagaYasla(col.type) }"
-              >
-                <!-- metin: ad + ikincil satır -->
-                <template v-if="col.type === 'text'">
-                  <div :class="{ indent: ci === 0 && item.indent }">
-                    <div class="cell-name">{{ metin(item.row, col, ci === 0) }}</div>
-                    <component
-                      :is="item.row.subAction ? 'button' : 'div'"
-                      v-if="ci === 0 && item.row.sub"
-                      class="cell-sub"
-                      :class="{ 'tip-below': !!item.row.subTip, link: !!item.row.subAction }"
-                      :data-tip="item.row.subTip"
-                      @click.stop="
-                        item.row.subAction &&
-                          emit('action', { id: item.row.id, key: item.row.subAction, danger: false })
-                      "
-                    >
+          <bl-table-row
+            v-else
+            class="row"
+            :class="{ sel: item.row.selected }"
+            :data-row-id="item.row.id"
+            @click="emit('row', item.row.id)"
+          >
+            <bl-table-cell v-for="(col, ci) in cols" :key="col.key">
+              <!-- metin: ad + ikincil satır -->
+              <div v-if="col.type === 'text'" class="cell text" :class="{ indent: ci === 0 && item.indent }">
+                <div class="cell-name">{{ metin(item.row, col, ci === 0) }}</div>
+                <template v-if="ci === 0 && item.row.sub">
+                  <span v-if="item.row.subAction" class="cell-sub-link" :class="{ 'tip-below': !!item.row.subTip }"
+                    :data-tip="item.row.subTip" @click.stop>
+                    <bl-button variant="tertiary" size="small"
+                      @bl-click="emit('action', { id: item.row.id, key: item.row.subAction, danger: false })">
                       {{ item.row.sub }}
-                    </component>
+                    </bl-button>
+                  </span>
+                  <div v-else class="cell-sub" :class="{ 'tip-below': !!item.row.subTip }" :data-tip="item.row.subTip">
+                    {{ item.row.sub }}
                   </div>
                 </template>
-
-                <!-- sayı / yüzde -->
-                <span
-                  v-else-if="col.type === 'num' || col.type === 'pct'"
-                  class="cell-num"
-                  :class="col.emphasis"
-                >{{ sayi(item.row, col) }}</span>
-
-                <!-- rozet -->
-                <span
-                  v-else-if="col.type === 'badge'"
-                  class="cell-badge"
-                  :class="{ 'tip-below': !!item.row.badges?.[col.key]?.tip }"
-                  :data-tip="item.row.badges?.[col.key]?.tip"
-                  :style="{
-                    background: `var(--badge-${item.row.badges?.[col.key]?.tone ?? 'tamamlandi'}-bg)`,
-                    color: `var(--badge-${item.row.badges?.[col.key]?.tone ?? 'tamamlandi'}-c)`,
-                  }"
-                >
-                  <span class="dot"></span>{{ item.row.badges?.[col.key]?.label ?? "—" }}
-                </span>
-
-                <!-- değişim: önce soluk → sonra vurgulu -->
-                <span v-else-if="col.type === 'change'" class="cell-change">
-                  <span class="from">{{ item.row.changes?.[col.key]?.from ?? "—" }}</span>
-                  <Icon name="arrowRight" :size="11" :stroke-width="1.9" class="arrow" />
-                  <span class="to" :class="item.row.changes?.[col.key]?.tone">
-                    {{ item.row.changes?.[col.key]?.to ?? "—" }}
-                  </span>
-                </span>
-
-                <!-- işlem sütunu -->
-                <div v-else-if="col.type === 'actions'" class="cell-actions">
-                  <button
-                    v-for="a in actionsOf(item.row)"
-                    :key="a.key"
-                    class="act"
-                    type="button"
-                    :class="{ danger: a.danger, off: a.disabled }"
-                    :disabled="a.disabled"
-                    :title="a.tip"
-                    :aria-label="a.tip"
-                    @click.stop="tetikle(item.row, a)"
-                  >
-                    <Icon :name="a.icon" :size="14" :stroke-width="1.9" />
-                  </button>
-                </div>
               </div>
-            </div>
-          </template>
-        </template>
 
-        <!-- boş: sakin, suçlayıcı değil -->
-        <div v-else-if="isEmpty" class="empty">
-          <Icon name="trendUp" :size="24" :stroke-width="1.9" />
-          <div class="empty-label">{{ emptyLabel }}</div>
-          <div class="empty-hint">{{ emptyHint }}</div>
-        </div>
+              <!-- sayı / yüzde -->
+              <span v-else-if="col.type === 'num' || col.type === 'pct'" class="cell right cell-num" :class="col.emphasis">
+                {{ sayi(item.row, col) }}
+              </span>
 
-        <template v-else-if="isLoading">
-          <div
-            v-for="sk in skeletons"
-            :key="sk.i"
-            class="row skel"
-            :style="{ gridTemplateColumns: grid }"
-          >
-            <div v-for="(b, bi) in sk.cells" :key="bi" class="td" :class="{ right: !b.text }">
-              <span class="bar" :style="{ width: b.w, opacity: b.opacity }"></span>
-            </div>
-          </div>
-          <div class="loading">
-            <Icon name="loader" :size="14" :stroke-width="2.2" class="spin" />
-            {{ loadingLabel }}
-          </div>
+              <!-- rozet -->
+              <span v-else-if="col.type === 'badge'" class="cell" :class="{ 'tip-below': !!item.row.badges?.[col.key]?.tip }"
+                :data-tip="item.row.badges?.[col.key]?.tip">
+                <bl-badge
+                  size="small"
+                  :style="{
+                    '--bl-badge-bg-color': `var(--badge-${item.row.badges?.[col.key]?.tone ?? 'tamamlandi'}-bg)`,
+                    '--bl-badge-color': `var(--badge-${item.row.badges?.[col.key]?.tone ?? 'tamamlandi'}-c)`,
+                  }"
+                >{{ item.row.badges?.[col.key]?.label ?? "—" }}</bl-badge>
+              </span>
+
+              <!-- değişim: önce soluk → sonra vurgulu -->
+              <span v-else-if="col.type === 'change'" class="cell right cell-change">
+                <span class="from">{{ item.row.changes?.[col.key]?.from ?? "—" }}</span>
+                <Icon name="arrowRight" :size="11" class="arrow" />
+                <span class="to" :class="item.row.changes?.[col.key]?.tone">
+                  {{ item.row.changes?.[col.key]?.to ?? "—" }}
+                </span>
+              </span>
+
+              <!-- işlem sütunu. Yerel tıklama satıra sızmasın diye sarmalayıcıda durdurulur. -->
+              <div v-else-if="col.type === 'actions'" class="cell right cell-actions" @click.stop>
+                <bl-button
+                  v-for="a in actionsOf(item.row)"
+                  :key="a.key"
+                  size="small"
+                  variant="tertiary"
+                  :kind="a.danger ? 'danger' : 'neutral'"
+                  :icon="a.icon"
+                  :label="a.tip"
+                  :title="a.tip"
+                  :disabled="a.disabled"
+                  @bl-click="tetikle(item.row, a)"
+                />
+              </div>
+            </bl-table-cell>
+          </bl-table-row>
         </template>
-      </div>
+      </bl-table-body>
+    </bl-table>
+
+    <div v-if="isLoading" class="loading" role="status">
+      <bl-spinner size="var(--bl-size-m)" />
+      {{ loadingLabel }}
     </div>
 
-    <button v-if="moreLabel" class="more" @click="emit('more')">{{ moreLabel }}</button>
+    <div v-if="isNormal && unitCount > PAGE_SIZES[0]" class="pager">
+      <bl-pagination
+        has-select
+        select-label="Sayfa başına"
+        .currentPage="page"
+        .totalItems="unitCount"
+        .itemsPerPage="perPage"
+        .itemsPerPageOptions="pageOptions"
+        @bl-change="onPage"
+      />
+    </div>
   </div>
 </template>
 
 <style scoped>
 .tbl-shell {
-  border: 1px solid var(--c-border-soft);
-  border-radius: 12px;
-  background: var(--c-card);
+  border: 1px solid var(--bl-color-neutral-lighter);
+  border-radius: var(--bl-border-radius-l);
+  background: var(--bl-color-neutral-full);
   overflow: hidden;
 }
 
 /* ---- üst şerit ---- */
 .strip {
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--c-border-soft);
-  background: var(--c-list);
+  padding: var(--bl-size-xs) var(--bl-size-m);
+  border-bottom: 1px solid var(--bl-color-neutral-lighter);
 }
 .strip-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--bl-size-xs);
   flex-wrap: wrap;
 }
-.summary {
-  font-size: 12.5px;
-  color: var(--c-mid);
-}
-.count {
-  font-size: 11px;
-  color: var(--c-faint);
-  font-variant-numeric: tabular-nums;
-}
+.summary { font: var(--bl-font-title-3-regular); color: var(--bl-color-neutral-darker); }
+.count { font: var(--bl-font-body-text-3); color: var(--bl-color-neutral-dark); font-variant-numeric: tabular-nums; }
 .chips {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin-top: 10px;
+  gap: var(--bl-size-2xs);
+  margin-top: var(--bl-size-xs);
 }
-.chips-label {
-  font-size: 11px;
-  color: var(--c-faint);
-  flex: none;
-  align-self: center;
-  min-width: 52px;
-}
-/* ⚠️ `.chip` / `.chip-count` burada DEĞİL, `styles.css`te — asistanın kaynak çipleriyle
-   aynı geometriyi paylaşıyorlar. Buraya kopyalanırsa iki tanım zamanla ayrışır; bu oturumda
-   kopyalanan ölçülerin saptığı üç kez ölçüldü (`.sku`, elle hesaplanan `min-width`,
-   içeriğe bağlı grid izleri). Değişiklik gerekiyorsa global tanımda yapın. */
+.chips-label { font: var(--bl-font-body-text-3); color: var(--bl-color-neutral-dark); flex: none; min-width: 52px; }
+.chip-count { margin-inline-start: var(--bl-size-3xs); opacity: 0.7; font-variant-numeric: tabular-nums; }
 
-/* ---- hata ---- */
-.err {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 11px 14px;
-  background: var(--badge-eksik-bg);
-  border-bottom: 1px solid var(--badge-eksik-bg);
-}
-.err-icon {
-  flex: none;
-  margin-top: 1px;
-  color: var(--badge-eksik-c);
-}
-.err-body {
-  flex: 1;
-  min-width: 0;
-}
-.err-title {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--badge-eksik-c);
-}
-.err-detail {
-  font-size: 11.5px;
-  color: var(--badge-eksik-c);
-  opacity: 0.85;
-  margin-top: 2px;
-}
-.err-btn {
-  flex: none;
-  height: 28px;
-  padding: 0 11px;
-  border: 1px solid var(--badge-eksik-c);
-  border-radius: 7px;
-  background: var(--c-card);
-  color: var(--badge-eksik-c);
-  font-size: 11.5px;
-  font-weight: 580;
-  cursor: pointer;
-}
+.err { display: block; margin: var(--bl-size-xs) var(--bl-size-m); }
 
-/* ---- gövde ---- */
-/* ⚠️ `overflow-y: hidden` ZORUNLU. CSS'te bir eksen `visible` değilse diğeri de `visible`
-   kalamaz: yalnızca `overflow-x: auto` yazınca tarayıcı `overflow-y`'yi de `auto` yapıyor ve
-   yatay çubuğun kapladığı 17px yüzünden İKİNCİ bir dikey çubuk beliriyor (ölçüldü: Fırsatlar
-   ekranında 28px yatay taşma → 17px dikey taşma). Dikey kaydırma sayfanın işi, tablonun değil. */
-.scroll {
-  overflow-x: auto;
-  overflow-y: hidden;
+/* ---- tablo: Baklava bl-table. Kenarlık kabuktan geldiği için tablonun kendi çerçevesi
+   görünmez; hücre dolgusu sıkı veri tabloları için Baklava ölçeğinden küçük adım. ---- */
+.tbl { height: auto; }
+.tbl bl-table-header-cell,
+.tbl bl-table-cell {
+  padding: var(--bl-size-2xs) var(--bl-size-xs);
+  border-inline-start: none;
 }
-.head {
-  display: grid;
-  border-bottom: 1px solid var(--c-border-soft);
-  background: var(--c-card);
-}
-.th {
-  padding: 9px 12px;
-  font-size: 11px;
-  font-weight: 620;
-  color: var(--c-soft);
+.tbl bl-table-header-cell { border-top: none; }
+.cell { display: block; min-width: 0; white-space: nowrap; }
+.cell.text { white-space: normal; }
+.cell.right { margin-inline-start: auto; text-align: right; white-space: nowrap; }
+.indent { padding-inline-start: var(--bl-size-m); }
+
+.row { cursor: pointer; }
+.row.sel bl-table-cell { background-color: var(--bl-color-primary-contrast); }
+
+.cell-name { color: var(--bl-color-neutral-darkest); }
+.cell-sub {
+  font: var(--bl-font-body-text-3);
+  color: var(--bl-color-neutral-dark);
   overflow-wrap: anywhere;
 }
-.th.right,
-.td.right {
-  text-align: right;
-}
-.row {
-  display: grid;
-  align-items: center;
-  border-bottom: 1px solid var(--c-border-soft);
-  cursor: pointer;
-  transition: background 0.18s cubic-bezier(0.32, 0.72, 0, 1);
-}
-.row:hover {
-  background: var(--c-hover);
-}
-.row.sel {
-  background: var(--accent-tint);
-}
-.td {
-  padding: 9px 12px;
-  min-width: 0;
-  /* Hücre içine sonradan eklenecek metin de doğru boyutu miras alsın. */
-  font-size: 12.5px;
-}
-.indent {
-  padding-left: 14px;
-}
-.cell-name {
-  font-size: 12.5px;
-  color: var(--c-text);
-  line-height: 1.35;
-}
-.cell-sub {
-  font-size: 10.5px;
-  color: var(--c-faint);
-  margin-top: 1px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* Tıklanabilir sonuç satırı — `subAction` verilmişse. Düğme görünümü değil, bağlantı
-   görünümü: satırın içinde ikinci bir düğme gövdesi gürültü olurdu. */
-button.cell-sub {
-  display: block;
-  max-width: 100%;
-  padding: 0;
-  border: none;
-  background: transparent;
-  font-family: inherit;
-  text-align: left;
-}
-.cell-sub.link {
-  color: var(--accent);
-  font-weight: 560;
-  cursor: pointer;
-}
-.cell-sub.link:hover {
-  text-decoration: underline;
-}
-.cell-num {
-  font-size: 12.5px;
-  color: var(--c-text);
-  font-variant-numeric: tabular-nums;
-}
-.cell-num.down {
-  color: var(--red);
-  font-weight: 600;
-}
-.cell-num.up {
-  color: var(--green);
-  font-weight: 600;
-}
-.cell-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
-  border-radius: 20px;
-  font-size: 10.5px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-  flex: none;
-}
+.cell-sub-link { display: block; margin-inline-start: calc(-1 * var(--bl-size-2xs)); }
+.cell-num { font-variant-numeric: tabular-nums; }
+.cell-num.down { color: var(--red); font-weight: var(--bl-font-weight-semibold); }
+.cell-num.up { color: var(--green); font-weight: var(--bl-font-weight-semibold); }
 .cell-change {
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 5px;
-  font-size: 12.5px;
+  gap: var(--bl-size-3xs);
   font-variant-numeric: tabular-nums;
 }
-.cell-change .from,
-.cell-change .arrow {
-  color: var(--c-faint);
-}
-.cell-change .to {
-  font-weight: 600;
-  color: var(--c-text);
-}
-.cell-change .to.down {
-  color: var(--red);
-}
-.cell-change .to.up {
-  color: var(--green);
-}
+.cell-change .from, .cell-change .arrow { color: var(--bl-color-neutral-light); }
+.cell-change .to { font-weight: var(--bl-font-weight-semibold); }
+.cell-change .to.down { color: var(--red); }
+.cell-change .to.up { color: var(--green); }
+.cell-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--bl-size-4xs); }
 
-/* ---- işlem sütunu ---- */
-.cell-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-}
-.act {
-  width: 26px;
-  height: 26px;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--c-soft);
-  cursor: pointer;
-  transition: background 0.18s cubic-bezier(0.32, 0.72, 0, 1),
-    color 0.18s cubic-bezier(0.32, 0.72, 0, 1);
-}
-.act:hover:not(:disabled) {
-  background: var(--c-hover);
-  color: var(--c-text);
-}
-.scroll:focus-visible, .act:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-/* Dışarıya yazan eylem kırmızı: tıklamadan önce ne olduğu anlaşılmalı. */
-.act.danger {
-  color: var(--red);
-}
-.act.danger:hover:not(:disabled) {
-  background: var(--badge-eksik-bg);
-  color: var(--red);
-}
-.act.off {
-  opacity: 0.32;
-  cursor: default;
-}
+/* ---- gruplu varyant ---- */
+.group bl-table-cell { background-color: var(--bl-color-neutral-lightest); }
+.group-left { display: flex; align-items: center; gap: var(--bl-size-2xs); white-space: nowrap; }
+.group-icon { color: var(--bl-color-neutral-dark); }
+.group-label { font-weight: var(--bl-font-weight-semibold); color: var(--bl-color-neutral-darkest); }
+.group-count, .group-meta { font: var(--bl-font-body-text-3); color: var(--bl-color-neutral-dark); }
 
 /* ---- durumlar ---- */
 .empty {
@@ -757,99 +528,25 @@ button.cell-sub {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 52px 24px;
-  color: var(--c-faint);
+  gap: var(--bl-size-2xs);
+  padding: var(--bl-size-4xl) var(--bl-size-xl);
+  color: var(--bl-color-neutral-light);
 }
-.empty-label {
-  font-size: 12.5px;
-  color: var(--c-soft);
-}
-.empty-hint {
-  font-size: 11.5px;
-}
-.skel {
-  cursor: default;
-}
-.skel:hover {
-  background: transparent;
-}
-.bar {
-  display: block;
-  height: 9px;
-  border-radius: 5px;
-  background: var(--c-track);
-}
-.td.right .bar {
-  margin-left: auto;
-}
+.empty-label { font: var(--bl-font-title-3-medium); color: var(--bl-color-neutral-dark); }
+.empty-hint { font: var(--bl-font-body-text-3); }
 .loading {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 11px 16px;
-  color: var(--c-soft);
-  font-size: 11.5px;
+  gap: var(--bl-size-2xs);
+  padding: var(--bl-size-xl);
+  font: var(--bl-font-body-text-2);
+  color: var(--bl-color-neutral-dark);
 }
-.loading :deep(:is(svg, bl-icon)) {
-  color: var(--accent);
-}
-
-/* ---- gruplu varyant ---- */
-.group {
+.pager {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 12px;
-  background: var(--c-list);
-  border-bottom: 1px solid var(--c-border-soft);
-}
-.group-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.group-icon {
-  flex: none;
-  color: var(--c-soft);
-}
-.group-label {
-  font-size: 12.5px;
-  font-weight: 640;
-  color: var(--c-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.group-count {
-  font-size: 10.5px;
-  color: var(--c-faint);
-  flex: none;
-}
-.group-meta {
-  font-size: 11px;
-  color: var(--c-soft);
-  font-variant-numeric: tabular-nums;
-  flex: none;
-}
-
-/* ---- kısmi liste ---- */
-.more {
-  width: 100%;
-  padding: 10px 16px;
-  border: none;
-  border-top: 1px solid var(--c-border-soft);
-  background: var(--c-card);
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 580;
-  cursor: pointer;
-  transition: background 0.18s cubic-bezier(0.32, 0.72, 0, 1);
-}
-.more:hover {
-  background: var(--c-hover);
+  justify-content: flex-end;
+  padding: var(--bl-size-xs) var(--bl-size-m);
+  border-top: 1px solid var(--bl-color-neutral-lighter);
 }
 </style>

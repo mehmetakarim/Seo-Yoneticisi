@@ -6,7 +6,7 @@
  * şey BOZULMUŞ; müdahale edilmezse kayıp büyür. Ölçüm (2026-07-29): 49 sayfa, 907 tıklama
  * kaybı — ilk 10'un 6'sı 3D yazıcı, yani kayıp rastgele değil kategori kümeleniyor.
  */
-import { computed, ref, watch } from "vue";
+import { computed, watch } from "vue";
 import { useStore } from "../../store";
 import ToolShell from "./ToolShell.vue";
 import SeoTable, { type TableCol, type TableRow } from "./SeoTable.vue";
@@ -19,8 +19,7 @@ const { search, filtered } = useReportSearch(veri, (row) => [row.name, row.sku])
 const lost = computed(() => Math.round(filtered.value.reduce((sum, row) => sum + row.clicks_lost, 0)));
 
 /** Uzun listede önce en çok kaybedeni göster. */
-const limit = ref(30);
-const focusId = useRowFocus("decay", () => veri.value.map((d) => d.sku), limit);
+const focusId = useRowFocus("decay", () => veri.value.map((d) => d.sku));
 watch(focusId, (id) => { if (id) search.value = ""; });
 
 const cols: TableCol[] = [
@@ -33,7 +32,7 @@ const cols: TableCol[] = [
 
 const n = (x: number) => Math.round(x).toString();
 const rows = computed<TableRow[]>(() =>
-  filtered.value.slice(0, limit.value).map((d) => ({
+  filtered.value.map((d) => ({
     id: d.sku,
     selected: d.sku === focusId.value,
     name: d.name,
@@ -62,12 +61,10 @@ const rows = computed<TableRow[]>(() =>
       :focus-id="focusId"
       :state="filtered.length ? 'normal' : 'empty'"
       :summary="`${filtered.length} gerileyen sayfa · ${lost} tıklama kaybı`"
-      :count-label="`${rows.length} / ${filtered.length} satır`"
-      :more-label="filtered.length > limit ? `Daha fazla göster (${filtered.length - limit} kaldı)` : ''"
+      :count-label="`${filtered.length} satır`"
       empty-label="Aramaya uyan ürün yok"
       @row="store.openProduct($event)"
-      @action="store.openProduct($event.id)"
-      @more="limit += 30"
+      @action="store.openProduct($event.id)"
     />
   </ToolShell>
 </template>

@@ -26,7 +26,6 @@ import type { ContentGap, GapKind, PageKind, StorePageDetail } from "../../types
 const store = useStore();
 const veri = computed<ContentGap[]>(() => store.opportunity?.content_gaps ?? []);
 const nav = computed(() => store.opportunity?.navigational ?? []);
-const limit = ref(30);
 const suzgec = ref<GapKind | "hepsi">("hepsi");
 const navAcik = ref(false);
 
@@ -98,7 +97,6 @@ watch(suzgec, () => {
 const focusId = useRowFocus(
   "contentgap",
   () => suzulmus.value.map((g) => g.query + g.page),
-  limit,
 );
 
 // 🔴 Süzgeç tuzağı: odaklanan madde açık olmayan bir kovadaysa satır listede HİÇ olmaz ve
@@ -136,7 +134,7 @@ const n = (x: number) => Math.round(x).toString();
 const kisaUrl = (u: string) => u.replace(/^https?:\/\/[^/]+/, "") || "/";
 
 const rows = computed<TableRow[]>(() =>
-  suzulmus.value.slice(0, limit.value).map((g) => ({
+  suzulmus.value.map((g) => ({
     id: g.query + g.page,
     selected: g.query + g.page === focusId.value,
     name: g.query,
@@ -269,11 +267,9 @@ async function ac(id: string) {
       :focus-id="focusId"
       :state="rows.length ? 'normal' : 'empty'"
       :summary="`${suzulmus.length} içerik açığı · ${toplamKacan} tahmini ek tıklama`"
-      :count-label="`${rows.length} / ${suzulmus.length} satır`"
-      :more-label="suzulmus.length > limit ? `Daha fazla göster (${suzulmus.length - limit} kaldı)` : ''"
+      :count-label="`${suzulmus.length} satır`"
       empty-label="Bu aramaya ve filtrelere uyan içerik açığı yok"
-      @action="(p) => (p.key === 'edit' ? iyilestir(p.id) : ac(p.id))"
-      @more="limit += 30"
+      @action="(p) => (p.key === 'edit' ? iyilestir(p.id) : ac(p.id))"
     />
 
     <!-- 🔴 Navigasyonel bölüm GİZLENMİYOR. Kullanıcı "en büyük hacim neden listede yok?"
