@@ -192,10 +192,7 @@ function removeRow(gi: number, ri: number) {
           <Icon name="info" :size="13" />
           Yalnızca yapıştırılan metindeki değerler kullanılır — özellik uydurulmaz.
         </span>
-        <button v-if="hasSpecs" class="copy" :class="{ ok: copied }" @click="copyHtml">
-          <Icon name="copy" :size="12" />
-          {{ copied ? "Kopyalandı" : "HTML kopyala" }}
-        </button>
+        <bl-button v-if="hasSpecs" variant="tertiary" kind="neutral" size="small" :icon="copied ? 'check' : 'copy'" @bl-click="copyHtml">{{ copied ? "Kopyalandı" : "HTML kopyala" }}</bl-button>
       </div>
 
       <!-- Kaynak metin -->
@@ -271,24 +268,11 @@ function removeRow(gi: number, ri: number) {
         <span role="status">{{ canComplete
           ? "IdeaSoft’ta doğrulandı. Tamamlandığında ekiple eşitlenir."
           : "Tamamlamadan önce IdeaSoft’a gönderin." }}</span>
-        <button type="button" class="link" :disabled="locked" @click="discardDraft">Taslağı sil</button>
+        <bl-button variant="tertiary" size="small" :disabled="locked" @bl-click="discardDraft">Taslağı sil</bl-button>
       </div>
 
     <template #actions>
-      <button
-        class="gen"
-        :class="{ busy: store.techStructuring }"
-        :disabled="locked || !source.trim()"
-        @click="structure"
-      >
-        <Icon
-          :name="store.techStructuring ? 'loader' : 'sparkles'"
-          :size="15"
-          :stroke-width="store.techStructuring ? 2.2 : 1.9"
-          :class="{ spin: store.techStructuring }"
-        />
-        {{ store.techStructuring ? "Yapılandırılıyor…" : hasSpecs ? "Yeniden Yapılandır" : "Yapılandır" }}
-      </button>
+      <bl-button icon="ai" :disabled="locked || !source.trim()" @bl-click="structure" :loading="store.techStructuring">{{ store.techStructuring ? "Yapılandırılıyor…" : hasSpecs ? "Yeniden Yapılandır" : "Yapılandır" }}</bl-button>
         <button
           v-if="store.productIdeasoftAvailable"
           class="is-push"
@@ -300,11 +284,7 @@ function removeRow(gi: number, ri: number) {
           IdeaSoft'a Gönder
         </button>
       <div style="flex:1"></div>
-      <button class="done" :class="{ active: techDone }" :disabled="locked || !canComplete"
-        :title="!canComplete ? 'Önce IdeaSoft’a gönderin' : undefined" @click="toggleDone">
-        <Icon name="badgeCheck" :size="15" :stroke-width="2.2" />
-        {{ techDone ? "Tablo tamamlandı ✓" : "Tabloyu Tamamlandı işaretle" }}
-      </button>
+      <bl-button :variant="techDone ? 'primary' : 'secondary'" kind="success" icon="check_fill" :disabled="locked || !canComplete" :title="!canComplete ? 'Önce IdeaSoft’a gönderin' : undefined" @bl-click="toggleDone">{{ techDone ? "Tablo tamamlandı ✓" : "Tabloyu Tamamlandı işaretle" }}</bl-button>
     </template>
   </SeoCard>
 </template>
@@ -345,28 +325,6 @@ function removeRow(gi: number, ri: number) {
   gap: 7px;
   font-size: 11.5px;
   color: var(--c-soft);
-}
-.copy {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--c-border);
-  border-radius: 7px;
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 11.5px;
-  font-weight: 560;
-  cursor: pointer;
-}
-.copy:hover {
-  background: var(--c-hover);
-}
-.copy.ok {
-  color: var(--green);
-  border-color: var(--green);
 }
 /* Yalnızca yerel fark; gerisi styles.css'teki `.warn` temelinden gelir. */
 .warn {
@@ -470,32 +428,6 @@ function removeRow(gi: number, ri: number) {
 }
 /* Sürüm geçmişi */
 /* MetaSeoCard/DetailsSeoCard ile birebir aynı birincil buton */
-.gen {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 9px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 590;
-  cursor: pointer;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-}
-.gen:hover {
-  filter: brightness(1.05);
-}
-.gen.busy {
-  opacity: 0.75;
-  cursor: default;
-}
-.gen:disabled:not(.busy) {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
 .ghost {
   display: inline-flex;
   align-items: center;
@@ -512,23 +444,6 @@ function removeRow(gi: number, ri: number) {
 }
 .ghost:hover {
   background: var(--c-hover);
-}
-.done {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 38px;
-  padding: 0 14px;
-  border: 1px solid var(--badge-uygun-bg);
-  border-radius: 9px;
-  background: var(--badge-uygun-bg);
-  color: var(--green);
-  font-size: 12.5px;
-  font-weight: 580;
-  cursor: pointer;
-}
-.done.active {
-  border-color: var(--green);
 }
 .is-push {
   display: inline-flex;
@@ -550,10 +465,6 @@ function removeRow(gi: number, ri: number) {
 }
 .is-push:disabled {
   opacity: 0.5;
-  cursor: default;
-}
-.done:disabled {
-  opacity: .55;
   cursor: default;
 }
 </style>

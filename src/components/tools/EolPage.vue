@@ -311,14 +311,7 @@ function eylem(p: { id: string; key: string }) {
       <template #footer>
         <bl-button variant="secondary" kind="neutral" :disabled="store.canonicalBusy" @bl-click="store.cancelCanonical()">Vazgeç</bl-button>
         <div style="flex: 1"></div>
-        <button class="run" :disabled="store.canonicalBusy" @click="store.confirmCanonical()">
-          <Icon
-            :name="store.canonicalBusy ? 'loader' : 'check'"
-            :size="14"
-            :class="{ spin: store.canonicalBusy }"
-          />
-          {{ store.canonicalBusy ? "Yazılıyor…" : "Onaylıyorum, yaz" }}
-        </button>
+        <bl-button icon="check" :disabled="store.canonicalBusy" @bl-click="store.confirmCanonical()" :loading="store.canonicalBusy">{{ store.canonicalBusy ? "Yazılıyor…" : "Onaylıyorum, yaz" }}</bl-button>
       </template>
     </ModalShell>
   </ToolShell>
@@ -456,28 +449,5 @@ function eylem(p: { id: string; key: string }) {
   color: var(--accent);
   cursor: pointer;
   font-weight: 560;
-}
-.run {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 9px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 590;
-  cursor: pointer;
-  font-family: inherit;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-}
-.run:hover:not(:disabled) {
-  filter: brightness(1.06);
-}
-.run:disabled {
-  opacity: 0.8;
-  cursor: default;
 }
 </style>

@@ -82,10 +82,7 @@ async function copy(field: string, text: string) {
       <!-- Sayfa Başlığı -->
       <div class="field-head">
         <div class="field-label">Sayfa Başlığı</div>
-        <button class="copy" :class="{ ok: copied.title }" @click="copy('title', title)">
-          <Icon name="copy" :size="12" />
-          {{ copied.title ? "Kopyalandı" : "Kopyala" }}
-        </button>
+        <bl-button variant="tertiary" kind="neutral" size="small" :icon="copied.title ? 'check' : 'copy'" @bl-click="copy('title', title)">{{ copied.title ? "Kopyalandı" : "Kopyala" }}</bl-button>
       </div>
       <input
         class="fx input"
@@ -111,10 +108,7 @@ async function copy(field: string, text: string) {
       <!-- Meta Açıklama -->
       <div class="field-head mt">
         <div class="field-label">Meta Açıklama</div>
-        <button class="copy" :class="{ ok: copied.desc }" @click="copy('desc', desc)">
-          <Icon name="copy" :size="12" />
-          {{ copied.desc ? "Kopyalandı" : "Kopyala" }}
-        </button>
+        <bl-button variant="tertiary" kind="neutral" size="small" :icon="copied.desc ? 'check' : 'copy'" @bl-click="copy('desc', desc)">{{ copied.desc ? "Kopyalandı" : "Kopyala" }}</bl-button>
       </div>
       <textarea
         class="fx textarea"
@@ -141,10 +135,7 @@ async function copy(field: string, text: string) {
       <!-- Site İçi Arama Kelimeleri -->
       <div class="field-head mt">
         <div class="field-label">Site İçi Arama Kelimeleri</div>
-        <button class="copy" :class="{ ok: copied.search }" @click="copy('search', searchKw)">
-          <Icon name="copy" :size="12" />
-          {{ copied.search ? "Kopyalandı" : "Kopyala" }}
-        </button>
+        <bl-button variant="tertiary" kind="neutral" size="small" :icon="copied.search ? 'check' : 'copy'" @bl-click="copy('search', searchKw)">{{ copied.search ? "Kopyalandı" : "Kopyala" }}</bl-button>
       </div>
       <textarea
         class="fx textarea small"
@@ -166,8 +157,7 @@ async function copy(field: string, text: string) {
         <span role="status">{{ canComplete
           ? "IdeaSoft’ta doğrulandı. Tamamlandığında ekiple eşitlenir."
           : "Tamamlamadan önce IdeaSoft’a gönderin." }}</span>
-        <button type="button" class="link" :disabled="locked"
-          @click="store.detail && store.discardProductDraft(store.detail, 'meta')">Taslağı sil</button>
+        <bl-button variant="tertiary" size="small" :disabled="locked" @bl-click="store.detail && store.discardProductDraft(store.detail, 'meta')">Taslağı sil</bl-button>
       </div>
 
       <div v-if="history.length" class="hist-line">
@@ -181,10 +171,7 @@ async function copy(field: string, text: string) {
       />
 
     <template #actions>
-      <button class="gen" :class="{ busy: store.generating }" :disabled="locked" @click="store.generateMeta()">
-        <Icon :name="store.generating ? 'loader' : 'sparkles'" :size="15" :stroke-width="store.generating ? 2.2 : 1.9" :class="{ spin: store.generating }" />
-        {{ store.generating ? "Üretiliyor…" : "Gemini ile Üret" }}
-      </button>
+      <bl-button icon="ai" :disabled="locked" @bl-click="store.generateMeta()" :loading="store.generating">{{ store.generating ? "Üretiliyor…" : "Gemini ile Üret" }}</bl-button>
         <button
           v-if="store.productIdeasoftAvailable"
           class="is-push"
@@ -196,11 +183,7 @@ async function copy(field: string, text: string) {
           IdeaSoft'a Gönder
         </button>
       <div style="flex:1"></div>
-      <button class="done" :class="{ active: metaDone }" :disabled="locked || !canComplete"
-        :title="!canComplete ? 'Önce IdeaSoft’a gönderin' : undefined" @click="emit('toggleDone')">
-        <Icon name="badgeCheck" :size="15" :stroke-width="2.2" />
-        {{ metaDone ? "Meta tamamlandı ✓" : "Meta'yı Tamamlandı işaretle" }}
-      </button>
+      <bl-button :variant="metaDone ? 'primary' : 'secondary'" kind="success" icon="check_fill" :disabled="locked || !canComplete" :title="!canComplete ? 'Önce IdeaSoft’a gönderin' : undefined" @bl-click="emit('toggleDone')">{{ metaDone ? "Meta tamamlandı ✓" : "Meta'yı Tamamlandı işaretle" }}</bl-button>
     </template>
   </SeoCard>
 </template>
@@ -229,25 +212,6 @@ async function copy(field: string, text: string) {
   font-size: 12.5px;
   font-weight: 600;
   color: var(--c-mid);
-}
-.copy {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
-  border: 1px solid var(--c-border);
-  border-radius: 7px;
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 11px;
-  font-weight: 560;
-  cursor: pointer;
-}
-.copy:hover {
-  background: var(--c-hover);
-}
-.copy.ok {
-  color: var(--green);
 }
 .input {
   width: 100%;
@@ -325,32 +289,6 @@ async function copy(field: string, text: string) {
   font-size: 11px;
   color: var(--c-faint);
 }
-.gen {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 9px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 590;
-  cursor: pointer;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-}
-.gen:hover {
-  filter: brightness(1.05);
-}
-.gen.busy {
-  opacity: 0.75;
-  cursor: default;
-}
-.gen:disabled:not(.busy) {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
 .is-push {
   display: inline-flex;
   align-items: center;
@@ -371,27 +309,6 @@ async function copy(field: string, text: string) {
 }
 .is-push:disabled {
   opacity: 0.5;
-  cursor: default;
-}
-.done {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 38px;
-  padding: 0 14px;
-  border: 1px solid var(--badge-uygun-bg);
-  border-radius: 9px;
-  background: var(--badge-uygun-bg);
-  color: var(--green);
-  font-size: 12.5px;
-  font-weight: 580;
-  cursor: pointer;
-}
-.done:hover {
-  filter: brightness(0.98);
-}
-.done:disabled {
-  opacity: .55;
   cursor: default;
 }
 </style>

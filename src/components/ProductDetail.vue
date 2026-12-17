@@ -249,19 +249,7 @@ async function shareSelectedProduct(target: ChatProductRecipient) {
               </template>
             </div>
           </div>
-          <button
-            v-if="sharedSku && shareRecipient"
-            type="button"
-            class="research-btn product-share-btn"
-            :disabled="!shareRecipient.canSend || sharingProduct"
-            :aria-busy="sharingProduct"
-            :aria-label="`Ürün kartını ${shareRecipient.name} ile paylaş`"
-            :title="shareRecipient.canSend ? `Ürün kartını ${shareRecipient.name} ile paylaş` : 'Sohbet hazır olduğunda paylaşabilirsiniz'"
-            @click="shareSelectedProduct(shareRecipient)"
-          >
-            <Icon name="message" :size="14" aria-hidden="true" />
-            <span>{{ sharingProduct ? "Paylaşılıyor…" : `${shareRecipient.name} ile paylaş` }}</span>
-          </button>
+          <bl-button v-if="sharedSku && shareRecipient" variant="secondary" kind="neutral" icon="message" class="product-share-btn" :disabled="!shareRecipient.canSend || sharingProduct" :aria-busy="sharingProduct" :label="`Ürün kartını ${shareRecipient.name} ile paylaş`" :title="shareRecipient.canSend ? `Ürün kartını ${shareRecipient.name} ile paylaş` : 'Sohbet hazır olduğunda paylaşabilirsiniz'" @bl-click="shareSelectedProduct(shareRecipient)"><span>{{ sharingProduct ? "Paylaşılıyor…" : `${shareRecipient.name} ile paylaş` }}</span></bl-button>
         </div>
 
         <!-- ortak hedef kelime -->
@@ -277,53 +265,19 @@ async function shareSelectedProduct(target: ChatProductRecipient) {
             @input="onKeyword"
             placeholder="ör. bluetooth kulaklık"
           />
-          <button v-if="!detail.catalog_only" class="research-btn" title="Gerçek SEO verisiyle araştır" @click="showResearch = true">
-            <Icon name="search" :size="13" :stroke-width="2" />
-            SEO Araştır
-          </button>
-          <button
-            v-if="!detail.catalog_only || detail.seo_revision != null"
-            ref="comparisonButton"
-            type="button"
-            class="research-btn"
-            aria-haspopup="dialog"
-            title="7 günlük GSC sorgu karşılaştırmasını aç"
-            @click="showComparison = true"
-          >
-            <Icon name="chartLine" :size="14" :stroke-width="1.9" />
-            Sorgu Karşılaştır
-          </button>
+          <bl-button v-if="!detail.catalog_only" variant="secondary" kind="neutral" icon="search" title="Gerçek SEO verisiyle araştır" @bl-click="showResearch = true">SEO Araştır</bl-button>
+          <bl-button v-if="!detail.catalog_only || detail.seo_revision != null" ref="comparisonButton" variant="secondary" kind="neutral" icon="graphic" aria-haspopup="dialog" title="7 günlük GSC sorgu karşılaştırmasını aç" @bl-click="showComparison = true">Sorgu Karşılaştır</bl-button>
           <template v-if="store.productIdeasoftAvailable">
-            <button
-              class="research-btn"
-              :disabled="productActionsLocked"
-              title="Hedef kelimeyi ve varsa teknik tablo verisini IdeaSoft'tan getir"
-              @click="store.pullIdeasoftKeyword()"
-            >
-              <Icon name="download" :size="13" :stroke-width="2" />
-              Getir
-            </button>
-            <button
-              class="research-btn"
-              :disabled="productActionsLocked || !keyword.trim()"
-              title="Hedef kelimeyi IdeaSoft’a gönder"
-              @click="store.openIdeasoftPreview(['keyword'])"
-            >
-              <Icon name="upload" :size="13" :stroke-width="2" />
-              Gönder
-            </button>
+            <bl-button variant="secondary" kind="neutral" icon="download" :disabled="productActionsLocked" title="Hedef kelimeyi ve varsa teknik tablo verisini IdeaSoft'tan getir" @bl-click="store.pullIdeasoftKeyword()">Getir</bl-button>
+            <bl-button variant="secondary" kind="neutral" icon="upload" :disabled="productActionsLocked || !keyword.trim()" title="Hedef kelimeyi IdeaSoft’a gönder" @bl-click="store.openIdeasoftPreview(['keyword'])">Gönder</bl-button>
           </template>
         </div>
         <div v-if="hasSeoConflict || conflictHistory.length" class="seo-conflict-row">
           <p v-if="hasSeoConflict" class="seo-conflict-label" role="status">
             <Icon name="alert" :size="14" aria-hidden="true" /> SEO taslağı eşitleme çakışması
           </p>
-          <button v-if="hasSeoConflict" ref="conflictButton" type="button" class="research-btn"
-            aria-haspopup="dialog" @click="openConflictModal('review')">Sürümleri karşılaştır</button>
-          <button v-if="conflictHistory.length" ref="historyButton" type="button" class="research-btn"
-            aria-haspopup="dialog" @click="openConflictModal('history')">
-            <Icon name="clock" :size="14" aria-hidden="true" /> Saklanan düzenlemeler
-          </button>
+          <bl-button v-if="hasSeoConflict" ref="conflictButton" variant="secondary" kind="neutral" aria-haspopup="dialog" @bl-click="openConflictModal('review')">Sürümleri karşılaştır</bl-button>
+          <bl-button v-if="conflictHistory.length" ref="historyButton" variant="secondary" kind="neutral" icon="clock" aria-haspopup="dialog" @bl-click="openConflictModal('history')">Saklanan düzenlemeler</bl-button>
         </div>
       </header>
 
@@ -553,10 +507,6 @@ h1 {
   color: var(--accent);
   font-weight: 560;
 }
-.research-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
 .keyword-row {
   margin-top: 16px;
   display: flex;
@@ -584,26 +534,6 @@ h1 {
   font-size: 13px;
   color: var(--c-text);
   outline: none;
-}
-.research-btn {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  background: var(--c-card);
-  color: var(--c-mid);
-  font-size: 12px;
-  font-weight: 560;
-  cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease;
-}
-.research-btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
 }
 .no-sel {
   height: 100%;

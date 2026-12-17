@@ -471,12 +471,12 @@ defineExpose({ productShareTarget, sendProductToConversation });
         <span role="status">
           {{ availability === "offline" ? "Çevrimdışısınız. Bu cihaza alınmış mesajları okuyabilirsiniz. Göndermek için bağlantı gerekli." : "Ekip bağlantısı şu anda kullanılamıyor." }}
         </span>
-        <button v-if="availability === 'unavailable'" type="button" class="text-action" @click="retry()">Yenile</button>
+        <bl-button v-if="availability === 'unavailable'" variant="tertiary" size="small" @bl-click="retry()">Yenile</bl-button>
       </div>
       <div v-if="visibleError" class="error-note" role="alert">
         <Icon name="alert" :size="15" aria-hidden="true" />
         <span>{{ visibleError }}</span>
-        <button v-if="availability !== 'offline' && !sendError" type="button" class="text-action" @click="retry()">Tekrar dene</button>
+        <bl-button v-if="availability !== 'offline' && !sendError" variant="tertiary" size="small" @bl-click="retry()">Tekrar dene</bl-button>
       </div>
 
       <div class="chat-body">
@@ -746,20 +746,6 @@ defineExpose({ productShareTarget, sendProductToConversation });
 .error-note { color: var(--badge-eksik-c); background: var(--badge-eksik-bg); }
 .connection-note > :is(svg, bl-icon), .error-note > :is(svg, bl-icon) { flex: none; }
 .connection-note span, .error-note span { min-width: 0; overflow-wrap: anywhere; }
-.text-action {
-  flex: none;
-  margin-left: auto;
-  padding: 3px 5px;
-  border: 0;
-  border-radius: 5px;
-  color: inherit;
-  background: transparent;
-  font-size: 12px;
-  font-weight: 620;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-}
 .chat-body { position: relative; flex: 1; min-height: 0; overflow: clip; }
 .chat-view { position: absolute; inset: 0; z-index: 1; background: var(--c-bg); }
 .chat-view.surface-slide-leave-active { z-index: 0; }

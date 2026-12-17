@@ -80,10 +80,7 @@ const noteLines = computed<NoteLine[]>(() => {
     <template #footer>
       <bl-button variant="secondary" kind="neutral" :disabled="store.updating" @bl-click="store.dismissUpdate()">Sonra</bl-button>
       <div style="flex:1"></div>
-      <button class="gen" :class="{ busy: store.updating }" :disabled="store.updating" @click="store.runUpdate()">
-        <Icon :name="store.updating ? 'loader' : 'download'" :size="15" :class="{ spin: store.updating }" />
-        {{ store.updating ? "Güncelleniyor…" : "Şimdi güncelle" }}
-      </button>
+      <bl-button icon="download" :disabled="store.updating" @bl-click="store.runUpdate()" :loading="store.updating">{{ store.updating ? "Güncelleniyor…" : "Şimdi güncelle" }}</bl-button>
     </template>
   </ModalShell>
 </template>
@@ -154,28 +151,6 @@ const noteLines = computed<NoteLine[]>(() => {
   font-size: 11.5px;
   color: var(--c-soft);
   font-variant-numeric: tabular-nums;
-}
-.gen {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 9px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 590;
-  cursor: pointer;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-}
-.gen:hover {
-  filter: brightness(1.05);
-}
-.gen.busy {
-  opacity: 0.75;
-  cursor: default;
 }
 /* Modal iskeleti ve animasyonu artık ModalShell.vue'da — burada yalnızca bu modale
    özgü içerik stilleri kalıyor. */

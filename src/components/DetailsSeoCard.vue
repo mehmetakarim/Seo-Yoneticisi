@@ -106,10 +106,7 @@ function genDetails() {
         <Icon name="code" :size="13" />
         Açıklama hazırlanırken mevcut ürün görselleri korunur.
       </span>
-      <button class="copy" :class="{ ok: copied }" @click="copyHtml">
-        <Icon name="copy" :size="12" />
-        {{ copied ? "Kopyalandı" : "HTML kopyala" }}
-      </button>
+      <bl-button variant="tertiary" kind="neutral" size="small" :icon="copied ? 'check' : 'copy'" @bl-click="copyHtml">{{ copied ? "Kopyalandı" : "HTML kopyala" }}</bl-button>
     </div>
 
     <div class="preview om-scroll">
@@ -166,14 +163,11 @@ function genDetails() {
       <span role="status">{{ canComplete
         ? "IdeaSoft’ta doğrulandı. Tamamlandığında ekiple eşitlenir."
         : "Tamamlamadan önce IdeaSoft’a gönderin." }}</span>
-      <button type="button" class="link" :disabled="locked"
-        @click="store.detail && store.discardProductDraft(store.detail, 'details')">Taslağı sil</button>
+      <bl-button variant="tertiary" size="small" :disabled="locked" @bl-click="store.detail && store.discardProductDraft(store.detail, 'details')">Taslağı sil</bl-button>
     </div>
 
     <div v-if="history.length" class="hist-line">
-      <button type="button" class="link" :aria-expanded="histOpen" @click="histOpen = !histOpen">
-        Önceki sürümler ({{ history.length }})
-      </button>
+      <bl-button variant="tertiary" size="small" :aria-expanded="histOpen" @bl-click="histOpen = !histOpen">Önceki sürümler ({{ history.length }})</bl-button>
     </div>
     <VersionHistory
       v-if="histOpen && history.length && !conflicted"
@@ -185,15 +179,7 @@ function genDetails() {
     <template #actions>
       <!-- data-tip butonun kendisinde değil sarmalayıcıda: disabled buton fare olayı üretmez -->
       <div class="gen-wrap" :data-tip="genTip">
-        <button
-          class="gen"
-          :class="{ busy: store.generatingDetails }"
-          :disabled="locked || !imageGateOk"
-          @click="genDetails"
-        >
-          <Icon :name="store.generatingDetails ? 'loader' : 'sparkles'" :size="15" :stroke-width="store.generatingDetails ? 2.2 : 1.9" :class="{ spin: store.generatingDetails }" />
-          {{ store.generatingDetails ? "Üretiliyor…" : "Açıklamayı Üret" }}
-        </button>
+        <bl-button icon="ai" :disabled="locked || !imageGateOk" @bl-click="genDetails" :loading="store.generatingDetails">{{ store.generatingDetails ? "Üretiliyor…" : "Açıklamayı Üret" }}</bl-button>
       </div>
       <button
         v-if="store.productIdeasoftAvailable"
@@ -206,11 +192,7 @@ function genDetails() {
         IdeaSoft'a Gönder
       </button>
       <div style="flex:1"></div>
-      <button class="done" :class="{ active: detailsDone }" :disabled="locked || !canComplete"
-        :title="!canComplete ? 'Önce IdeaSoft’a gönderin' : undefined" @click="store.toggleDetailsDone()">
-        <Icon name="badgeCheck" :size="15" :stroke-width="2.2" />
-        {{ detailsDone ? "Açıklama tamamlandı ✓" : "Açıklamayı Tamamlandı işaretle" }}
-      </button>
+      <bl-button :variant="detailsDone ? 'primary' : 'secondary'" kind="success" icon="check_fill" :disabled="locked || !canComplete" :title="!canComplete ? 'Önce IdeaSoft’a gönderin' : undefined" @bl-click="store.toggleDetailsDone()">{{ detailsDone ? "Açıklama tamamlandı ✓" : "Açıklamayı Tamamlandı işaretle" }}</bl-button>
     </template>
   </SeoCard>
 </template>
@@ -220,15 +202,6 @@ function genDetails() {
 .hist-line {
   margin-top: 10px;
   font-size: 11.5px;
-}
-.link {
-  color: var(--accent);
-  background: transparent;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-  font: inherit;
-  font-weight: 560;
 }
 
 .info-row {
@@ -243,25 +216,6 @@ function genDetails() {
   gap: 7px;
   font-size: 11.5px;
   color: var(--c-soft);
-}
-.copy {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
-  border: 1px solid var(--c-border);
-  border-radius: 7px;
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 11px;
-  font-weight: 560;
-  cursor: pointer;
-}
-.copy:hover {
-  background: var(--c-hover);
-}
-.copy.ok {
-  color: var(--green);
 }
 .preview {
   border: 1px solid var(--c-border);
@@ -369,32 +323,6 @@ function genDetails() {
   display: inline-flex;
 }
 /* MetaSeoCard'daki birincil buton ile birebir aynı ölçüler. */
-.gen {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 9px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 590;
-  cursor: pointer;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-}
-.gen:hover {
-  filter: brightness(1.05);
-}
-.gen.busy {
-  opacity: 0.75;
-  cursor: default;
-}
-.gen:disabled:not(.busy) {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
 .is-push {
   display: inline-flex;
   align-items: center;
@@ -434,26 +362,5 @@ function genDetails() {
   font-size: 12.5px;
   font-weight: 560;
   color: var(--c-mid);
-}
-.done {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 38px;
-  padding: 0 14px;
-  border: 1px solid var(--badge-uygun-bg);
-  border-radius: 9px;
-  background: var(--badge-uygun-bg);
-  color: var(--green);
-  font-size: 12.5px;
-  font-weight: 580;
-  cursor: pointer;
-}
-.done:hover {
-  filter: brightness(0.98);
-}
-.done:disabled {
-  opacity: .55;
-  cursor: default;
 }
 </style>

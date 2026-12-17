@@ -92,10 +92,8 @@ async function ertele() {
         </button>
         <!-- ⚠️ "Atla" YALNIZCA bu seans için: iş kuyrukta kalır, kalıcı karar yazılmaz.
              Kalıcı kararlar (Gizle / Bugünlük ertele) Bugün ekranında ve burada erteleme. -->
-        <button class="gh" :disabled="store.sessionBusy" data-tip="Bu seansta atla — iş kuyrukta kalır" @click="store.resolveSessionItem('skipped')">
-          Atla
-        </button>
-        <button class="gh" :disabled="!canSet || store.sessionBusy" data-tip="Yarın tekrar göster" @click="ertele()">Ertele</button>
+        <bl-button variant="secondary" kind="neutral" :disabled="store.sessionBusy" data-tip="Bu seansta atla — iş kuyrukta kalır" @bl-click="store.resolveSessionItem('skipped')">Atla</bl-button>
+        <bl-button variant="secondary" kind="neutral" :disabled="!canSet || store.sessionBusy" data-tip="Yarın tekrar göster" @bl-click="ertele()">Ertele</bl-button>
       </div>
     </template>
     <span v-else class="baslik bos">Kuyrukta kilitlenecek iş kalmadı.</span>
@@ -106,7 +104,7 @@ async function ertele() {
       <span v-if="store.sessionBreakOffered" class="mola">
         {{ s.break_minutes }} dakika mola?
       </span>
-      <button class="gh" :disabled="store.sessionBusy" @click="store.endSession('stopped')">Seansı bitir</button>
+      <bl-button variant="secondary" kind="neutral" :disabled="store.sessionBusy" @bl-click="store.endSession('stopped')">Seansı bitir</bl-button>
     </div>
   </div>
 </template>
@@ -215,21 +213,6 @@ async function ertele() {
 .ac:hover,
 .ok:hover {
   filter: brightness(0.97);
-}
-.gh {
-  height: 26px;
-  padding: 0 9px;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--c-faint);
-  font-size: 11.5px;
-  cursor: pointer;
-  font-family: inherit;
-}
-.gh:hover {
-  background: var(--c-chip);
-  color: var(--c-mid);
 }
 .sag {
   display: flex;

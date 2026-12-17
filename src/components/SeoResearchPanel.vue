@@ -109,14 +109,7 @@ watch(
               placeholder="ör. all in one bilgisayar"
               @keydown.enter="runResearch"
             />
-            <button class="run" :disabled="store.researching" @click="runResearch">
-              <Icon
-                :name="store.researching ? 'loader' : 'sparkles'"
-                :size="14"
-                :class="{ spin: store.researching }"
-              />
-              {{ store.researching ? "Araştırılıyor…" : "Araştır" }}
-            </button>
+            <bl-button icon="ai" :disabled="store.researching" @bl-click="runResearch" :loading="store.researching">{{ store.researching ? "Araştırılıyor…" : "Araştır" }}</bl-button>
           </div>
 
           <!-- Yükleniyor iskeleti -->
@@ -358,29 +351,6 @@ watch(
   font-size: 13px;
   color: var(--c-text);
   outline: none;
-}
-.run {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 38px;
-  padding: 0 15px;
-  border: none;
-  border-radius: 9px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 590;
-  cursor: pointer;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-}
-.run:hover {
-  filter: brightness(1.05);
-}
-.run:disabled {
-  opacity: 0.7;
-  cursor: default;
 }
 .skeleton {
   display: flex;

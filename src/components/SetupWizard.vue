@@ -351,9 +351,7 @@ async function finish(goto: "products" | "overview") {
       <div v-if="syncError" class="warn">
         <Icon name="alert" :size="13" /><span>{{ syncError }}</span>
       </div>
-      <button v-if="!syncBusy" class="run wide" @click="runSync()">
-        <Icon name="refresh" :size="15" /> Senkronu başlat
-      </button>
+      <bl-button v-if="!syncBusy" icon="change" style="--bl-button-display: block" @bl-click="runSync()">Senkronu başlat</bl-button>
       <div v-else class="ok">
         <Icon name="loader" :size="14" class="spin" /><span>Ürünler alınıyor…</span>
       </div>
@@ -389,23 +387,10 @@ async function finish(goto: "products" | "overview") {
 
       <template v-if="step === 5">
         <bl-button variant="secondary" kind="neutral" @bl-click="finish('products')">Ürünler'e git</bl-button>
-        <button
-          v-if="gscEmail || store.settings?.gsc_client_email"
-          class="run"
-          @click="finish('overview')"
-        >
-          Genel Bakış'a git
-        </button>
-        <button v-else class="run" @click="finish('products')">Bitir</button>
+        <bl-button v-if="gscEmail || store.settings?.gsc_client_email" @bl-click="finish('overview')">Genel Bakış'a git</bl-button>
+        <bl-button v-else @bl-click="finish('products')">Bitir</bl-button>
       </template>
-      <button
-        v-else-if="step !== 4"
-        class="run"
-        :disabled="step === 1 && !canLeaveFeed"
-        @click="next()"
-      >
-        {{ step === 0 ? "Kuruluma başla" : step === 3 ? "Geç ve devam et" : "İleri" }}
-      </button>
+      <bl-button v-else-if="step !== 4" :disabled="step === 1 && !canLeaveFeed" @bl-click="next()">{{ step === 0 ? "Kuruluma başla" : step === 3 ? "Geç ve devam et" : "İleri" }}</bl-button>
     </template>
   </ModalShell>
 </template>
@@ -510,32 +495,6 @@ async function finish(goto: "products" | "overview") {
   color: var(--green);
 }
 
-.run {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 9px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 590;
-  cursor: pointer;
-  font-family: inherit;
-}
-.run.wide {
-  width: 100%;
-  justify-content: center;
-}
-.run:hover:not(:disabled) {
-  filter: brightness(1.06);
-}
-.run:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
 .link {
   color: var(--accent);
   cursor: pointer;

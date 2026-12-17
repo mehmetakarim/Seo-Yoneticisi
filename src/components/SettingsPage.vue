@@ -1182,7 +1182,7 @@ async function restoreBackup() {
                         </div>
                         <p v-if="sessizlik.suggestion !== null" class="zhint">
                           {{ sessizlik.sample_contacts }} kişinin temas geçmişine göre
-                          <button type="button" class="text-button" @click="sessizGun = sessizlik.suggestion!">{{ sessizlik.suggestion }} günü kullan</button>
+                          <bl-button variant="tertiary" size="small" @bl-click="sessizGun = sessizlik.suggestion!">{{ sessizlik.suggestion }} günü kullan</bl-button>
                         </p>
                       </div>
                     </section>
@@ -1633,8 +1633,6 @@ textarea.inp { display: block; height: auto; min-height: 60px; resize: vertical;
   cursor: pointer;
 }
 .eye:hover { background: var(--c-hover); }
-.text-button { padding: 0; border: 0; background: transparent; color: var(--badge-bekliyor-c); font: inherit; font-weight: 630; cursor: pointer; }
-.text-button:hover { text-decoration: underline; }
 .settings :is(button, summary, select):focus-visible, .settings-heading h2:focus-visible {
   outline: 2px solid var(--badge-bekliyor-c);
   outline-offset: 2px;
