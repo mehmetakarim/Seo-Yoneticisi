@@ -263,7 +263,7 @@ function okBadge(b: string) {
   background: var(--accent-tint);
   color: var(--badge-bekliyor-c);
 }
-.filter-trigger svg {
+.filter-trigger :is(svg, bl-icon) {
   flex: none;
 }
 .active-filter {

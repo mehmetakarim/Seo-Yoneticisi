@@ -98,7 +98,7 @@ function savedAt(value: string | null) {
 }
 .quote-archive :is(button, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .archive-info { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--c-mid); font-size: 13px; }
-.archive-info svg { flex: none; }
+.archive-info :is(svg, bl-icon) { flex: none; }
 .archive-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; color: var(--c-mid); font-size: 13px; }
 .archive-picker select {
   max-width: 100%;

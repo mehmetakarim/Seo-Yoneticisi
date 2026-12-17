@@ -773,7 +773,7 @@ onUnmounted(() => {
 }
 .empty-team-notice { position: absolute; }
 .team-message-toast { display: flex; align-items: center; gap: 8px; }
-.team-message-toast svg { flex-shrink: 0; }
+.team-message-toast :is(svg, bl-icon) { flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) { .team-message-toast, .spin { animation: none; } }
 .workspace-loading {
   flex: none; display: flex; align-items: center; gap: 8px;

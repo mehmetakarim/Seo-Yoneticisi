@@ -117,7 +117,7 @@ textarea, input, button { font-family: inherit; }
   line-height: 1.55;
   color: var(--c-faint);
 }
-.hint > svg {
+.hint > :is(svg, bl-icon) {
   vertical-align: -2px;
   margin-right: 6px;
 }

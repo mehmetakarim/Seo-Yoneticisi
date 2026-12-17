@@ -728,7 +728,7 @@ defineExpose({ productShareTarget, sendProductToConversation });
 }
 .icon-action:hover, .member-action:hover { background: var(--c-hover); color: var(--c-text); }
 .pin-action[aria-pressed="true"] { background: var(--accent-tint); color: var(--badge-bekliyor-c); }
-.back-action svg { transform: rotate(180deg); }
+.back-action :is(svg, bl-icon) { transform: rotate(180deg); }
 .team-chat button:focus-visible, .message-pane:focus-visible, .status-select:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -747,7 +747,7 @@ defineExpose({ productShareTarget, sendProductToConversation });
 }
 .connection-note { color: var(--warn-text); border-color: var(--warn-border); background: var(--warn-bg); }
 .error-note { color: var(--badge-eksik-c); background: var(--badge-eksik-bg); }
-.connection-note > svg, .error-note > svg { flex: none; }
+.connection-note > :is(svg, bl-icon), .error-note > :is(svg, bl-icon) { flex: none; }
 .connection-note span, .error-note span { min-width: 0; overflow-wrap: anywhere; }
 .text-action {
   flex: none;

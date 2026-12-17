@@ -276,6 +276,6 @@ watch([teamClient, activeUser, teamProject, teamReachable, teamAccessIssue, retr
   color: var(--c-text);
 }
 .account-note { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--c-mid); font-size: 12px; line-height: 1.5; }
-.account-note svg { flex: none; }
+.account-note :is(svg, bl-icon) { flex: none; }
 .account-error { color: var(--badge-eksik-c); }
 </style>

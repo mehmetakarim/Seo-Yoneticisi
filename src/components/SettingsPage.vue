@@ -1409,7 +1409,7 @@ async function restoreBackup() {
   font-size: 13px;
   font-weight: 570;
 }
-.settings-nav-button svg { flex: none; }
+.settings-nav-button :is(svg, bl-icon) { flex: none; }
 .settings-nav-button:hover { background: var(--c-hover); color: var(--c-text); }
 .settings-nav-button.active {
   background: var(--accent-tint);
@@ -1488,7 +1488,7 @@ async function restoreBackup() {
   font-size: 11.5px;
   font-weight: 570;
 }
-.settings-pill svg { color: var(--green); }
+.settings-pill :is(svg, bl-icon) { color: var(--green); }
 .settings-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1608,7 +1608,7 @@ textarea.workflow-note { min-height: 106px; line-height: 1.5; }
 }
 .settings-disclosure > summary::-webkit-details-marker { display: none; }
 .settings-disclosure > summary:hover { background: var(--c-hover); }
-.settings-disclosure > summary > svg { color: var(--c-mid); }
+.settings-disclosure > summary > :is(svg, bl-icon) { color: var(--c-mid); }
 .settings-disclosure[open] > summary { border-radius: 11px 11px 0 0; }
 .settings-disclosure .disclosure-arrow {
   transition: transform var(--slide-duration) var(--slide-easing);
@@ -1707,7 +1707,7 @@ textarea.inp { display: block; height: auto; min-height: 60px; resize: vertical;
   background: var(--c-input);
 }
 .sa-info { display: flex; align-items: center; gap: 7px; min-width: 0; }
-.sa-info svg { flex: none; }
+.sa-info :is(svg, bl-icon) { flex: none; }
 .sa-email { font-size: 12.5px; overflow-wrap: anywhere; }
 .gemini-preview { padding: 10px 12px; border: 1px solid var(--c-border-soft); border-radius: 8px; background: var(--c-list); }
 .gemini-preview dl { display: grid; gap: 7px; margin: 0; font-size: 12px; }
@@ -1782,9 +1782,9 @@ textarea.inp { display: block; height: auto; min-height: 60px; resize: vertical;
   line-height: 1.5;
 }
 .card-note { padding: 9px 16px 11px; border-top: 1px solid var(--c-border-soft); color: var(--c-mid); }
-.card-note svg, .restore-warning svg { flex: none; }
+.card-note :is(svg, bl-icon), .restore-warning :is(svg, bl-icon) { flex: none; }
 .restore-warning { color: var(--c-text); }
-.restore-warning svg { color: var(--red); }
+.restore-warning :is(svg, bl-icon) { color: var(--red); }
 .restore-dialog {
   width: min(462px, calc(100% - 32px));
   padding: 0;

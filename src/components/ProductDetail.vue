@@ -489,7 +489,7 @@ async function shareSelectedProduct(target: ChatProductRecipient) {
 .product-share-btn {
   max-width: min(100%, 13rem);
 }
-.product-share-btn :deep(svg) {
+.product-share-btn :deep(:is(svg, bl-icon)) {
   flex: none;
 }
 .product-share-btn span {

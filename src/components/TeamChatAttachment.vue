@@ -276,7 +276,7 @@ async function saveAttachment() {
 }
 .image-frame img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
 .file-line { display: flex; align-items: center; gap: 7px; padding: 7px 8px; }
-.file-line svg { flex: none; color: var(--c-mid); }
+.file-line :is(svg, bl-icon) { flex: none; color: var(--c-mid); }
 .file-details { display: grid; flex: 1; min-width: 0; }
 .file-details strong { overflow: hidden; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .file-details small { color: var(--c-mid); font-size: 10.5px; }

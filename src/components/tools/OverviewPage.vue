@@ -212,7 +212,7 @@ function openGscSettings() {
 .overview-metric { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 12px 16px; border-right: 1px solid var(--c-border-soft); }
 .overview-metric:last-child { border-right: 0; }
 .metric-label { display: flex; align-items: center; gap: 6px; color: var(--c-mid); font-size: 12px; }
-.metric-label svg { flex: none; color: var(--badge-bekliyor-c); }
+.metric-label :is(svg, bl-icon) { flex: none; color: var(--badge-bekliyor-c); }
 .overview-metric > strong { font-size: clamp(18px, 2.2cqi, 28px); line-height: 1.22; letter-spacing: -0.022em; overflow-wrap: anywhere; }
 .overview-metric strong small { font-size: 13px; color: var(--c-mid); font-weight: 540; }
 .overview-metric:only-child { grid-column: 1 / -1; }
@@ -247,7 +247,7 @@ function openGscSettings() {
 .overview-error { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 14px; border: 1px solid var(--warn-border); border-radius: 9px; background: var(--warn-bg); color: var(--warn-text); font-size: 12.5px; overflow-wrap: anywhere; }
 .overview-error > span { flex: 1 1 230px; }
 .overview-empty { text-align: center; display: grid; justify-items: center; gap: 9px; padding: 42px 18px; border: 1px solid var(--c-border); border-radius: 12px; background: var(--c-card); }
-.overview-empty svg { color: var(--badge-bekliyor-c); }
+.overview-empty :is(svg, bl-icon) { color: var(--badge-bekliyor-c); }
 .overview-empty h3, .overview-empty p { margin: 0; }
 .overview-empty h3 { font-size: 15px; }
 .overview-empty p { color: var(--c-mid); font-size: 13px; line-height: 1.5; }

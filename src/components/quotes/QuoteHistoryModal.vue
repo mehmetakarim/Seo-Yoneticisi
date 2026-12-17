@@ -219,7 +219,7 @@ function price(value: number | null, currency: string) {
   font-size: 12.5px;
   line-height: 1.45;
 }
-.history-state > svg, .history-cache > svg { flex: none; }
+.history-state > :is(svg, bl-icon), .history-cache > :is(svg, bl-icon) { flex: none; }
 .history-cache { min-height: 0; color: var(--warn-text); background: var(--warn-bg); border-color: var(--warn-border); }
 .history-error { color: var(--badge-eksik-c); background: var(--badge-eksik-bg); border-color: var(--badge-eksik-bg); }
 .history-layout { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); align-items: start; }

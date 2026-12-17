@@ -113,7 +113,7 @@ onMounted(async () => {
 }
 .report-back { display: inline-flex; align-items: center; gap: 6px; padding-inline: 9px; cursor: pointer; }
 .report-back:hover { background: var(--c-hover); }
-.report-back svg { transform: rotate(180deg); }
+.report-back :is(svg, bl-icon) { transform: rotate(180deg); }
 .report-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .report-controls {
   display: flex;
@@ -129,7 +129,7 @@ onMounted(async () => {
   max-width: 454px;
 }
 .report-search { position: relative; display: flex; flex: 1 1 0; min-width: 0; }
-.report-search svg { position: absolute; left: 9px; top: 10px; color: var(--c-mid); pointer-events: none; }
+.report-search :is(svg, bl-icon) { position: absolute; left: 9px; top: 10px; color: var(--c-mid); pointer-events: none; }
 .report-search input { width: 100%; min-width: 0; padding: 0 8px 0 30px; }
 .report-controls :deep(select) { flex: 0 1 186px; min-width: 0; max-width: 48%; padding-inline: 9px; }
 /* Bölmeden önceki Fırsatlar ekranıyla birebir aynı — görsel bir sapma olmasın. */

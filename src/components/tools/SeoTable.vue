@@ -792,7 +792,7 @@ button.cell-sub {
   color: var(--c-soft);
   font-size: 11.5px;
 }
-.loading :deep(svg) {
+.loading :deep(:is(svg, bl-icon)) {
   color: var(--accent);
 }
 
