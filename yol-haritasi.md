@@ -17,14 +17,195 @@ D v0.14.0 · C v0.15.0 · T v0.16.0+v0.17.0), **Faz G'nin kod gerektiren kalemle
 altı araç ekranının hepsi ürün-merkezliydi ve GSC çağrısı bile ürün yoluyla filtreleniyordu.
 Yol haritası bir yerde eksikti ve eksikliği ölçüm gösterdi; kayıt `brain.md` 0b8/0c0'da.
 
-Kalan başlıklar: **sayfa oluşturma** (Faz İ2'nin ikinci yarısı, sıradaki kod işi) ·
-**içerik pilotu** (hangi sayfalarla devam edileceği kullanıcı kararı) ·
-**P** koşullu bekliyor (ikinci mağaza gelene kadar) · **kod imzalama** maliyet kararı ·
-ve takvimdeki iş: **Ekim başı, sonuç eşiği kalibrasyonu** (kullanıcı kararı 2026-08-13 —
-Eylül sonundan alındı; ilk içerik gönderiminin sonucu ~4 Ekim'den önce okunamıyor).
-Ayrıntı bölüm 4'te; hangi sürümde ne çıktığı `brain.md`'de.
+Sonraki GSC değerlendirmesi [Planlanan kontrol](#planlanan-kontrol) bölümünde. Faz ayrıntıları aşağıda, sürüm ölçümleri `brain.md` dosyasında.
 
 ---
+
+## 18 Kasım 2026 çalışma sırası
+
+**21 Kasım doğrulama.** IdeaSoft işlevi pilotta yayımlandı ve anahtar, kullanıcı onayıyla
+Supabase Secrets’a kaydedildi. Masaüstü ortak bağlantı testi başarılı. Supabase envanterinde
+58 kategori, 265 marka ve 252 blog kaydı doğrulandı. Ürünler'de ortak **Getir** ile sürüm
+kontrollü **Gönder** önizlemesi ve GSC ölçüm kaydı geliştirildi. Kategori, marka ve blog
+taslak üretimi yerelde ortak Gemini bağlantısına geçirildi. IdeaSoft ürün gönderimi pilotta
+etkin. Masaüstünde canlı fark önizlemesi ve değişiklik yokken gönderimin kapalı olduğu
+doğrulandı. Mağaza yazma sonrası ölçüm kaydı, pilotta geri alınan test verisiyle doğrulandı.
+Bakım ekranından canlı envanter yenilemesi 575 kayıtla tamamlandı. Gemini işlevi pilotta
+yayımlandı. Ayarlar'daki test, mevcut JWT doğrulamasıyla ortak işlevin anahtar kontrolüne
+ulaştı. Gemini anahtarı ve canlı model doğrulaması açık. Tek seferlik otomatik devam
+çalıştı ve kaldırıldı.
+
+Ürünlerin meta SEO, açıklama ve teknik tablo üretimi ortak Gemini bağlantısına, sürüm
+geçmişi ve geri yükleme ortak Supabase taslağına bağlandı. JSON-LD ortak katalog ve taslağı
+kullanır. İki ürün SEO geçişi pilotta uygulandı ve geçici kayıtlarla geçmiş, sürüm çakışması
+ve yeniden deneme doğrulandı. Canlı Gemini üretimi, ortak anahtarın tanımlanmasını bekliyor.
+Test uygulaması ortak katalog ve JSON-LD çıktısını açtı. Bakım paneli ekip oturumunda
+sunucudaki bağlantıları denetliyor. IdeaSoft günlük token yenilemesi pilot Vault’a bağlandı.
+Çalışma alanı sahibi cihaz testini çalıştırdı, ortak bağlantı doğrulandı ve mağaza
+önizlemesi açıldı. Ortak Gemini anahtarının tanımlanması açık.
+
+**22 Kasım doğrulama.** Bağlantı geri geldiğinde masaüstü göstergesi Supabase’i çevrimiçi
+gösterdi ve ortak IdeaSoft salt okunur erişim testi geçti. Kategori, marka ve blog oluşturma,
+SEO gönderme ve yayımlama akışları ortak IdeaSoft işlevine bağlandı. Yeni Supabase geçişi
+doğrulanmış mağaza durumunu, sürüm çakışmasını ve Realtime güncellemelerini kapsıyor.
+Geçiş ve IdeaSoft işlevi pilotta yayımlandı. Geçici SQL senaryoları ve masaüstündeki
+ortak IdeaSoft bağlantı testi geçti. Gerçek mağaza erişimi salt okunur doğrulandı.
+
+İlk doğrulanmış katalog sayfası yayını ortak GSC geçmişine kaydediliyor. Kategori,
+marka ve blog detayında takibin başlangıç zamanı gösteriliyor. GSC geçmişi geldiğinde
+tekil sayfa adresi kullanılıyor. Geçiş ve Edge güncellemesi pilotta yayımlandı. Yayın
+tekrarı, gecikmeli URL eşleşmesi ve belirsiz adres pilot veritabanında geçici kayıtlarla
+doğrulandı.
+
+GSC raporu, ürün sorgu karşılaştırması ve ölçüm geçmişi seçili ekip çalışma alanını
+kullanıyor. Çevrimdışı okumalar çalışma alanına ait SQLite önbelleğinden geliyor.
+Pilot GSC yenilemesi Supabase'e kaydedildi ve 149 ürün ile 15 mevcut dönem doğrulandı.
+
+**Bugün ve odak seansı.** Ekip kuyruğu ortak katalog, GSC ve müşteri verisine bağlandı.
+İş kararları SQLite kuyruğundan Supabase'e eşitleniyor. Odak sayacı kişisel ve çalışma
+alanına göre ayrılmış. Pilot testinde çevrimdışı ertelemenin otomatik gönderimi ve
+geri alınması doğrulandı. Aynı hesapla açılan iki Windows test penceresinde erteleme
+ve geri alma, diğer pencereye elle yenileme gerektirmeden yansıdı. Kullanıcı ayrı hesap ve cihaz doğrulamasını tamamladı.
+
+**Masaüstü sürüm adayı.** v0.22.0 sürüm numaraları ve güncelleme notları hazır.
+Windows çalıştırılabilir dosyası kilitli bağımlılıklarla derlendi. Ayrı uygulama kimliğine
+sahip imzasız test paketi Windows'ta kuruldu ve Ekip oturum ekranı açıldı.
+Yayın iş akışı Windows ve macOS paketlerini tek bir taslağa yükler. Üç güncelleme
+paketinin imzası doğrulandığında yedi hedefi içeren `latest.json` dosyasını oluşturur
+ve kararlı yayını açar. İmza kontrolü yayımdaki v0.21.0 dosyalarıyla doğrulandı.
+macOS ekip oturumu Anahtar Zinciri üzerinden saklanabiliyor. macOS üzerinde uygulama
+testi açık. v0.22.0 imzalı kararlı sürüm 24 Kasım saat 01.06 TSİ'de yayımlandı.
+Doğrulanmış `041cd514` adayı `main` dalına birleştirildi ve `v0.22.0` etiketi
+yayın koşusunu başlattı. Windows MSI/EXE ve universal macOS DMG hazır. Üç
+güncelleme paketinin imzası doğrulandı ve otomatik güncelleme manifesti yedi
+hedefle yayımlandı. [v0.22.0 kararlı sürümü](https://github.com/mehmetakarim/Seo-Yoneticisi/releases/tag/v0.22.0)
+Yerel sürüm iş akışına Windows ve universal macOS aday paketlerini üreten `verify`
+modu eklendi. Elle dal üzerinde çalışır, paketleri koşucu üzerinde tutar ve imza
+sırlarına erişmez. Kararlı yayın etiket akışından yürür.
+23 Kasım'da Windows MSI ve EXE paketleri bu modla yerelde üretildi. GitHub `main`
+tabanındaki ayrı aday kopyasında kilitli npm kurulumu, 80 uygulama testi ve önyüz
+derlemesi geçti. Kullanıcı onayıyla `codex/v0.22.0-verification` dalına gönderilen
+aday Windows ve macOS GitHub koşucularında da geçti. Windows MSI ve EXE, macOS
+universal DMG paketleri üretildi. Yayın işleri atlandı ve GitHub'a paket yüklenmedi.
+[GitHub aday doğrulaması](https://github.com/mehmetakarim/Seo-Yoneticisi/actions/runs/45215691341)
+Takip eden doğrulamada macOS koşucusunun geçici Anahtar Zinciri'nde sentetik
+oturumu ayrı süreçlerde yazma, okuma, yenileme ve silme doğrulandı. Gerçek bir
+hesapla macOS açılış ve yeniden giriş testi açık. Yayımdaki v0.21.0'ın üç
+güncelleme paketinin imzası uygulamanın açık anahtarıyla yeniden doğrulandı.
+[Anahtar Zinciri doğrulaması](https://github.com/mehmetakarim/Seo-Yoneticisi/actions/runs/45220339538)
+
+**v0.22.1 kararlı sürümü.** `97ccc04` adayı Windows ve macOS koşucularında doğrulandı, `main` dalına alındı ve 24 Kasım'da saat 10.42 TSİ'de yayımlandı. Sabitlenebilir Ekip paneli, birebir mesajlaşma ve ekran geçişleri bu sürümde. Yerelde 85 uygulama ve 315 Rust testi geçti. Windows EXE ve MSI ile universal macOS DMG hazır. Üç güncelleme imzası ve yedi hedefli açık `latest.json` doğrulandı. [v0.22.1 kararlı sürümü](https://github.com/mehmetakarim/Seo-Yoneticisi/releases/tag/v0.22.1)
+
+**Inside Manager test sürümü.** Pilot çalışma alanı Kurumsal IT olarak yeniden adlandırıldı. Teklifi yeniden taslağa alma, geri yüklenebilir silme ve profil fotoğrafı için Supabase geçişleri `20261124002600` ve `20261124002700` pilotta uygulandı. Windows test penceresinde Fotoğraf seç, Silinenler ve mevcut Gönderim geçmişi doğrulandı. Geçiş öncesinde ve sonrasında 17 teklif ile bir gönderim sürümü sayıldı. Yeni teklifler TL ile başlıyor. USD teklifinde gerekli kur, katalog ürünü seçiliyken girilebiliyor. Bu değişiklikler test sürümünde.
+
+**Ekip durumu.** `20261124002800` geçişi Kurumsal IT pilotunda etkin. Sağ panelde Müsait, Meşgul, Toplantıda ve Molada seçenekleri kayıtlı Windows oturumuyla doğrulandı. Son görülme, ekip üyesinin yeni sürümde doğrulanan son bağlantısını gösterir. Seçilen durum ve son görülme yalnızca aynı çalışma alanında okunur. Durum değişikliğinin diğer üyeye yansıması sentetik senaryoda doğrulandı.
+
+**v0.22.2 kararlı sürümü.** `d6cc40b` Inside Manager adını, teklif geçmişi ve düzenlemelerini, katalog fiyat akışını, ekip durumlarını, profil resimlerini ve sohbet güncellemelerini bir araya getiriyor. Yerelde 94 uygulama ve 316 Rust testi geçti. Sürüm 25 Kasım’da yayımlandı. GitHub yayın işi Windows ve macOS güncelleme paketlerinin imzalarını doğruladı. Uygulamanın kullandığı güncelleme adresi, yedi platform hedefi için `0.22.2` sürümünü döndürüyor. [GitHub sürümü](https://github.com/mehmetakarim/Seo-Yoneticisi/releases/tag/v0.22.2) [Yayın koşusu](https://github.com/mehmetakarim/Seo-Yoneticisi/actions/runs/45490076618)
+
+**v0.22.3 kararlı sürümü.** `fdfd91b` renkli ekip durumlarını ve cihazdaki teklif taslağını ortak sürümle karşılaştırma ekranını içeriyor. Sürüm 25 Kasım’da saat 10.47 TSİ’de yayımlandı. Windows ve macOS aday doğrulamaları geçti. Üç güncelleme paketinin imzası doğrulandı ve uygulamanın güncelleme adresi yedi hedef için `0.22.3` döndürüyor. [GitHub sürümü](https://github.com/mehmetakarim/Seo-Yoneticisi/releases/tag/v0.22.3) [Yayın koşusu](https://github.com/mehmetakarim/Seo-Yoneticisi/actions/runs/45569551609)
+
+**Teklif çakışmaları.** Düzenleme yetkisi olan kullanıcı seçtiği yerel alanları güncel ortak taslağa yeniden uygulayabiliyor. Para birimi, kur ve kalemler birlikte ele alınıyor. İşlemden önce güncel ekip rolü, teklif sürümü ve yerel kuyruk doğrulanıyor. Supabase’de yeniden çakışma olursa değişiklik tekrar incelenebiliyor. Yeni çözüm işlemleri yerel taslağı, doğrulanan ortak sürümü ve arşiv tarihini SQLite’ta saklıyor. **Saklanan düzenlemeler** çevrimdışı açılabiliyor ve önceki sürümlerin arşivlerini de gösteriyor. Akış geliştirme sürümünde doğrulandı.
+
+**Çevrimdışı temas kaydı.** Temas ve sonraki adım, işlem kimliği ve özgün temas saatiyle SQLite kuyruğunda saklanır. Bağlantı döndüğünde Supabase’e gönderilir. Yanıt kaybolursa aynı işlem tekrar denenir ve zaman çizelgesine bir kez girer. Çakışan temas cihazda görünür kalır. İstemci ve SQLite doğrulamaları yerelde tamamlandı. `20261125002900` 25 Kasım’da pilot Supabase’e uygulandı. Geçici pilot verileriyle tekrar gönderim, saat, sonraki adım, yetki ayrımı, sürüm çakışması ve eski istemci desteği doğrulandı. Test kayıtları geri alındı. Kullanıcı, geliştirme sürümünde bağlantı yokken kaydettiği temas notunun bağlantı dönünce ikinci cihazda otomatik göründüğünü doğruladı.
+
+**Çevrimdışı kişi işlemleri.** İlgi etiketi ekleme ve kaldırma, ürün bağlama ve bağlantısını kaldırma, arşivleme ve geri alma, mevcut SQLite kuyruğunu kullanır. Ortak katalog önbelleği çevrimdışı ürün aramasını sağlar. `20261125003000` 25 Kasım’da pilot Supabase’e uygulandı. Yerel ve geçici pilot testleri sıralamayı, tekrar gönderimi, sürüm çakışmasını, rol ayrımını ve önceki istemcilerle uyumu doğruladı. Test kayıtları geri alındı. Geliştirme penceresinde iki cihazlı saha testi açık.
+
+**Kişi eşitleme çakışmaları.** Kişiler ekranında cihazdaki kayıt, bekleyen temas ve ürün bağlantılarıyla birlikte güncel ortak kişi kaydıyla karşılaştırılır. Ortak sürüm seçilirse uygulama ortak kaydı yeniden doğrular ve yalnızca incelenen işlemleri yerel kuyruktan çıkarır. Eski düzenlemeler **Saklanan düzenlemeler** bölümünden tekrar okunabilir. SQLite, istemci ve açık/koyu tema doğrulamaları yerelde geçti.
+
+**Teklif gönderiminden kişi takibi.** Seçili müşteriye ait teklif Gönderildi olarak işaretlendiğinde, kişi geçmişine teklif numarasıyla temas eklenir ve teklif kalemlerindeki katalog SKU’ları ilgi listesine bağlanır. Önceden bağlanan ürünler, bağlantı tarihleri ve varsa sonraki adım korunur. `20261125003100` 25 Kasım’da pilot Supabase’e uygulandı. Güncel ekip işlevinde gönderim, sürüm ve CRM kayıtları aynı işlemde yazılıyor. Pilot doğrulaması geçici verilerle geçti ve kayıtlar geri alındı. Yerel SQLite akışı da test edildi.
+
+**Ürün SEO eşitleme çakışmaları.** Ürün başlığındaki **Sürümleri karşılaştır** düğmesi cihazdaki taslak ile güncel Supabase sürümü arasındaki farkları açar. Ortak sürüm seçilirken yeniden doğrulanır. İncelenen işlemler ve ekrandaki henüz kaydedilmemiş metinler SQLite’ta **Saklanan düzenlemeler** bölümüne alınır. Supabase bağlantısı yoksa yerel taslak incelenebilir. Akış geliştirme sürümünde doğrulandı.
+
+**Kategori, marka ve blog SEO eşitleme çakışmaları.** Ürünlerle aynı karşılaştırma ekranı kullanılır. Kuyruktaki taslak çakışmaları ve başka bir oturum güncellediğinde ekranda bekleyen düzenlemeler incelenebilir. Ortak sürüm seçilirse yalnızca incelenen taslak işlemleri yerel kuyruktan çıkar ve kaydedilmemiş metinle birlikte arşivlenir. IdeaSoft makbuzları kendi kuyruğunda kalır. SQLite ve istemci testleriyle birlikte açık ve koyu temada örnek kategori ve blog senaryoları doğrulandı. Geliştirme sürümünde hazır.
+
+**İki cihazlı saha doğrulaması.** Kullanıcı 25 Kasım’da ayrı ekip hesaplarıyla çakışma çözümünü, teklif gönderiminin kişi kartına yansımasını, çevrimdışı kişi işlemlerini, Bugün kuyruğunu ve ekip mesajı bildirimlerini doğruladı. Çevrimdışı temas notunun ikinci cihaza eşitlenmesi daha önce doğrulanmıştı.
+
+**GSC günlük sorgu izleme.** Ürünlerdeki 7 günlük karşılaştırmadan bir URL ve sorgu günlük takibe alınabilir. Takip durdurulduğunda geçmiş saklanır. Karşılaştırma kesinleşmiş, geçici, eksik ve bekleyen günleri ayırır. Toplamlarda kesinleşmiş ölçümler kullanılır. Günlük kayıtları saklayan Supabase geçişi ve iki GSC işlevi pilotta dağıtıldı. Yetki, takip durdurma ve geçmişin korunması pilot veritabanında doğrulandı. Saatlik toplama etkin. Kurumsal IT pilotunda Bambu Lab H2D Laser sorgusu için ürün kartı işlem çevresindeki 14 kesinleşmiş günü kaydetti. [Elle tetiklenen toplayıcı](https://github.com/mehmetakarim/Seo-Yoneticisi/actions/runs/45713544081) 11–24 Kasım aralığında 13 kesinleşmiş ve 1 geçici günü daha kaydetti. Test takibi durduruldu ve 28 kaydın korunduğu doğrulandı. [İlk otomatik koşu](https://github.com/mehmetakarim/Seo-Yoneticisi/actions/runs/45753757566) 26 Kasım’da başarılı oldu. O koşuda işlenecek hedef yoktu. İçerik sayfaları için uygulamanın ölçüm kuralıyla 6 sayfadan 4’üne iki tarih penceresi bulundu. Her iki pencerede GSC kaydı ve yeterli gösterim olan sayfa sayısı 1. Sonuç eşikleri yeni ölçümler birikene kadar korunuyor.
+
+**İlk açılış ve ekip girişi.** Yeni Windows adayı oturum yoksa e-posta ve parola
+formuyla açılıyor. Proje bağlantısı uygulamada tanımlı. Geçerli oturum yeniden
+yüklendiğinde çalışma alanı açılıyor. Çevrimdışı açılışta kayıtlı ekip kapsamına
+ait SQLite önbelleği kullanılıyor. Oturum yükleme, çıkış, bağlantı kaybı ve erişim
+hataları otomatik senaryolarla doğrulandı. Ayrı aday profilinin boş, ana SQLite
+profilinin ise mevcut kayıtları içerdiği salt okunur sayımla doğrulandı.
+Windows adayında gerçek ekip oturumu açıldı, ortak katalogdan 149 ürün geldi ve
+uygulama kapanıp tekrar açıldığında çalışma alanı parola sormadan yüklendi.
+Bakım paneli ortak katalog ve GSC tarihlerini ve sayfa envanteri sayısını
+Supabase'den okuyacak şekilde güncellendi.
+
+**Katalog yayını ve IdeaSoft anahtarı.** GitHub Actions işi `main` dalında. `catalog-sync`
+ortamını yalnızca `main` dalı kullanabilir. Anahtarsız `verify` koşusu 23 Kasım'da
+başarılı oldu. Katalog aracı `main` dalındaki v0.21.0 tabanıyla da doğrulandı.
+23 Kasım'da GitHub önizlemesi IdeaSoft XML'inde 148 ürün doğruladı. Pilot'a
+`team-catalog-publisher` dağıtıldı ve belirteçsiz istek HTTP 401 döndürdü. İlk
+zamanlayıcı yayını elle tetiklenerek sınandı. Supabase'de sürüm 2'de 148 etkin
+ürün ve XML'den düşen iki pasif ürün doğrulandı. GitHub'da altı saatlik yayın
+`CATALOG_PUBLISH_ENABLED=true` ile etkinleştirildi. 25 Kasım 11.44 TSİ'de başlayan zamanlanmış koşunun ortak kataloğu yayımlama adımı başarılı.
+[İlk elle tetiklenen yayın](https://github.com/mehmetakarim/Seo-Yoneticisi/actions/runs/45203195727) [Zamanlanmış yayın](https://github.com/mehmetakarim/Seo-Yoneticisi/actions/runs/45578894732)
+Ürünler ekranı açıkken mevcut bağlantı denetimi katalog sürümünü dakikada bir kontrol
+eder. Yeni sürüm geldiğinde liste ve seçili ürünün mağaza alanları yenilenir. Açık
+SEO taslağı korunur ve çevrimdışı kullanım son indirilen katalogla sürer. Değişen,
+değişmeyen ve erişilemeyen sürüm senaryoları regresyon testlerinden geçti. Windows
+adayında Ürünler ekranı Supabase'den 148 ürün yükledi.
+IdeaSoft cihaz testi yeni kurulumlarda yerel feed adresi istemeden çalışır. Geçerli
+anahtar cihazda doğrulandıktan sonra çalışma alanı sahibinin mevcut Vault akışı kullanılır.
+
+**Ortak Gemini kurulumu.** Çalışma alanı sahibi anahtarı Ayarlar'dan doğrular ve
+Supabase Vault'ta günceller. Windows adayında sahip rolüne ait form ve mevcut pilot
+bağlantı durumu doğrulandı. 25 geçiş ve 16 SQL testi yerel taklit Vault ortamında
+geçti. 23 Kasım'da kullanıcı onayı ile Gemini SQL geçişi pilotta uygulandı ve
+`team-gemini` güncellendi. Sunucu rolünün RPC erişimi, istemci rollerinin doğrudan
+erişiminin kapalı olduğu ve JWT doğrulaması kontrol edildi. Windows adayından
+ortak IdeaSoft erişimi doğrulandı. Kullanıcı onayıyla 18 Kasım yedeğinden geri
+yüklenen Gemini anahtarı Vault'a kaydedildi. Sonraki ortak bağlantı testi sekiz
+modeli doğruladı. 23 Kasım'da Windows adayındaki **Örnek taslak üret** akışı,
+`gemini-3.6-flash` ile örnek ürün için bir SEO başlığı ve meta açıklaması üretti.
+Sonuç ayarlarda önizlendi.
+
+**20 Kasım devam kaydı (tarihsel).** Ortak IdeaSoft bağlantısının sunucu tarafındaki salt okunur
+işlevi ve Ayarlar'daki ortak bağlantı testi hazır. Yetki, çalışma alanı ayrımı, izinli
+işlemler, SKU eşleştirme ve hata yanıtları için 10 yerel test geçti. Pilot dağıtımı ve
+gerçek anahtarla doğrulama yapılmadı. Ürün ve mağaza sayfası akışlarının bu servise
+geçirilmesi, Gemini'nin merkezileştirilmesi ve zamanlanmış feed yayını açık.
+Kullanıcı limit yenilendiğinde otomatik devam istedi. Hesap aracı 20 Kasım kontrolünde
+5 saatlik hakkın %80'ini, haftalık hakkın %81'ini kullanılabilir bildirdi. Sonraki kısa
+dönem yenilenmesi 21 Kasım 01.01 Türkiye saati. `supabase-ge-i-ine-devam` adlı tek seferlik
+sohbet otomasyonu 21 Kasım 01.03 için etkin oluşturuldu. Güncel sohbet durumundan devam
+edecek, tamamlanmış işleri tekrarlamayacak.
+
+**Veri mimarisi kararı.** Supabase ekip verilerinin ana kaynağıdır. SQLite aynı çalışma alanının çevrimdışı önbelleği ve bekleyen işlemler kuyruğu olarak kullanılacak. Katalog, SEO taslakları ve geçmişi, GSC ölçümleri, mağaza sayfaları ve iş kuyruğu merkezi kapsama dahildir. Entegrasyon kimlik bilgileri sunucuda Supabase Secrets veya Vault üzerinden yönetilecek. Çevrimiçi geçişte benzersiz işlem kimliği, kayıt sürümü ve silme bilgisiyle eşitleme yapılacak. Çakışan yerel değişiklik korunup operatöre gösterilecek.
+
+1. **Gezinme ve ürün detayı.** Sol menüyü açılır gruplara dönüştür. Yeni SKU gösterildiğinde detay kaydırmasını başa al. Ürün başlığını ve hedef kelime işlemlerini kaydırırken görünür tut. Katalog düzenleme ve oluşturma formlarında ürün ekranının alan, düğme ve odak stillerini kullan.
+2. **GSC sorgu geçmişi.** Mevcut 28 günlük sayfa ölçümlerini koru. Takip edilen URL ve sorgular için mülk, tarih ve arama kapsamıyla günlük ölçüm sakla. Mağazaya yansıyan işlemin öncesindeki ve sonrasındaki eşit 7 günlük dilimleri karşılaştır. Kesinleşmemiş ve eksik veriyi belirt. Bir haftalık değişimi erken sinyal olarak, 28 günlük sonucu ayrıca göster.
+3. **Katalog oluşturma.** Uygulama kodu hazır. Kategori, marka ve blog formları IdeaSoft Admin API'ye bağlı. Pasif kayıt varsayılan, yayımlama operatör seçimi. Oluşturulan kayıt listeye eklenip seçiliyor. Test mağazasında üç tür için canlı POST doğrulaması açık.
+4. **Supabase ekip modu.** Müşteri ve teklif taslaklarında iki pilot hesapla Realtime doğrulandı. Kişiler ekranının liste, kart, kayıt, arşiv ve Realtime bağlantısı ortak kaynağa bağlı. Temas, etiket ve ürün bağı pilotta mevcut Kişiler ekranında doğrulandı. Teklifler ekranı ortak taslakları, satırları ve durum geçişlerini yönetiyor. Gönderilen teklifin ayrıntılı geçmişi Teklifler ekranına taşındı. Sistem → Ekip oturum ve çalışma alanı yönetimine ayrıldı. Kullanıcı ayrı hesaplarla teklif gönderiminin kişi kartına yansımasını ve çevrimdışı kişi işlemlerini doğruladı.
+5. **Yerel verileri merkezi kaynağa taşıma.** Ayarlar → Yedekleme → Supabase’e Aktar ekranı yerel veritabanından veya SQLite yedeğinden müşteri ve teklif verilerini önizler. Pilot aktarım şeması kuruldu. İki örnek kaynağın ilişkileri, teklif sürümleri, numara çakışması, tekrar aktarım ve hata durumunda geri alma test edildi. Kullanıcı 18 Kasım yedeğini referans olarak seçti. Son kayıt sayımı ve ilişki doğrulaması açık.
+6. **Ekip paneli.** Üst çubuktaki Ekip düğmesi her çalışma alanı ekranından açılır. Panel ekip üyelerinin Presence durumunu gösterir ve üye seçildiğinde birebir konuşmayı açar. Mesajlar Supabase'de katılımcı erişimiyle saklanır. Pilot geçişi 24 Kasım'da uygulandı. Windows test penceresinde üye listesi, Presence ve konuşma geçmişi doğrulandı. Panel, sabitleme ve ekran geçişleri v0.22.1 ile yayımlandı. Kullanıcı iki cihazla ekip mesajı bildirimlerini doğruladı.
+
+### Planlanan kontrol
+
+**GSC içerik pilotu.** 27 Kasım’da gerçek sorgu verisine göre TeamViewer marka sayfası ve Access Point kategorisi seçildi. Aşağıdaki gösterim ve tıklamalar 2–30 Ekim sayfa ölçümüne ait. Sorgu yazımları ortak GSC raporundaki biçimiyle saklandı.
+
+| Sayfa | Sorgu | Sayfa gösterimi | Sayfa tıklaması | Karşılaştırma durumu |
+| --- | --- | ---: | ---: | --- |
+| [TeamViewer](https://www.kurumsalit.com/marka/teamviewer) | `teamviewer fiyat` | 610 | 7 | 24 Kasım mağaza işlemi kayıtlı. İşlem sonrası pencere bekleniyor. |
+| [Access Point](https://www.kurumsalit.com/kategori/access-point) | `acces point` | 716 | 4 | Mevcut ölçüm, sonraki mağaza işlemi için referans. |
+
+Otomatik ölçümü doğrulamak için `Bambu Lab H2D Laser` ürün sorgusunun günlük takibi yeniden açıldı. Önceki 28 kayıt korunuyor.
+
+**28 Aralık 2026 GSC kontrolü.** Bambu Lab sorgusunun zamanlanmış koşularını ve ölçümlerin Supabase’e yazıldığını doğrula. TeamViewer ve Access Point için biriken ölçümleri ve karşılaştırma dönemlerinin durumunu incele. İçerik sonuç eşiklerini karşılaştırılabilir 28 günlük veri hazır olduğunda değerlendir.
+
+### Yayın ve saha doğrulaması
+
+1. **Merkezi veri doğrulaması.** 18 Kasım yedeği ile Kurumsal IT pilotunun salt okunur karşılaştırması tamamlandı. Kişi, 4 temas, müşteriyle bağlı teklif ve 3 teklif kalemi eşleşti. Teklif geri yüklenebilir silinmiş durumda. 149 ürün ve SEO taslağının kayıt anahtarları, 575 mağaza sayfası, 2.625 SEO iş olayı, 15 GSC penceresi ve 40.793 sayfa ölçümü korundu. Bir eski ilgi bağlantısının SKU’su iki katalogda da bulunmuyor. İlişkinin pilotta bulunmadığı kaydedildi.
+2. **IdeaSoft uçtan uca testleri.** Ortak kategori, marka ve blog işlevi pasif oluşturma, SEO gönderimi ve yayımlama sırasıyla simülasyonda doğrulandı. Kullanıcı, önceki kategori oluşturma ve yayımlama akışını doğrulamıştı. Ayrı test mağazasında canlı doğrulama şimdilik ertelendi.
+3. **v0.22.4 kararlı sürümü.** [Aday PR’ı](https://github.com/mehmetakarim/Seo-Yoneticisi/pull/1) birleştirildi. Windows ve macOS aday koşuları geçti. Windows adayı yeniden açılışta gerçek ekip oturumunu korudu. macOS otomatik Anahtar Zinciri testi geçti. Kişi, teklif ve GSC işlevleri ile eski istemci erişimi pilot Supabase’de doğrulandı. [İmzalı yayın](https://github.com/mehmetakarim/Seo-Yoneticisi/releases/tag/v0.22.4) 26 Kasım saat 18.46 TSİ’de açıldı. Windows MSI ve EXE ile universal macOS DMG yayımlandı. Otomatik güncelleme kanalı v0.22.4’ü yedi platform girdisiyle sunuyor. Apple notarizasyonu şimdilik ertelendi. [Yayın koşusu](https://github.com/mehmetakarim/Seo-Yoneticisi/actions/runs/45849639904)
+
+**Yayın sonrası Windows kontrolü.** 27 Kasım’da kurulu v0.22.4 mevcut ekip oturumuyla açıldı. Ortak katalogda 146 etkin ürün ve bakım ekranında 575 ortak sayfa görüldü. Bambu Lab H2D Laser ürününün ortak SEO taslağı ve işlem öncesi ile sonrası 14 kesinleşmiş GSC ölçümü kurulu sürümden açıldı.
+
+**Yayın sonrası macOS saha testi.** 27 Kasım’da kullanıcı kurulu uygulamanın v0.22.4’e güncellendiğini ve ekip verilerinin eşitlendiğini doğruladı.
+
+Çoklu mağaza profili, ikinci mağaza devreye girdiğinde yeniden ele alınacak.
 
 ## 1. Vizyon
 
