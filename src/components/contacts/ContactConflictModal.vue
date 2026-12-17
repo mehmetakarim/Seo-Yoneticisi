@@ -191,24 +191,24 @@ const remoteMessage = computed(() => {
 
         <template v-if="record">
           <div class="comparison-wrap">
-            <table class="comparison" aria-label="Kişi sürümleri karşılaştırması">
-              <thead>
-                <tr>
-                  <th scope="col">Alan</th>
-                  <th scope="col">Bu cihaz <small v-if="record.local.revision != null">Sürüm {{ record.local.revision }}</small></th>
-                  <th v-if="record.remote" scope="col">
+            <bl-table class="dense comparison" aria-label="Kişi sürümleri karşılaştırması">
+              <bl-table-header>
+                <bl-table-row>
+                  <bl-table-header-cell>Alan</bl-table-header-cell>
+                  <bl-table-header-cell>Bu cihaz <small v-if="record.local.revision != null">Sürüm {{ record.local.revision }}</small></bl-table-header-cell>
+                  <bl-table-header-cell v-if="record.remote" scope="col">
                     Ortak sürüm <small v-if="record.remote.revision != null">Sürüm {{ record.remote.revision }}</small>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="row in rows" :key="row.label" :class="{ changed: row.shared !== null && row.shared !== row.local }">
-                  <th scope="row">{{ row.label }}</th>
-                  <td>{{ row.local || "—" }}</td>
-                  <td v-if="row.shared !== null">{{ row.shared || "—" }}</td>
-                </tr>
-              </tbody>
-            </table>
+                  </bl-table-header-cell>
+                </bl-table-row>
+              </bl-table-header>
+              <bl-table-body>
+                <bl-table-row v-for="row in rows" :key="row.label" :class="{ changed: row.shared !== null && row.shared !== row.local }">
+                  <bl-table-cell class="row-head">{{ row.label }}</bl-table-cell>
+                  <bl-table-cell>{{ row.local || "—" }}</bl-table-cell>
+                  <bl-table-cell v-if="row.shared !== null">{{ row.shared || "—" }}</bl-table-cell>
+                </bl-table-row>
+              </bl-table-body>
+            </bl-table>
           </div>
 
           <section v-if="operations.length" class="operation-list" aria-label="Cihazdaki işlemler">
@@ -248,16 +248,6 @@ const remoteMessage = computed(() => {
   line-height: 1.5;
 }
 .failure { color: var(--badge-eksik-c); }
-.comparison-wrap { overflow: hidden; border: 1px solid var(--c-border); border-radius: 9px; }
-.comparison { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; }
-.comparison :is(th, td) { padding: 8px 10px; text-align: start; vertical-align: top; overflow-wrap: anywhere; }
-.comparison thead { background: var(--c-hover); }
-.comparison thead th:first-child { width: clamp(82px, 26%, 150px); }
-.comparison small { display: block; color: var(--c-mid); font-size: 11px; font-weight: 500; }
-.comparison tbody :is(th, td) { border-top: 1px solid var(--c-border); }
-.comparison tbody th { color: var(--c-mid); font-size: 12px; font-weight: 550; }
-.comparison tbody td { white-space: pre-wrap; }
-.comparison .changed { background: var(--accent-tint); }
 .operation-list { border: 1px solid var(--c-border); border-radius: 9px; font-size: 13px; }
 .operation-list h3 { margin: 0; padding: 9px 10px; background: var(--c-hover); font-size: 13px; border-radius: 8px 8px 0 0; }
 .operation-list ol { margin: 0; padding: 0; list-style: none; }
@@ -268,7 +258,4 @@ const remoteMessage = computed(() => {
 .history-select { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; color: var(--c-mid); font-size: 13px; }
 .history-select select { max-width: 100%; padding: 6px 8px; border: 1px solid var(--c-border); border-radius: 8px; background: var(--c-input); color: var(--c-text); }
 .review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-@media (max-width: 520px) {
-  .comparison :is(th, td) { padding: 6px; }
-}
 </style>

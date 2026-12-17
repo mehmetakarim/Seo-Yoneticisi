@@ -161,19 +161,19 @@ function price(value: number | null, currency: string) {
                 <div><dt>Geçerlilik</dt><dd>{{ validUntil(selected.snapshot_json.quote.valid_until) }}</dd></div>
               </dl>
               <div v-if="selected.snapshot_json.items.length" class="version-lines om-scroll-x" tabindex="0">
-                <table aria-label="Gönderilen teklifin kalemleri">
-                  <thead>
-                    <tr><th scope="col">Kalem</th><th scope="col" class="numeric">Adet</th><th scope="col" class="numeric">Birim fiyat</th><th scope="col" class="numeric">KDV</th></tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="(item, index) in selected.snapshot_json.items" :key="index">
-                      <th scope="row">{{ item.name || "—" }}</th>
-                      <td class="numeric">{{ item.qty === null ? "—" : quantityFormat.format(item.qty) }}</td>
-                      <td class="numeric">{{ price(item.unit_price, selected.snapshot_json.quote.currency) }}</td>
-                      <td class="numeric">{{ item.tax_rate === null ? "—" : taxFormat.format(item.tax_rate / 100) }}</td>
-                    </tr>
-                  </tbody>
-                </table>
+                <bl-table class="dense" aria-label="Gönderilen teklifin kalemleri">
+                  <bl-table-header>
+                    <bl-table-row><bl-table-header-cell>Kalem</bl-table-header-cell><bl-table-header-cell><span class="cell-end">Adet</span></bl-table-header-cell><bl-table-header-cell><span class="cell-end">Birim fiyat</span></bl-table-header-cell><bl-table-header-cell><span class="cell-end">KDV</span></bl-table-header-cell></bl-table-row>
+                  </bl-table-header>
+                  <bl-table-body>
+                    <bl-table-row v-for="(item, index) in selected.snapshot_json.items" :key="index">
+                      <bl-table-cell class="row-head">{{ item.name || "—" }}</bl-table-cell>
+                      <bl-table-cell><span class="cell-end">{{ item.qty === null ? "—" : quantityFormat.format(item.qty) }}</span></bl-table-cell>
+                      <bl-table-cell><span class="cell-end">{{ price(item.unit_price, selected.snapshot_json.quote.currency) }}</span></bl-table-cell>
+                      <bl-table-cell><span class="cell-end">{{ item.tax_rate === null ? "—" : taxFormat.format(item.tax_rate / 100) }}</span></bl-table-cell>
+                    </bl-table-row>
+                  </bl-table-body>
+                </bl-table>
               </div>
               <p v-else class="history-state no-lines">Bu sürümün kayıtlı teklif kalemi yok.</p>
               <div v-if="selected.snapshot_json.quote.note.trim()" class="version-note">
@@ -245,13 +245,7 @@ function price(value: number | null, currency: string) {
 .version-facts { display: grid; margin: 0; padding: 10px; gap: 9px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 105px), 1fr)); background: var(--c-list); border-radius: 8px; }
 .version-facts dt { color: var(--c-mid); font-size: 11px; }
 .version-facts dd { margin: 2px 0 0; color: var(--c-text); font-size: 12.5px; font-weight: 590; overflow-wrap: anywhere; }
-.version-lines { border: 1px solid var(--c-border); border-radius: 8px; overflow: auto; }
-.version-lines table { width: 100%; border-collapse: collapse; color: var(--c-text); font-size: 12px; }
-.version-lines th, .version-lines td { padding: 8px; text-align: left; vertical-align: top; }
-.version-lines thead { background: var(--c-list); color: var(--c-mid); }
-.version-lines tbody tr { border-top: 1px solid var(--c-border-soft); }
-.version-lines tbody th { min-width: 88px; overflow-wrap: anywhere; font-weight: 540; }
-.version-lines .numeric { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.version-lines { overflow: auto; }
 .no-lines { min-height: 0; padding: 7px 9px; }
 .version-note h4 { margin: 0 0 4px; color: var(--c-text); font-size: 12px; font-weight: 620; }
 .version-note p { margin: 0; color: var(--c-mid); font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }

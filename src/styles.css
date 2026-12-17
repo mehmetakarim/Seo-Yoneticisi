@@ -503,3 +503,41 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--bl-color-prima
   color: var(--c-faint);
   font-size: 13px;
 }
+
+/* ---------------------------------------------------------------------------
+   Baklava tabloları (bl-table) için ortak yardımcılar. Her ekran kendi tablo stilini
+   yazmasın diye yalnızca burada durur.
+   --------------------------------------------------------------------------- */
+bl-table.dense bl-table-header-cell,
+bl-table.dense bl-table-cell {
+  padding: var(--bl-size-2xs) var(--bl-size-xs);
+}
+bl-table-cell.row-head {
+  font: var(--bl-font-title-3-medium);
+  color: var(--bl-color-neutral-darker);
+}
+bl-table.comparison bl-table-cell {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+bl-table-row.changed bl-table-cell {
+  background-color: var(--bl-color-primary-contrast);
+}
+bl-table small {
+  margin-inline-start: var(--bl-size-3xs);
+  font: var(--bl-font-body-text-3);
+  color: var(--bl-color-neutral-dark);
+}
+bl-table pre {
+  margin: 0;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* Sayısal hücre içeriği sağa yaslanır (hücre içi esnek kutu olduğu için kenar boşluğuyla). */
+bl-table .cell-end {
+  margin-inline-start: auto;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

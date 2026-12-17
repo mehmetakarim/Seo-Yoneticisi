@@ -176,34 +176,34 @@ const remoteMessage = computed(() => {
 
         <template v-if="record">
           <div v-if="rows.length" class="comparison-wrap">
-            <table class="comparison" aria-label="SEO taslak alanları">
-              <thead>
-                <tr>
-                  <th scope="col">Alan</th>
-                  <th scope="col">Bu cihaz</th>
-                  <th v-if="record.remote" scope="col">Ortak sürüm <small v-if="record.remote.revision != null">v{{ record.remote.revision }}</small></th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="row in rows" :key="row.key">
-                  <th scope="row">{{ row.label }}</th>
-                  <td>
+            <bl-table class="dense comparison" aria-label="SEO taslak alanları">
+              <bl-table-header>
+                <bl-table-row>
+                  <bl-table-header-cell>Alan</bl-table-header-cell>
+                  <bl-table-header-cell>Bu cihaz</bl-table-header-cell>
+                  <bl-table-header-cell v-if="record.remote" scope="col">Ortak sürüm <small v-if="record.remote.revision != null">v{{ record.remote.revision }}</small></bl-table-header-cell>
+                </bl-table-row>
+              </bl-table-header>
+              <bl-table-body>
+                <bl-table-row v-for="row in rows" :key="row.key">
+                  <bl-table-cell class="row-head">{{ row.label }}</bl-table-cell>
+                  <bl-table-cell>
                     {{ row.local.preview }}
                     <details v-if="row.local.openLabel">
                       <summary>{{ row.local.openLabel }}</summary>
                       <pre>{{ row.local.raw }}</pre>
                     </details>
-                  </td>
-                  <td v-if="row.shared">
+                  </bl-table-cell>
+                  <bl-table-cell v-if="row.shared">
                     {{ row.shared.preview }}
                     <details v-if="row.shared.openLabel">
                       <summary>{{ row.shared.openLabel }}</summary>
                       <pre>{{ row.shared.raw }}</pre>
                     </details>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+                  </bl-table-cell>
+                </bl-table-row>
+              </bl-table-body>
+            </bl-table>
           </div>
           <p v-else class="review-state">{{ record.remote ? "SEO alanlarında fark yok." : "Bu cihazdaki taslakta dolu SEO alanı yok." }}</p>
           <p v-if="review?.remote && !error" class="notice">
@@ -230,22 +230,7 @@ const remoteMessage = computed(() => {
 .review-state { display: flex; align-items: center; gap: 8px; }
 .failure { color: var(--badge-eksik-c); }
 .notice { padding: 9px 12px; border: 1px solid var(--c-border); border-radius: 9px; background: var(--c-hover); }
-.comparison-wrap { overflow: hidden; border: 1px solid var(--c-border); border-radius: 9px; }
-.comparison { width: 100%; table-layout: fixed; border-collapse: collapse; color: var(--c-text); font-size: 13px; }
-.comparison :is(th, td) { padding: 9px 11px; text-align: start; vertical-align: top; overflow-wrap: anywhere; }
-.comparison thead { background: var(--c-hover); }
-.comparison thead th:first-child { width: 25%; }
-.comparison thead small { display: inline-block; margin-inline-start: 4px; color: var(--c-mid); font-size: 11px; font-weight: 500; }
-.comparison tbody :is(th, td) { border-top: 1px solid var(--c-border); }
-.comparison tbody th { color: var(--c-mid); font-size: 12px; font-weight: 560; }
-.comparison tbody td { white-space: pre-wrap; }
-.comparison details { margin-top: 6px; color: var(--c-mid); font-size: 12px; }
-.comparison summary { color: var(--accent); cursor: pointer; }
-.comparison pre { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; }
 .history-select { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; color: var(--c-mid); font-size: 13px; }
 .history-select select { max-width: 100%; padding: 6px 8px; border: 1px solid var(--c-border); border-radius: 8px; background: var(--c-input); color: var(--c-text); }
 .review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-@media (max-width: 520px) {
-  .comparison :is(th, td) { padding: 6px; }
-}
 </style>

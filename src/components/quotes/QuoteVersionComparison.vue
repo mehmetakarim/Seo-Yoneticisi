@@ -43,23 +43,23 @@ const sides = computed(() => {
 
 <template>
   <div class="comparison-wrap">
-    <table class="comparison" aria-label="Teklif sürümleri karşılaştırması">
-      <thead>
-        <tr>
-          <th scope="col">Alan</th>
-          <th v-for="{ label, quote } in sides" :key="label" scope="col">
+    <bl-table class="dense comparison" aria-label="Teklif sürümleri karşılaştırması">
+      <bl-table-header>
+        <bl-table-row>
+          <bl-table-header-cell>Alan</bl-table-header-cell>
+          <bl-table-header-cell v-for="{ label, quote } in sides" :key="label" scope="col">
             {{ label }} <small v-if="quote.revision != null">Sürüm {{ quote.revision }}</small>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="row in comparison" :key="row.label" :class="{ changed: row.remote !== null && row.local !== row.remote }">
-          <th scope="row">{{ row.label }}</th>
-          <td>{{ row.local }}</td>
-          <td v-if="row.remote !== null">{{ row.remote }}</td>
-        </tr>
-      </tbody>
-    </table>
+          </bl-table-header-cell>
+        </bl-table-row>
+      </bl-table-header>
+      <bl-table-body>
+        <bl-table-row v-for="row in comparison" :key="row.label" :class="{ changed: row.remote !== null && row.local !== row.remote }">
+          <bl-table-cell class="row-head">{{ row.label }}</bl-table-cell>
+          <bl-table-cell>{{ row.local }}</bl-table-cell>
+          <bl-table-cell v-if="row.remote !== null">{{ row.remote }}</bl-table-cell>
+        </bl-table-row>
+      </bl-table-body>
+    </bl-table>
   </div>
   <details v-if="sides.some(({ quote }) => quote.items.length)" class="line-details" :open="expandedLines">
     <summary>Teklif kalemleri</summary>
@@ -80,16 +80,6 @@ const sides = computed(() => {
 </template>
 
 <style scoped>
-.comparison-wrap { overflow: hidden; border: 1px solid var(--c-border); border-radius: 9px; }
-.comparison { width: 100%; table-layout: fixed; border-collapse: collapse; color: var(--c-text); font-size: 13px; }
-.comparison :is(th, td) { padding: 8px 10px; text-align: start; overflow-wrap: anywhere; }
-.comparison thead { background: var(--c-hover); }
-.comparison thead th:first-child { width: clamp(85px, 26%, 150px); }
-.comparison small { display: block; color: var(--c-mid); font-size: 11px; font-weight: 500; }
-.comparison tbody :is(th, td) { border-top: 1px solid var(--c-border); }
-.comparison tbody th { color: var(--c-mid); font-size: 12px; font-weight: 550; }
-.comparison tbody td { white-space: pre-wrap; }
-.comparison .changed { background: var(--accent-tint); }
 .line-details { padding: 9px 10px; border: 1px solid var(--c-border); border-radius: 9px; color: var(--c-text); font-size: 13px; }
 .line-details summary { cursor: pointer; }
 .line-details summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }

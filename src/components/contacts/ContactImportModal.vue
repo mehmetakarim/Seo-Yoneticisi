@@ -126,20 +126,20 @@ function kapat() {
       <!-- 3. adım: önizleme — atlanamaz. -->
       <div class="on-bas">İlk {{ on.rows.length }} satır böyle aktarılacak</div>
       <div class="tablo om-scroll-x">
-        <table>
-          <thead>
-            <tr>
-              <th v-for="f in on.fields" :key="f[0]">{{ f[1] }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(r, ri) in on.rows" :key="ri">
-              <td v-for="(f, fi) in on.fields" :key="f[0]">
+        <bl-table class="dense">
+          <bl-table-header>
+            <bl-table-row>
+              <bl-table-header-cell v-for="f in on.fields" :key="f[0]">{{ f[1] }}</bl-table-header-cell>
+            </bl-table-row>
+          </bl-table-header>
+          <bl-table-body>
+            <bl-table-row v-for="(r, ri) in on.rows" :key="ri">
+              <bl-table-cell v-for="(f, fi) in on.fields" :key="f[0]">
                 {{ esleme[fi] === null || esleme[fi] === undefined ? "—" : r[esleme[fi]!] || "—" }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+              </bl-table-cell>
+            </bl-table-row>
+          </bl-table-body>
+        </bl-table>
       </div>
 
       <p v-if="!adEslesti()" class="warn">
@@ -225,34 +225,7 @@ select {
   color: var(--c-text);
   margin-bottom: 7px;
 }
-.tablo {
-  overflow-x: auto;
-  border: 1px solid var(--c-border);
-  border-radius: 9px;
-}
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-}
-th,
-td {
-  text-align: left;
-  padding: 7px 10px;
-  border-bottom: 1px solid var(--c-border);
-  white-space: nowrap;
-  max-width: 170px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-th {
-  color: var(--c-faint);
-  font-weight: 600;
-  background: var(--c-list);
-}
-tbody tr:last-child td {
-  border-bottom: none;
-}
+.tablo { overflow-x: auto; }
 .bosluk {
   height: 10px;
 }

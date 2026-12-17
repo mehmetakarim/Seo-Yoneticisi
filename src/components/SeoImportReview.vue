@@ -320,22 +320,22 @@ function show(value: unknown) {
     </div>
     <p v-if="!fields.length" class="review-note">Karşılaştırılan kayıtlarda alan farkı yok.</p>
     <div v-else class="review-table om-scroll">
-      <table aria-label="SEO taslakları karşılaştırması">
-        <thead><tr>
-          <th scope="col">SEO alanı</th>
-          <th scope="col">Güncel ortak taslak</th>
-          <th scope="col">{{ labels.local }}</th>
-          <th scope="col">{{ labels.backup }}</th>
-        </tr></thead>
-        <tbody>
-          <tr v-for="field in fields" :key="field">
-            <th scope="row">{{ names[field] ?? field.replace(/_/g, " ") }}</th>
-            <td><pre>{{ show(detail.current?.draft[field]) }}</pre></td>
-            <td><pre>{{ show(detail.sources.local?.[field]) }}</pre></td>
-            <td><pre>{{ show(detail.sources.backup?.[field]) }}</pre></td>
-          </tr>
-        </tbody>
-      </table>
+      <bl-table class="dense" aria-label="SEO taslakları karşılaştırması">
+        <bl-table-header><bl-table-row>
+          <bl-table-header-cell>SEO alanı</bl-table-header-cell>
+          <bl-table-header-cell>Güncel ortak taslak</bl-table-header-cell>
+          <bl-table-header-cell>{{ labels.local }}</bl-table-header-cell>
+          <bl-table-header-cell>{{ labels.backup }}</bl-table-header-cell>
+        </bl-table-row></bl-table-header>
+        <bl-table-body>
+          <bl-table-row v-for="field in fields" :key="field">
+            <bl-table-cell class="row-head">{{ names[field] ?? field.replace(/_/g, " ") }}</bl-table-cell>
+            <bl-table-cell><pre>{{ show(detail.current?.draft[field]) }}</pre></bl-table-cell>
+            <bl-table-cell><pre>{{ show(detail.sources.local?.[field]) }}</pre></bl-table-cell>
+            <bl-table-cell><pre>{{ show(detail.sources.backup?.[field]) }}</pre></bl-table-cell>
+          </bl-table-row>
+        </bl-table-body>
+      </bl-table>
     </div>
     <p v-if="savedRevision !== null" role="status" class="review-note">Ortak taslak v{{ savedRevision }} kaydedildi.</p>
     <div v-if="detail.active && savedRevision === null" class="review-action">
@@ -387,11 +387,7 @@ function show(value: unknown) {
 .review-retry { align-self: flex-start; }
 .review-product { display: grid; gap: 4px; font-size: 14px; }
 .review-product span { color: var(--c-soft); font-size: 12px; }
-.review-table { overflow: auto; border: 1px solid var(--c-border); border-radius: 9px; }
-.review-table table { width: 100%; min-width: 650px; table-layout: fixed; border-collapse: collapse; text-align: left; font-size: 12px; }
-.review-table thead { background: var(--c-panel); }
-.review-table th, .review-table td { padding: 9px 10px; border-bottom: 1px solid var(--c-border-soft); vertical-align: top; }
-.review-table th:first-child { width: 18%; color: var(--c-mid); }
+.review-table { overflow: auto; }
 .review-table pre { margin: 0; max-height: 110px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .review-note { margin: 0; font-size: 13px; }
 .warning { color: var(--warn-text); }
