@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { compareSales } from "../src/kobidestekReconciliation.ts";
 import { basis, fixture, period } from "./fixtures/kobidestek-sales.mjs";
 import { apply, createKobidestekTestDb, workspace } from "../scripts/kobidestek-test-db.mjs";
+const db = { skip: !process.env.KOBI_TEST_PGLITE_PATH && "KOBI_TEST_PGLITE_PATH tanımlı değil" };
 
 const tables = [
   ["contacts", "public.team_contacts", "id"],
@@ -67,7 +68,7 @@ async function reverseNewStage(db, before, after, kind) {
   });
 }
 
-test("customer then quote cutover: restore backups and reverse stages independently", async t => {
+test("customer then quote cutover: restore backups and reverse stages independently", db, async t => {
   const db = await createKobidestekTestDb();
   t.after(() => db.close());
   await db.query("insert into public.team_contacts (workspace_id,name) values ($1,'Baseline contact')", [workspace]);
@@ -94,7 +95,7 @@ test("customer then quote cutover: restore backups and reverse stages independen
   assert.equal(replay.unchanged, true);
 });
 
-test("rollback preserves later quote edits and related customer history", async t => {
+test("rollback preserves later quote edits and related customer history", db, async t => {
   const db = await createKobidestekTestDb();
   t.after(() => db.close());
   const before = await checkpoint(db);

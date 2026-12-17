@@ -4,6 +4,7 @@ import { compareSales, mergeSalesSnapshot } from "../src/kobidestekReconciliatio
 import { basis, delta, fixture, period } from "./fixtures/kobidestek-sales.mjs";
 import { actual, apply, createKobidestekTestDb, periodActual, state, viewer, workspace } from "../scripts/kobidestek-test-db.mjs";
 
+const db = { skip: !process.env.KOBI_TEST_PGLITE_PATH && "KOBI_TEST_PGLITE_PATH tanımlı değil" };
 test("period report uses line date for volume and offer date for realized profit", () => {
   const report = compareSales(fixture, period, basis, ["TEST-019"]);
   assert.deepEqual(report.totals.map(t => [+t.source, +t.target, +t.difference]), [[360,350,10],[82,80,2],[30,30,0]]);
@@ -22,7 +23,7 @@ test("unresolved numbers do not turn into zero and duplicate source keys fail", 
   assert.throws(() => mergeSalesSnapshot(fixture, { ...delta, lines: [...delta.lines, ...delta.lines] }), /yineleniyor/);
 });
 
-test("decimal commas normalize in preview and retain original source metadata", async t => {
+test("decimal commas normalize in preview and retain original source metadata", db, async t => {
   const changed = { ...fixture, lines: [{ ...fixture.lines[0], profitability: "-1,25", price: "100,50" }, ...fixture.lines.slice(1)] };
   const report = compareSales(changed, period, basis);
   assert.deepEqual(report.issues.invalidLines, []);
@@ -35,7 +36,7 @@ test("decimal commas normalize in preview and retain original source metadata", 
   assert.deepEqual(Object.values(await periodActual(db, period)).map(Number), report.totals.map(row => Number(row.target)));
 });
 
-test("customer source fields survive customer-only rehearsal and replay unchanged", async t => {
+test("customer source fields survive customer-only rehearsal and replay unchanged", db, async t => {
   const db = await createKobidestekTestDb();
   t.after(() => db.close());
   const original = { postcode: "00120", isCorporate: null, isDealer: 0, address: "", authorized_mail: null };
@@ -49,7 +50,7 @@ test("customer source fields survive customer-only rehearsal and replay unchange
   assert.deepEqual([first.customers, first.offers,first.lines, repeat.customers, repeat.unchanged], [1,0,0,0,true]);
 });
 
-test("database import supports repeat, delta, collisions, denied writers and atomic conflicts", async t => {
+test("database import supports repeat, delta, collisions, denied writers and atomic conflicts", db, async t => {
   const db = await createKobidestekTestDb();
   t.after(() => db.close());
   const prep = s => compareSales(s, period, basis).projections;
