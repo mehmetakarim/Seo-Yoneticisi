@@ -15,14 +15,15 @@ import { useStore } from "../../store";
 import type { StorePageFilter } from "../../store";
 import type { StorePageDetail } from "../../types";
 import Icon from "../Icon.vue";
+import ListPanel from "../ListPanel.vue";
 
 const props = defineProps<{ kind: string; createTitle: string }>();
 const emit = defineEmits<{ create: [] }>();
 const store = useStore();
-const searchInput = ref<HTMLInputElement | null>(null);
-const createButton = ref<HTMLButtonElement | null>(null);
+const panel = ref<{ focusSearch: () => void } | null>(null);
+const createButton = ref<HTMLElement | null>(null);
 defineExpose({
-  focusSearch: () => searchInput.value?.focus(),
+  focusSearch: () => panel.value?.focusSearch(),
   focusCreate: () => createButton.value?.focus(),
 });
 
@@ -65,127 +66,55 @@ const ARAMA_IPUCU: Record<string, string> = {
 };
 
 /** Binlik ayraçlı tam sayı — 1.274 gösterim "1274" diye okunmasın. */
+const filtreler = computed(() => SUZGEC.map((f) => ({ key: f.key, label: f.label, count: sayilar.value[f.key] })));
+
 const sayi = (n: number) => Math.round(n).toLocaleString("tr-TR");
 </script>
 
 <template>
-  <section class="list-panel">
-    <div class="search-wrap">
-      <bl-button ref="createButton" icon="plus" class="create" aria-haspopup="dialog" @bl-click="emit('create')">{{ props.createTitle }}</bl-button>
-      <div class="search">
-        <Icon name="search" :size="16" class="search-icon" />
-        <input
-          ref="searchInput"
-          class="fx"
-          :value="store.storePageSearch"
-          @input="store.storePageSearch = ($event.target as HTMLInputElement).value"
-          :placeholder="ARAMA_IPUCU[props.kind] || 'Ara'"
-        />
+  <ListPanel
+    ref="panel"
+    v-model:search="store.storePageSearch"
+    v-model:filter="store.storePageFilter"
+    :items="satirlar"
+    :item-key="(r) => r.remote_id"
+    :selected-key="store.storePage?.remote_id"
+    :search-placeholder="ARAMA_IPUCU[props.kind] || 'Ara'"
+    :filters="filtreler"
+    @select="(r) => store.selectStorePage(r.remote_id)"
+  >
+    <template #toolbar>
+      <bl-button ref="createButton" icon="plus" :title="props.createTitle" :label="props.createTitle"
+        aria-haspopup="dialog" @bl-click="emit('create')" />
+    </template>
+
+    <template #row="{ item: r }">
+      <div class="lp-name">{{ r.name }}</div>
+      <div class="lp-sub">/{{ r.slug }}</div>
+    </template>
+
+    <template #meta="{ item: r }">
+      <span class="lp-stack">
+        <!-- ⚠️ Gösterim yalnızca görünen sayfalarda: "0 gösterim" yazmak satırların çoğunu
+             sıfırla doldurup asıl işi görünmez yapardı. -->
+        <span v-if="r.impressions > 0" class="lp-sub" :title="`${sayi(r.impressions)} gösterim · ${sayi(r.clicks)} tıklama`">
+          {{ sayi(r.impressions) }}
+        </span>
+        <bl-badge v-if="r.team_draft_conflict" size="small" class="tone-eksik">Taslak çakışması</bl-badge>
+        <bl-badge v-else-if="r.status === 0" size="small" class="tone-tamamlandi">Pasif</bl-badge>
+        <bl-badge v-else-if="r.draft_page_title.trim()" size="small" class="tone-bekliyor">Taslak</bl-badge>
+        <bl-badge v-else-if="eksik(r)" size="small" class="tone-eksik">Eksik</bl-badge>
+      </span>
+    </template>
+
+    <template #empty>
+      <Icon name="check" :size="30" style="margin-bottom: 10px" />
+      <div v-if="store.storePagesBusy">Yükleniyor…</div>
+      <div v-else-if="store.storePages.length">Bu görünümde sayfa yok</div>
+      <!-- Envanter hiç çekilmemişse liste boş olur; kullanıcı nereye gideceğini bilmeli. -->
+      <div v-else>
+        Sayfa envanteri boş. Ayarlar'daki <b>Bakım</b> bölümünden envanteri çekin.
       </div>
-    </div>
-
-    <div class="filters">
-      <button
-        v-for="f in SUZGEC"
-        :key="f.key"
-        class="filter"
-        :class="{ on: store.storePageFilter === f.key }"
-        @click="store.storePageFilter = f.key"
-      >
-        <span>{{ f.label }}</span>
-        <span class="count">{{ sayilar[f.key] }}</span>
-      </button>
-    </div>
-
-    <div class="rows om-scroll">
-      <template v-if="satirlar.length">
-        <div
-          v-for="r in satirlar"
-          :key="r.remote_id"
-          class="row"
-          :class="{ sel: r.remote_id === store.storePage?.remote_id }"
-          @click="store.selectStorePage(r.remote_id)"
-        >
-          <div class="row-main">
-            <div class="row-name">{{ r.name }}</div>
-            <div class="row-sub">/{{ r.slug }}</div>
-          </div>
-
-          <!-- ⚠️ Gösterim rozeti yalnızca görünen sayfalarda: "0 gösterim" yazmak
-               satırların çoğunu sıfırla doldurup asıl işi görünmez yapardı. -->
-          <span v-if="r.impressions > 0" class="gos" :title="`${sayi(r.impressions)} gösterim · ${sayi(r.clicks)} tıklama`">
-            {{ sayi(r.impressions) }}
-          </span>
-          <span v-if="r.team_draft_conflict" class="mini conflict">Taslak çakışması</span>
-          <span v-else-if="r.status === 0" class="mini taslak">Pasif</span>
-          <span v-else-if="r.draft_page_title.trim()" class="mini taslak">Taslak</span>
-          <span v-else-if="eksik(r)" class="mini eks">Eksik</span>
-        </div>
-      </template>
-      <div v-else class="empty">
-        <Icon name="check" :size="30" :stroke-width="1.6" style="margin-bottom: 10px" />
-        <div v-if="store.storePagesBusy">Yükleniyor…</div>
-        <div v-else-if="store.storePages.length">Bu görünümde sayfa yok</div>
-        <!-- Envanter hiç çekilmemişse liste boş olur; kullanıcı nereye gideceğini bilmeli. -->
-        <div v-else>
-          Sayfa envanteri boş. Ayarlar'daki <b>Bakım</b> bölümünden envanteri çekin.
-        </div>
-      </div>
-    </div>
-  </section>
+    </template>
+  </ListPanel>
 </template>
-
-<style scoped>
-.create {
-  margin-bottom: 8px;
-}
-/* Satırın ortak parçaları (.row-name/.row-sub/.empty/seçili satır) `styles.css`te —
-   Ürünler ve Kişiler ile ortak. Burada yalnızca bu listeye özgü olanlar var. */
-.rows {
-  flex: 1;
-  overflow-y: auto;
-  min-height: 0;
-}
-.row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 11px 16px;
-  border-bottom: 1px solid var(--c-border);
-  cursor: pointer;
-  transition: background 0.14s cubic-bezier(0.32, 0.72, 0, 1);
-}
-.row:hover {
-  background: var(--c-hover);
-}
-.gos {
-  flex: none;
-  font-size: 10.5px;
-  font-weight: 620;
-  font-variant-numeric: tabular-nums;
-  color: var(--c-soft);
-  background: var(--c-chip);
-  padding: 1px 7px;
-  border-radius: 20px;
-  cursor: help;
-}
-.mini {
-  flex: none;
-  padding: 3px 8px;
-  border-radius: 7px;
-  font-size: 10.5px;
-  font-weight: 600;
-}
-.mini.taslak {
-  background: var(--accent-tint);
-  color: var(--accent);
-}
-.mini.conflict {
-  background: var(--warn-bg);
-  color: var(--warn-text);
-}
-.mini.eks {
-  background: var(--badge-eksik-bg);
-  color: var(--badge-eksik-c);
-}
-</style>

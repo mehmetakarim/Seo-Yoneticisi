@@ -520,6 +520,7 @@ bl-table.comparison bl-table-cell {
   vertical-align: top;
   overflow-wrap: anywhere;
 }
+bl-table-row.sel bl-table-cell,
 bl-table-row.changed bl-table-cell {
   background-color: var(--bl-color-primary-contrast);
 }
@@ -541,3 +542,15 @@ bl-table .cell-end {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+
+/* Liste satırı metinleri (ListPanel satır içerikleri). */
+.lp-name { font: var(--bl-font-title-3-medium); color: var(--bl-color-neutral-darkest); overflow-wrap: anywhere; }
+.lp-sub { font: var(--bl-font-body-text-3); color: var(--bl-color-neutral-dark); overflow-wrap: anywhere; }
+.lp-badges { display: flex; flex-wrap: wrap; gap: var(--bl-size-3xs); margin-top: var(--bl-size-3xs); }
+.lp-stack { display: flex; flex-direction: column; align-items: flex-end; gap: var(--bl-size-3xs); }
+/* Rozet tonları: bl-badge renk değişkenleri uygulamanın durum renklerine bağlanır. */
+bl-badge.tone-eksik { --bl-badge-bg-color: var(--badge-eksik-bg); --bl-badge-color: var(--badge-eksik-c); }
+bl-badge.tone-hatali { --bl-badge-bg-color: var(--badge-hatali-bg); --bl-badge-color: var(--badge-hatali-c); }
+bl-badge.tone-bekliyor { --bl-badge-bg-color: var(--badge-bekliyor-bg); --bl-badge-color: var(--badge-bekliyor-c); }
+bl-badge.tone-uygun { --bl-badge-bg-color: var(--badge-uygun-bg); --bl-badge-color: var(--badge-uygun-c); }
+bl-badge.tone-tamamlandi { --bl-badge-bg-color: var(--badge-tamamlandi-bg); --bl-badge-color: var(--badge-tamamlandi-c); }
