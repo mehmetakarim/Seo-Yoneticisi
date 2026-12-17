@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import Icon from "../Icon.vue";
 import ModalShell from "../ModalShell.vue";
 
 const props = defineProps<{ action: "revise" | "trash"; number: string; busy: boolean }>();
@@ -27,7 +26,7 @@ function onKey(event: KeyboardEvent) {
     event.preventDefault();
     if (!props.busy) emit("close");
   } else if (event.key === "Tab") {
-    const buttons = [...(root.value?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
+    const buttons = [...(root.value?.querySelectorAll<HTMLElement>("button:not(:disabled), bl-button:not([disabled]):not([loading])") ?? [])];
     const focused = buttons.indexOf(document.activeElement as HTMLButtonElement);
     if (focused >= 0 && (event.shiftKey ? focused > 0 : focused < buttons.length - 1)) return;
     event.preventDefault();
@@ -48,11 +47,8 @@ function onKey(event: KeyboardEvent) {
           Teklif aktif listeden kaldırılır. Kalemleri ve gönderim geçmişiyle birlikte <strong>Silinenler</strong> bölümünden geri yükleyebilirsiniz.
         </p>
         <template #footer>
-          <button ref="cancel" class="secondary-action" type="button" :disabled="busy" @click="emit('close')">Vazgeç</button>
-          <button class="primary-action" :class="{ remove: action === 'trash', busy }" type="button" :disabled="busy" @click="emit('confirm')">
-            <Icon v-if="busy" name="loader" :size="15" class="spin" aria-hidden="true" />
-            {{ busy ? "İşleniyor…" : action === "revise" ? "Taslağa al ve düzenle" : "Teklifi sil" }}
-          </button>
+          <bl-button ref="cancel" variant="secondary" kind="neutral" :disabled="busy" @bl-click="emit('close')">Vazgeç</bl-button>
+          <bl-button :kind="action === 'trash' ? 'danger' : 'default'" :disabled="busy" @bl-click="emit('confirm')" :loading="busy">{{ busy ? "İşleniyor…" : action === "revise" ? "Taslağa al ve düzenle" : "Teklifi sil" }}</bl-button>
         </template>
       </ModalShell>
     </div>
@@ -61,5 +57,4 @@ function onKey(event: KeyboardEvent) {
 
 <style scoped>
 .lifecycle-copy { margin: 0; color: var(--c-mid); font-size: 13px; line-height: 1.6; }
-.remove { background: var(--badge-eksik-c); }
 </style>

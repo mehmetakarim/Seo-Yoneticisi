@@ -5,7 +5,7 @@ import Icon from "./Icon.vue";
 import ModalShell from "./ModalShell.vue";
 
 const props = defineProps<{ checking: boolean }>();
-const emailInput = ref<HTMLInputElement | null>(null);
+const emailInput = ref<HTMLElement | null>(null);
 const signingIn = ref(false);
 const error = ref("");
 const canSignIn = computed(() => !props.checking && !teamUser.value);
@@ -31,7 +31,8 @@ async function login(event: SubmitEvent) {
   signingIn.value = true;
   try {
     await connectTeam(email, password);
-    form.reset();
+    // bl-input, form.reset() ile temizlenmiyor; parola alanda kalmasın diye elle boşaltılır.
+    form.querySelectorAll<HTMLInputElement>("bl-input").forEach((field) => { field.value = ""; });
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : "Oturum açılamadı. Tekrar deneyin.";
   } finally {
@@ -57,19 +58,13 @@ async function login(event: SubmitEvent) {
       </p>
 
       <form v-else-if="canSignIn" class="welcome-form" @submit.prevent="login">
-        <label>
-          E-posta
-          <input ref="emailInput" name="email" type="email" autocomplete="username" required />
-        </label>
-        <label>
-          Parola
-          <input name="password" type="password" autocomplete="current-password" required />
-        </label>
+        <bl-input ref="emailInput" name="email" type="email" label="E-posta" label-fixed
+          autocomplete="username" required />
+        <bl-input name="password" type="password" label="Parola" label-fixed
+          autocomplete="current-password" required />
         <p v-if="error || teamSessionNotice" class="welcome-error" role="alert">{{ error || teamSessionNotice }}</p>
-        <button class="primary-action welcome-submit" :class="{ busy: signingIn }" :disabled="signingIn || teamSigningOut" type="submit">
-          <Icon v-if="signingIn" name="refresh" class="welcome-spinner" :size="15" />
-          {{ signingIn ? "Oturum açılıyor…" : "Oturum aç" }}
-        </button>
+        <bl-button class="welcome-submit" type="submit" size="large" :loading="signingIn"
+          loading-label="Oturum açılıyor…" :disabled="teamSigningOut">Oturum aç</bl-button>
       </form>
 
       <template v-else>
@@ -79,8 +74,8 @@ async function login(event: SubmitEvent) {
         </p>
         <p v-if="teamSessionNotice" class="welcome-error" role="alert">{{ teamSessionNotice }}</p>
         <div class="welcome-actions">
-          <button class="primary-action" type="button" :disabled="teamSigningOut" @click="teamConnectionRetry++">Tekrar dene</button>
-          <button class="secondary-action" type="button" :disabled="teamSigningOut" @click="disconnectTeam()">Oturumu kapat</button>
+          <bl-button :disabled="teamSigningOut" @bl-click="teamConnectionRetry++">Tekrar dene</bl-button>
+          <bl-button variant="secondary" kind="neutral" :disabled="teamSigningOut" @bl-click="disconnectTeam()">Oturumu kapat</bl-button>
         </div>
       </template>
     </ModalShell>
@@ -96,28 +91,9 @@ async function login(event: SubmitEvent) {
   display: grid;
   gap: 14px;
 }
-.welcome-form label {
-  display: grid;
-  gap: 6px;
-  color: var(--c-mid);
-  font-size: 13px;
-  font-weight: 550;
-}
-.welcome-form input {
-  width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 1px solid var(--c-border);
-  border-radius: 9px;
-  background: var(--c-input);
-  color: var(--c-text);
-}
-.welcome-form input:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
+.welcome-form bl-input { width: 100%; }
 .welcome-submit {
-  justify-content: center;
+  --bl-button-display: block;
   margin-top: 4px;
 }
 .welcome-status, .welcome-error {

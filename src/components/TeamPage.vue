@@ -165,25 +165,13 @@ watch([teamClient, activeUser, teamProject, teamReachable, teamAccessIssue, retr
             <strong>Profil fotoğrafı</strong>
             <span v-if="pendingAvatar !== undefined" class="profile-preview">{{ pendingAvatar === null ? "Fotoğraf kaldırılacak" : "Önizleme" }}</span>
             <div v-if="pendingAvatar !== undefined" class="profile-actions">
-              <button ref="avatarSave" class="primary-action" type="button" :disabled="avatarDisabled" @click="commitAvatar">
-                {{ teamAvatarSaving ? "Kaydediliyor…" : "Kaydet" }}
-              </button>
-              <button class="secondary-action" type="button" :disabled="teamAvatarSaving" @click="cancelAvatar">Vazgeç</button>
+              <bl-button ref="avatarSave" :disabled="avatarDisabled" @bl-click="commitAvatar">{{ teamAvatarSaving ? "Kaydediliyor…" : "Kaydet" }}</bl-button>
+              <bl-button variant="secondary" kind="neutral" :disabled="teamAvatarSaving" @bl-click="cancelAvatar">Vazgeç</bl-button>
             </div>
             <div v-else-if="teamAvatarAvailable" class="profile-actions">
               <input ref="avatarFile" type="file" :accept="teamAvatarAccept" hidden @change="stageAvatar" />
-              <button
-                ref="avatarTrigger"
-                class="secondary-action"
-                type="button"
-                :disabled="avatarDisabled"
-                :title="!teamAvatarOnline ? 'Fotoğrafı değiştirmek için bağlantı gerekli' : undefined"
-                @click="avatarFile?.click()"
-              >
-                <Icon :name="avatarPreparing ? 'loader' : 'image'" :class="{ spin: avatarPreparing }" :size="14" aria-hidden="true" />
-                {{ avatarPreparing ? "Fotoğraf hazırlanıyor…" : savedAvatar ? "Fotoğrafı değiştir" : "Fotoğraf seç" }}
-              </button>
-              <button v-if="savedAvatar" class="secondary-action" type="button" :disabled="avatarDisabled" @click="stageAvatarRemoval">Kaldır</button>
+              <bl-button ref="avatarTrigger" variant="secondary" kind="neutral" icon="image" :disabled="avatarDisabled" :title="!teamAvatarOnline ? 'Fotoğrafı değiştirmek için bağlantı gerekli' : undefined" @bl-click="avatarFile?.click()" :loading="avatarPreparing">{{ avatarPreparing ? "Fotoğraf hazırlanıyor…" : savedAvatar ? "Fotoğrafı değiştir" : "Fotoğraf seç" }}</bl-button>
+              <bl-button v-if="savedAvatar" variant="secondary" kind="neutral" :disabled="avatarDisabled" @bl-click="stageAvatarRemoval">Kaldır</bl-button>
             </div>
           </div>
         </div>
@@ -229,12 +217,8 @@ watch([teamClient, activeUser, teamProject, teamReachable, teamAccessIssue, retr
         </p>
 
         <template #actions>
-          <button v-if="error" class="secondary-action" type="button" :disabled="loading || teamSigningOut" @click="retry++">
-            <Icon name="refresh" :size="14" aria-hidden="true" /> Tekrar dene
-          </button>
-          <button class="secondary-action" type="button" :disabled="teamSigningOut" @click="disconnectTeam()">
-            {{ teamSigningOut ? "Oturum kapatılıyor…" : "Oturumu kapat" }}
-          </button>
+          <bl-button v-if="error" variant="secondary" kind="neutral" icon="change" :disabled="loading || teamSigningOut" @bl-click="retry++">Tekrar dene</bl-button>
+          <bl-button variant="secondary" kind="neutral" :disabled="teamSigningOut" @bl-click="disconnectTeam()">{{ teamSigningOut ? "Oturum kapatılıyor…" : "Oturumu kapat" }}</bl-button>
         </template>
       </SeoCard>
     </div>

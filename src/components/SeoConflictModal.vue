@@ -60,7 +60,7 @@ function onKeydown(event: KeyboardEvent) {
     return;
   }
   if (event.key !== "Tab") return;
-  const controls = [...(root.value?.querySelectorAll<HTMLElement>("button:not(:disabled), select:not(:disabled), summary") ?? [])];
+  const controls = [...(root.value?.querySelectorAll<HTMLElement>("button:not(:disabled), bl-button:not([disabled]):not([loading]), select:not(:disabled), summary") ?? [])];
   const focused = controls.indexOf(document.activeElement as HTMLElement);
   if (focused >= 0 && (event.shiftKey ? focused > 0 : focused < controls.length - 1)) return;
   event.preventDefault();
@@ -214,14 +214,9 @@ const remoteMessage = computed(() => {
 
         <template #footer>
           <div class="review-actions">
-            <button type="button" class="secondary-action" :disabled="applying" @click="close">Kapat</button>
-            <button v-if="!isHistory && !loading && (!review?.remote || error)" type="button" class="primary-action"
-              :disabled="applying" @click="refresh">Karşılaştırmayı yenile</button>
-            <button v-if="review?.remote && !error" type="button" class="primary-action" :disabled="applying"
-              :class="{ busy: applying }" @click="accept">
-              <Icon :name="applying ? 'loader' : 'check'" :size="15" :class="{ spin: applying }" aria-hidden="true" />
-              {{ applying ? "Doğrulanıyor…" : "Ortak sürümü kullan" }}
-            </button>
+            <bl-button variant="secondary" kind="neutral" :disabled="applying" @bl-click="close">Kapat</bl-button>
+            <bl-button v-if="!isHistory && !loading && (!review?.remote || error)" :disabled="applying" @bl-click="refresh">Karşılaştırmayı yenile</bl-button>
+            <bl-button v-if="review?.remote && !error" icon="check" :disabled="applying" @bl-click="accept" :loading="applying">{{ applying ? "Doğrulanıyor…" : "Ortak sürümü kullan" }}</bl-button>
           </div>
         </template>
       </ModalShell>

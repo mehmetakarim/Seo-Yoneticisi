@@ -290,29 +290,23 @@ function show(value: unknown) {
     </label>
   </div>
   <div v-if="skus.length" class="review-filters" aria-label="SEO kayıtlarını kaynağa göre filtrele">
-    <button v-for="filter in [
+    <bl-button v-for="filter in [
       { key: 'all', label: 'Tümü', count: skus.length },
       { key: 'both', label: 'İki kaynakta', count: sourceCounts.both },
       { key: 'local', label: 'Yalnız aktaran cihaz', count: sourceCounts.local },
       { key: 'backup', label: 'Yalnız yedek', count: sourceCounts.backup },
-    ] as const" :key="filter.key" class="secondary-action" :aria-pressed="sourceFilter === filter.key"
-      type="button" :disabled="saving" @click="sourceFilter = filter.key">
-      {{ filter.label }} <span>{{ filter.count }}</span>
-    </button>
+    ] as const" :key="filter.key" :variant="sourceFilter === filter.key ? 'primary' : 'secondary'" kind="neutral" size="small" :aria-pressed="sourceFilter === filter.key" :disabled="saving" @bl-click="sourceFilter = filter.key">{{ filter.label }} <span>{{ filter.count }}</span></bl-button>
   </div>
   <p v-if="loading" role="status" class="review-note"><Icon name="loader" :size="14" class="spin" aria-hidden="true" /> {{ detailLoading ? "Ürün taslakları karşılaştırılıyor…" : rowsLoading ? "Aktarımdaki ürünler yükleniyor…" : "Hazırlanan aktarımlar eşitleniyor…" }}</p>
   <p v-if="error" role="alert" class="review-note warning">{{ error }}</p>
-  <button v-if="error && !listLoaded && teamReachable !== false" class="secondary-action review-retry"
-    type="button" @click="retryList++">Yeniden dene</button>
+  <bl-button v-if="error && !listLoaded && teamReachable !== false" variant="secondary" kind="neutral" class="review-retry" @bl-click="retryList++">Yeniden dene</bl-button>
   <div v-if="listLoaded && !batches.length && !loading && !error" class="review-empty">
     <span class="review-empty-icon"><Icon name="database" :size="19" aria-hidden="true" /></span>
     <div>
       <strong>Hazırlanan aktarım yok</strong>
       <p>Diğer cihazın SQLite yedeğini seçip karşılaştırın. Supabase’te hazırladığınız kayıtlar burada görünür.</p>
     </div>
-    <button type="button" class="primary-action" @click="emit('choose')">
-      <Icon name="upload" :size="15" aria-hidden="true" /> SQLite yedeği seç
-    </button>
+    <bl-button icon="upload" @bl-click="emit('choose')">SQLite yedeği seç</bl-button>
   </div>
   <template v-if="detail">
     <div class="review-product">
@@ -322,8 +316,7 @@ function show(value: unknown) {
     <p v-if="!detail.active" class="review-note warning">Ürün etkin ortak katalogda bulunamadı. Kaynak kayıtları inceleme alanında duruyor.</p>
     <div class="review-tools">
       <label><input v-model="differencesOnly" type="checkbox" /> Yalnız farklı alanları göster</label>
-      <button v-if="selectedIndex >= 0 && selectedIndex < visibleSkus.length - 1" type="button"
-        class="secondary-action" :disabled="saving" @click="sku = visibleSkus[selectedIndex + 1]">Sonraki SKU</button>
+      <bl-button v-if="selectedIndex >= 0 && selectedIndex < visibleSkus.length - 1" variant="secondary" kind="neutral" :disabled="saving" @bl-click="sku = visibleSkus[selectedIndex + 1]">Sonraki SKU</bl-button>
     </div>
     <p v-if="!fields.length" class="review-note">Karşılaştırılan kayıtlarda alan farkı yok.</p>
     <div v-else class="review-table om-scroll">
@@ -353,10 +346,7 @@ function show(value: unknown) {
           <option v-if="detail.sources.backup" value="backup">{{ labels.backup }}</option>
         </select>
       </label>
-      <button type="button" class="primary-action" :class="{ busy: saving }"
-        :disabled="!choice || loading || saving || matchesCurrent || teamReachable === false" @click="applyDraft">
-        {{ saving ? "Uygulanıyor…" : "Ortak taslağa uygula" }}
-      </button>
+      <bl-button :disabled="!choice || loading || saving || matchesCurrent || teamReachable === false" @bl-click="applyDraft" :loading="saving">{{ saving ? "Uygulanıyor…" : "Ortak taslağa uygula" }}</bl-button>
     </div>
     <p v-if="matchesCurrent" class="review-note">Seçili kaynak güncel ortak taslakla aynı.</p>
     <p v-else-if="teamReachable === false" class="review-note warning">Uygulamak için Supabase bağlantısı gerekli.</p>
@@ -393,7 +383,7 @@ function show(value: unknown) {
 }
 .review-empty p { margin: 4px 0 0; color: var(--c-mid); line-height: 1.5; }
 .review-empty-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: var(--accent-tint); color: var(--accent); }
-.review-empty button { grid-column: 2; justify-self: start; }
+.review-empty :is(button, bl-button) { grid-column: 2; justify-self: start; }
 .review-retry { align-self: flex-start; }
 .review-product { display: grid; gap: 4px; font-size: 14px; }
 .review-product span { color: var(--c-soft); font-size: 12px; }
@@ -407,8 +397,6 @@ function show(value: unknown) {
 .warning { color: var(--warn-text); }
 .review-action { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; }
 .review-filters, .review-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.review-filters button, .review-tools button { height: 32px; }
-.review-filters button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-tint); }
 .review-filters span { font-variant-numeric: tabular-nums; }
 .review-tools { justify-content: space-between; font-size: 12px; color: var(--c-mid); }
 .review-tools label { display: inline-flex; align-items: center; gap: 5px; }

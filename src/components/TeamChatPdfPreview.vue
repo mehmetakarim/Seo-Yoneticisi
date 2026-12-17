@@ -2,7 +2,6 @@
 import { onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy, RenderTask } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
-import Icon from "./Icon.vue";
 
 const props = defineProps<{ blob: Blob }>();
 
@@ -123,25 +122,9 @@ watch([pdf, pageNumber, stageWidth, paper], async ([doc, number, width, mount], 
 <template>
   <section class="pdf-viewer" aria-label="PDF önizlemesi">
     <div v-if="pdf" class="pdf-controls" role="group" aria-label="PDF sayfaları">
-      <button
-        v-if="pdf.numPages > 1"
-        type="button"
-        class="secondary-action pdf-nav"
-        title="Önceki sayfa"
-        aria-label="Önceki sayfa"
-        :disabled="pageNumber <= 1"
-        @click="pageNumber--"
-      ><Icon name="arrowRight" class="pdf-prev" :size="15" /></button>
+      <bl-button v-if="pdf.numPages > 1" variant="secondary" kind="neutral" icon="arrow_left" class="pdf-nav" title="Önceki sayfa" label="Önceki sayfa" :disabled="pageNumber <= 1" @bl-click="pageNumber--"></bl-button>
       <span aria-live="polite">Sayfa {{ pageNumber }} / {{ pdf.numPages }}</span>
-      <button
-        v-if="pdf.numPages > 1"
-        type="button"
-        class="secondary-action pdf-nav"
-        title="Sonraki sayfa"
-        aria-label="Sonraki sayfa"
-        :disabled="pageNumber >= pdf.numPages"
-        @click="pageNumber++"
-      ><Icon name="arrowRight" :size="15" /></button>
+      <bl-button v-if="pdf.numPages > 1" variant="secondary" kind="neutral" icon="arrow_right" class="pdf-nav" title="Sonraki sayfa" label="Sonraki sayfa" :disabled="pageNumber >= pdf.numPages" @bl-click="pageNumber++"></bl-button>
     </div>
     <div ref="stage" class="pdf-stage" :tabindex="pageReady ? 0 : undefined" :aria-busy="!pageReady && !documentError && !pageError">
       <div v-show="pageReady" ref="paper" class="pdf-paper" role="img" :aria-label="`PDF sayfası ${pageNumber}`" />
@@ -172,9 +155,6 @@ watch([pdf, pageNumber, stageWidth, paper], async ([doc, number, width, mount], 
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-.pdf-nav { width: 30px; height: 30px; padding: 0; justify-content: center; }
-.pdf-nav:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.pdf-prev { transform: rotate(180deg); }
 .pdf-stage {
   position: relative;
   min-height: 0;

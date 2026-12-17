@@ -85,21 +85,9 @@ const changedCount = computed(() => rows.value.filter(changed).length);
     <div v-else-if="rows.length" class="empty">Seçilen alanlar mağazadaki değerlerle eşleşiyor.</div>
 
     <template #footer>
-      <button class="secondary-action" @click="store.closeIdeasoftPreview()">{{ changedCount ? "Vazgeç" : "Kapat" }}</button>
+      <bl-button variant="secondary" kind="neutral" @bl-click="store.closeIdeasoftPreview()">{{ changedCount ? "Vazgeç" : "Kapat" }}</bl-button>
       <div style="flex:1"></div>
-      <button
-        class="primary-action"
-        :class="{ busy: store.ideasoftBusy }"
-        :disabled="store.ideasoftBusy || !changedCount"
-        @click="store.confirmIdeasoftPush()"
-      >
-        <Icon
-          :name="store.ideasoftBusy ? 'loader' : 'upload'"
-          :size="15"
-          :class="{ spin: store.ideasoftBusy }"
-        />
-        {{ store.ideasoftBusy ? "Gönderiliyor…" : "Gönder" }}
-      </button>
+      <bl-button icon="upload" :disabled="store.ideasoftBusy || !changedCount" @bl-click="store.confirmIdeasoftPush()" :loading="store.ideasoftBusy">{{ store.ideasoftBusy ? "Gönderiliyor…" : "Gönder" }}</bl-button>
     </template>
   </ModalShell>
 </template>

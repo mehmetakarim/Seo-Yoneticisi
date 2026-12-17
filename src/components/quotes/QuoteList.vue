@@ -98,11 +98,7 @@ function deletionDate(value: string) {
           {{ acikTeklifler.length }} açık · {{ acikToplamlar }}
         </span>
       </div>
-      <button v-if="teamUser && teamQuoteCanEdit" class="secondary-action trash-toggle" type="button"
-        :disabled="store.quoteLifecycleBusy || teamQuoteSaving" @click="store.setQuoteTrashOpen(!trashOpen)">
-        <Icon :name="trashOpen ? 'fileEdit' : 'archive'" :size="14" aria-hidden="true" />
-        {{ trashOpen ? "Tekliflere dön" : "Silinenler" }}
-      </button>
+      <bl-button v-if="teamUser && teamQuoteCanEdit" variant="secondary" kind="neutral" size="small" :icon="trashOpen ? 'edit' : 'archive'" class="trash-toggle" :disabled="store.quoteLifecycleBusy || teamQuoteSaving" @bl-click="store.setQuoteTrashOpen(!trashOpen)">{{ trashOpen ? "Tekliflere dön" : "Silinenler" }}</bl-button>
       <button v-if="!trashOpen" class="eylem birincil" title="Yeni teklif" :disabled="!!teamUser && (!teamQuoteCanEdit || teamQuoteSaving || store.quoteLifecycleBusy)" @click="store.createQuote()">
         <Icon name="plus" :size="15" :stroke-width="2.4" />
       </button>
@@ -151,7 +147,7 @@ function deletionDate(value: string) {
         <p v-if="store.quotesBusy" class="trash-state" role="status"><Icon name="loader" :size="14" class="spin" aria-hidden="true" /> {{ store.quoteTrash.length ? "Silinen teklifler güncelleniyor…" : "Silinen teklifler yükleniyor…" }}</p>
         <div v-if="store.quoteTrashError" class="trash-state" role="alert">
           <p>{{ store.quoteTrashError }}</p>
-          <button class="secondary-action" type="button" :disabled="trashBusy" @click="store.loadQuotes()">Tekrar dene</button>
+          <bl-button variant="secondary" kind="neutral" :disabled="trashBusy" @bl-click="store.loadQuotes()">Tekrar dene</bl-button>
         </div>
         <ul v-if="store.quoteTrash.length" class="trash-list" aria-label="Silinen teklifler">
           <li v-for="quote in store.quoteTrash" :key="quote.id" class="trash-row">
@@ -159,8 +155,7 @@ function deletionDate(value: string) {
               <div class="row-name" :title="quote.no">{{ quote.no }}</div>
               <time class="row-sub" :datetime="quote.deleted_at">{{ deletionDate(quote.deleted_at) }}</time>
             </div>
-            <button class="secondary-action trash-restore" type="button" :aria-label="`${quote.no} teklifini geri yükle`"
-              :disabled="trashBusy" @click="store.restoreQuote(quote.id)">Geri yükle</button>
+            <bl-button variant="secondary" kind="neutral" size="small" class="trash-restore" :label="`${quote.no} teklifini geri yükle`" :disabled="trashBusy" @bl-click="store.restoreQuote(quote.id)">Geri yükle</bl-button>
           </li>
         </ul>
         <div v-else-if="!store.quotesBusy && !store.quoteTrashError" class="empty">Silinmiş teklif yok.</div>
@@ -243,7 +238,7 @@ function deletionDate(value: string) {
 .eylem:hover {
   opacity: 0.9;
 }
-.trash-toggle, .trash-restore { flex: none; padding: 7px 9px; font-size: 11.5px; }
+.trash-toggle, .trash-restore { flex: none; }
 .trash-list { padding: 0; margin: 0; list-style: none; }
 .trash-row { display: flex; gap: 8px; align-items: center; padding: 11px 14px; border-bottom: 1px solid var(--c-border); }
 .trash-state { margin: 0; padding: 14px; color: var(--c-mid); font-size: 12px; }

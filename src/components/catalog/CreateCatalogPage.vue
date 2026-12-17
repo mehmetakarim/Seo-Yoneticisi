@@ -4,7 +4,6 @@ import { api } from "../../api";
 import { TeamStorePageWriteUnconfirmed, writeTeamIdeasoftPage } from "../../teamIdeasoft";
 import { flushTeamStorePages, recordTeamStorePage, storePageWriteTarget, teamStorePageScope, teamStorePageWriteMode } from "../../teamStorePages";
 import type { NewStorePage, StorePageDetail } from "../../types";
-import Icon from "../Icon.vue";
 import ModalShell from "../ModalShell.vue";
 
 const props = defineProps<{ kind: string; title: string }>();
@@ -114,10 +113,7 @@ async function submit() {
           <p v-if="error" class="create-error" role="alert">{{ error }}</p>
         </form>
         <template #footer>
-          <button type="submit" form="catalog-create-form" class="primary-action" :disabled="busy || needsInventoryCheck">
-            <Icon :name="busy ? 'loader' : 'plus'" :size="15" :class="{ spin: busy }" />
-            {{ busy ? "Oluşturuluyor…" : draft.publish ? "Oluştur ve yayınla" : "Pasif kayıt oluştur" }}
-          </button>
+          <bl-button icon="plus" type="submit" form="catalog-create-form" :disabled="busy || needsInventoryCheck" :loading="busy">{{ busy ? "Oluşturuluyor…" : draft.publish ? "Oluştur ve yayınla" : "Pasif kayıt oluştur" }}</bl-button>
         </template>
       </ModalShell>
     </div>

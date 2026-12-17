@@ -71,9 +71,7 @@ const sayi = (n: number) => Math.round(n).toLocaleString("tr-TR");
 <template>
   <section class="list-panel">
     <div class="search-wrap">
-      <button ref="createButton" type="button" class="primary-action create" aria-haspopup="dialog" @click="emit('create')">
-        <Icon name="plus" :size="15" /> {{ props.createTitle }}
-      </button>
+      <bl-button ref="createButton" icon="plus" class="create" aria-haspopup="dialog" @bl-click="emit('create')">{{ props.createTitle }}</bl-button>
       <div class="search">
         <Icon name="search" :size="16" class="search-icon" />
         <input

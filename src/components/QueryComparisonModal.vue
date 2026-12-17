@@ -65,7 +65,7 @@ function handleKeydown(event: KeyboardEvent) {
     return;
   }
   if (event.key !== "Tab") return;
-  const controls = Array.from(modal.value?.querySelectorAll<HTMLElement>("button:not(:disabled), input, summary") ?? []);
+  const controls = Array.from(modal.value?.querySelectorAll<HTMLElement>("button:not(:disabled), bl-button:not([disabled]):not([loading]), input, summary") ?? []);
   const active = controls.indexOf(document.activeElement as HTMLElement);
   if (active >= 0 && (event.shiftKey ? active > 0 : active < controls.length - 1)) return;
   event.preventDefault();
@@ -129,10 +129,7 @@ const formatDay = (value: string) => dayLabel.format(new Date(`${value}T00:00:00
             :readonly="!!busy"
             @input="clearResult"
           />
-          <button type="submit" class="primary-action" :disabled="!!busy || !query.trim()" :class="{ busy: busy === 'compare' }">
-            <Icon :name="busy === 'compare' ? 'loader' : 'chartLine'" :size="15" :class="{ spin: busy === 'compare' }" aria-hidden="true" />
-            {{ busy === 'compare' ? "Ölçüm alınıyor…" : "Karşılaştır" }}
-          </button>
+          <bl-button icon="graphic" type="submit" :disabled="!!busy || !query.trim()" :loading="busy === 'compare'">{{ busy === 'compare' ? "Ölçüm alınıyor…" : "Karşılaştır" }}</bl-button>
         </form>
         <p v-if="queryError" class="query-note query-error" role="alert"><Icon name="alert" :size="15" aria-hidden="true" />{{ queryError }}</p>
         <div v-if="comparison" class="query-results" aria-live="polite">
@@ -150,10 +147,7 @@ const formatDay = (value: string) => dayLabel.format(new Date(`${value}T00:00:00
               <span v-if="comparison.daily.tracked" class="tracking-on">
                 <Icon name="check" :size="15" aria-hidden="true" /> Günlük takip açık
               </span>
-              <button v-if="comparison.daily.canTrack" ref="trackToggle" type="button" class="secondary-action" :disabled="!!busy" @click="compareQuery(!comparison.daily.tracked)">
-                <Icon v-if="busy === 'start' || busy === 'pause'" name="loader" :size="15" class="spin" aria-hidden="true" />
-                {{ busy === 'start' ? "Takibe alınıyor…" : busy === 'pause' ? "Takip durduruluyor…" : comparison.daily.tracked ? "Takibi durdur" : "Günlük takibe al" }}
-              </button>
+              <bl-button v-if="comparison.daily.canTrack" ref="trackToggle" variant="secondary" kind="neutral" :disabled="!!busy" @bl-click="compareQuery(!comparison.daily.tracked)" :loading="busy === 'start' || busy === 'pause'">{{ busy === 'start' ? "Takibe alınıyor…" : busy === 'pause' ? "Takip durduruluyor…" : comparison.daily.tracked ? "Takibi durdur" : "Günlük takibe al" }}</bl-button>
             </div>
           </div>
           <p v-if="!comparison.before || !comparison.after" class="query-note">

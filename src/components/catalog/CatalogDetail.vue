@@ -469,10 +469,7 @@ const yayinTarihi = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeS
             <span class="gonderildi">GSC takibi başladı · {{ yayinTarihi.format(new Date(veri.published_at)) }}</span>
           </template>
         </div>
-        <button v-if="veri.status === 0" type="button" class="primary-action publish-action"
-          :disabled="writing || hasDraftConflict || !!localDraft" @click="yayimOnayi = true">
-          <Icon name="upload" :size="15" /> Yayımla
-        </button>
+        <bl-button v-if="veri.status === 0" icon="upload" class="publish-action" :disabled="writing || hasDraftConflict || !!localDraft" @bl-click="yayimOnayi = true">Yayımla</bl-button>
       </div>
 
       <p v-if="!veri.team_draft_conflict && (veri.team_conflict || veri.team_pending)" class="sync-status" role="status">
@@ -483,12 +480,8 @@ const yayinTarihi = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeS
           <Icon name="alert" :size="14" aria-hidden="true" />
           {{ veri.team_draft_conflict ? "SEO taslağı eşitleme çakışması" : "Ortak SEO taslağı başka bir oturumda güncellendi" }}
         </p>
-        <button v-if="hasDraftConflict" ref="conflictButton" type="button" class="secondary-action"
-          :disabled="writing" aria-haspopup="dialog" @click="openConflictModal('review')">Sürümleri karşılaştır</button>
-        <button v-if="conflictHistory.length" ref="historyButton" type="button" class="secondary-action"
-          :disabled="writing" aria-haspopup="dialog" @click="openConflictModal('history')">
-          <Icon name="clock" :size="14" aria-hidden="true" /> Saklanan düzenlemeler
-        </button>
+        <bl-button v-if="hasDraftConflict" ref="conflictButton" variant="secondary" kind="neutral" :disabled="writing" aria-haspopup="dialog" @bl-click="openConflictModal('review')">Sürümleri karşılaştır</bl-button>
+        <bl-button v-if="conflictHistory.length" ref="historyButton" variant="secondary" kind="neutral" icon="clock" :disabled="writing" aria-haspopup="dialog" @bl-click="openConflictModal('history')">Saklanan düzenlemeler</bl-button>
       </div>
 
       <SeoCard icon="type" title="Sayfa SEO" :model="localDraft?.draft.draft_model ?? veri.draft_model" stack>
@@ -562,19 +555,13 @@ const yayinTarihi = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeS
       </p>
       <div v-if="localDraft" class="local-draft-note">
         <span role="status">Yerel taslak · Kaydettiğinizde ekiple eşitlenir</span>
-        <button type="button" class="secondary-action" :disabled="writing" @click="discardDraft">Taslağı sil</button>
+        <bl-button variant="secondary" kind="neutral" :disabled="writing" @bl-click="discardDraft">Taslağı sil</bl-button>
       </div>
 
       <template #actions>
-        <button class="primary-action" :disabled="writing || hasDraftConflict" @click="uret">
-          <Icon name="sparkles" :size="14" :class="{ spin: uretiliyor }" />
-          {{ uretiliyor ? "Üretiliyor…" : taslakVar ? "Yeniden üret" : "Taslak üret" }}
-        </button>
-        <button class="secondary-action" :disabled="(!kirli && !localDraft) || writing || hasDraftConflict" @click="kaydet">Taslağı kaydet</button>
-        <button class="secondary-action" :disabled="!taslakVar || writing || hasDraftConflict" @click="gonder">
-          <Icon name="upload" :size="14" />
-          {{ gonderiliyor ? "Gönderiliyor…" : "Mağazaya gönder" }}
-        </button>
+        <bl-button icon="ai" :disabled="writing || hasDraftConflict" @bl-click="uret" :loading="uretiliyor">{{ uretiliyor ? "Üretiliyor…" : taslakVar ? "Yeniden üret" : "Taslak üret" }}</bl-button>
+        <bl-button variant="secondary" kind="neutral" :disabled="(!kirli && !localDraft) || writing || hasDraftConflict" @bl-click="kaydet">Taslağı kaydet</bl-button>
+        <bl-button variant="secondary" kind="neutral" icon="upload" :disabled="!taslakVar || writing || hasDraftConflict" @bl-click="gonder">{{ gonderiliyor ? "Gönderiliyor…" : "Mağazaya gönder" }}</bl-button>
       </template>
       </SeoCard>
       <SeoConflictModal v-if="conflictModal" :name="conflictModal.page.name" :mode="conflictModal.mode" :history="conflictHistory"
@@ -592,11 +579,8 @@ const yayinTarihi = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeS
         >
           <p class="publish-note">Kayıt, IdeaSoft’taki mevcut içeriğiyle mağazada görünür olacak.</p>
           <template #footer>
-            <button type="button" class="secondary-action" :disabled="yayimlaniyor" @click="yayimOnayi = false">Vazgeç</button>
-            <button type="button" class="primary-action" :disabled="yayimlaniyor || hasDraftConflict || !!localDraft" @click="yayimla">
-              <Icon :name="yayimlaniyor ? 'loader' : 'upload'" :size="15" :class="{ spin: yayimlaniyor }" />
-              {{ yayimlaniyor ? "Yayımlanıyor…" : "Yayımla" }}
-            </button>
+            <bl-button variant="secondary" kind="neutral" :disabled="yayimlaniyor" @bl-click="yayimOnayi = false">Vazgeç</bl-button>
+            <bl-button icon="upload" :disabled="yayimlaniyor || hasDraftConflict || !!localDraft" @bl-click="yayimla" :loading="yayimlaniyor">{{ yayimlaniyor ? "Yayımlanıyor…" : "Yayımla" }}</bl-button>
           </template>
         </ModalShell>
       </Teleport>

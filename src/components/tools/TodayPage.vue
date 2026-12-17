@@ -95,9 +95,7 @@ const referenceLabel = (kind: string, reference: string) =>
     <div v-if="sync && (sync.pending || sync.conflicts.length)" class="queue-status" role="status">
       <Icon :name="sync.conflicts.length ? 'alert' : 'refresh'" :size="15" />
       <span v-if="sync.pending">{{ sync.pending }} iş kararı eşitleme bekliyor.</span>
-      <button v-if="sync.conflicts.length" class="secondary-action" type="button" @click="conflictsOpen = true">
-        {{ sync.conflicts.length }} çakışmayı incele
-      </button>
+      <bl-button v-if="sync.conflicts.length" variant="secondary" kind="neutral" @bl-click="conflictsOpen = true">{{ sync.conflicts.length }} çakışmayı incele</bl-button>
     </div>
     <div v-if="store.todayError" class="empty">
       <Icon name="alert" :size="24" />
@@ -328,8 +326,7 @@ const referenceLabel = (kind: string, reference: string) =>
           <strong>{{ referenceLabel(conflict.kind, conflict.reference) }}</strong>
           <span>{{ conflict.reason }}</span>
         </div>
-        <button class="secondary-action" type="button" :disabled="store.todayBusy"
-          @click="store.resolveTodayConflict(conflict.id)">Ortak kaydı kullan</button>
+        <bl-button variant="secondary" kind="neutral" :disabled="store.todayBusy" @bl-click="store.resolveTodayConflict(conflict.id)">Ortak kaydı kullan</bl-button>
       </div>
       <p v-if="!sync?.conflicts.length" class="mp">Bekleyen çakışma yok.</p>
     </ModalShell>

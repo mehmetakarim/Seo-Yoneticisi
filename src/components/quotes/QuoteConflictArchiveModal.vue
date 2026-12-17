@@ -36,7 +36,7 @@ function onKeydown(event: KeyboardEvent) {
     return;
   }
   if (event.key !== "Tab") return;
-  const controls = [...(root.value?.querySelectorAll<HTMLElement>("button:not(:disabled), select, summary") ?? [])];
+  const controls = [...(root.value?.querySelectorAll<HTMLElement>("button:not(:disabled), bl-button:not([disabled]):not([loading]), select, summary") ?? [])];
   const focused = controls.indexOf(document.activeElement as HTMLElement);
   if (focused >= 0 && (event.shiftKey ? focused > 0 : focused < controls.length - 1)) return;
   event.preventDefault();
@@ -74,7 +74,7 @@ function savedAt(value: string | null) {
         </template>
         <p v-else class="archive-date" role="status">Bu teklif için saklanan düzenleme yok.</p>
         <template #footer>
-          <button type="button" class="secondary-action" @click="emit('close')">Kapat</button>
+          <bl-button variant="secondary" kind="neutral" @bl-click="emit('close')">Kapat</bl-button>
         </template>
       </ModalShell>
     </div>

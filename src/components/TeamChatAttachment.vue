@@ -139,7 +139,7 @@ watch(previewOpen, (open, _previous, onCleanup) => {
       event.preventDefault();
       closePreview();
     } else if (event.key === "Tab") {
-      const controls = [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled), [tabindex="0"]')];
+      const controls = [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled), bl-button:not([disabled]):not([loading]), [tabindex="0"]')];
       const focused = controls.indexOf(document.activeElement as HTMLElement);
       if (focused >= 0 && (event.shiftKey ? focused > 0 : focused < controls.length - 1)) return;
       event.preventDefault();
@@ -230,7 +230,7 @@ async function saveAttachment() {
         </div>
         <div v-else-if="loadError" class="preview-state">
           <p role="status">{{ loadError }}</p>
-          <button class="secondary-action" type="button" @click="loadPreview">Tekrar dene</button>
+          <bl-button variant="secondary" kind="neutral" @bl-click="loadPreview">Tekrar dene</bl-button>
         </div>
         <template v-else-if="image">
           <p v-if="imageError" class="preview-state" role="status">Görsel görüntülenemedi.</p>
@@ -239,11 +239,8 @@ async function saveAttachment() {
         <TeamChatPdfPreview v-else-if="content" :blob="content" />
       </div>
       <template #footer>
-        <button class="secondary-action" type="button" :disabled="saving" @click="closePreview">Kapat</button>
-        <button ref="saveButton" class="primary-action save-file" type="button" :disabled="!content || saving" @click="saveAttachment">
-          <Icon :name="saving ? 'loader' : 'download'" :size="15" :class="{ spin: saving }" aria-hidden="true" />
-          {{ saving ? "Kaydediliyor…" : "İndir" }}
-        </button>
+        <bl-button variant="secondary" kind="neutral" :disabled="saving" @bl-click="closePreview">Kapat</bl-button>
+        <bl-button ref="saveButton" icon="download" class="save-file" :disabled="!content || saving" @bl-click="saveAttachment" :loading="saving">{{ saving ? "Kaydediliyor…" : "İndir" }}</bl-button>
         <span class="save-announcement" role="status">{{ saveNotice }}</span>
       </template>
     </ModalShell>

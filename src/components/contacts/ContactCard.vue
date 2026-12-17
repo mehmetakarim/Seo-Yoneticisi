@@ -132,7 +132,7 @@ async function loadContactHistory(id: string) {
   if (history && sharedContactId.value === id && teamContactSource() === source) contactHistory.value = history;
 }
 
-function showConflictModal(mode: "review" | "history", event: MouseEvent) {
+function showConflictModal(mode: "review" | "history", event: Event) {
   if (!sharedContactId.value || writing.value || teamAccessIssue.value) return;
   conflictTrigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
   conflictModal.value = mode;
@@ -340,14 +340,9 @@ const tarih = (s: string) => s.slice(0, 10).split("-").reverse().join(".");
     <div v-if="hasConflict || contactHistory.length" class="conflict-actions">
       <div v-if="hasConflict" class="contact-conflict">
         <p role="status">Kişi kaydında eşitleme çakışması var. Bu cihazdaki düzenlemeler eşitleme kuyruğunda.</p>
-        <button type="button" class="secondary-action" :disabled="writing" @click="showConflictModal('review', $event)">
-          Eşitleme çakışmasını incele
-        </button>
+        <bl-button variant="secondary" kind="neutral" :disabled="writing" @bl-click="showConflictModal('review', $event)">Eşitleme çakışmasını incele</bl-button>
       </div>
-      <button v-if="contactHistory.length" ref="historyButton" type="button" class="secondary-action" :disabled="writing"
-        @click="showConflictModal('history', $event)">
-        <Icon name="clock" :size="14" aria-hidden="true" /> Saklanan düzenlemeler
-      </button>
+      <bl-button v-if="contactHistory.length" ref="historyButton" variant="secondary" kind="neutral" icon="clock" :disabled="writing" @bl-click="showConflictModal('history', $event)">Saklanan düzenlemeler</bl-button>
     </div>
 
     <!-- ⚠️ Arşiv SİLME değil: geçmiş temaslar bir kayıt, kişi listeden çıksa da kalmalı. -->

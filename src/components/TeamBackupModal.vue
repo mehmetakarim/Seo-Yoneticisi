@@ -4,7 +4,6 @@ import { open as openFile } from "@tauri-apps/plugin-dialog";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { teamClient, teamSession, teamWorkspace } from "../teamConnection";
 import { useTeamTarget } from "../teamTarget";
-import Icon from "./Icon.vue";
 import ModalShell from "./ModalShell.vue";
 
 type Backup = {
@@ -146,8 +145,8 @@ async function transfer() {
             <input id="team-backup-source" v-model="sourceName" class="fx" maxlength="80" placeholder="Ör. Ofis bilgisayarı" :disabled="busy" @input="clearPreview" />
             <div class="source-picker">
               <span>{{ fileName }}</span>
-              <button class="secondary-action" type="button" :disabled="busy" @click="chooseFile">SQLite yedeği seç</button>
-              <button v-if="path" class="secondary-action" type="button" :disabled="busy" @click="path = null; clearPreview()">Yerel veritabanını kullan</button>
+              <bl-button variant="secondary" kind="neutral" :disabled="busy" @bl-click="chooseFile">SQLite yedeği seç</bl-button>
+              <bl-button v-if="path" variant="secondary" kind="neutral" :disabled="busy" @bl-click="path = null; clearPreview()">Yerel veritabanını kullan</bl-button>
             </div>
           </div>
           <p v-if="canImport && !result" class="backup-note">Müşteri, temas ve teklif verileri aktarılır. Ürün kataloğu, SEO verileri ve bağlantı anahtarları bu aktarıma dahil değildir.</p>
@@ -172,15 +171,10 @@ async function transfer() {
         </template>
         <p v-if="error" class="backup-error" role="alert">{{ error }}</p>
         <template #footer>
-          <button type="button" class="secondary-action" :disabled="busy" @click="emit('close')">{{ result ? "Kapat" : "Vazgeç" }}</button>
-          <button v-if="statusMessage && connected && !canImport" type="button" class="secondary-action" :disabled="checkingWorkspace || busy" @click="retry">Yeniden dene</button>
-          <button v-else-if="!connected && !statusMessage" type="button" class="primary-action" @click="emit('connect')">Ekip ekranına git</button>
-          <button v-else-if="canImport && !result" type="button" class="primary-action"
-            :disabled="busy || sourceName.trim().length < 3 || (!!preview && !preview.backup.contacts.length && !preview.backup.quotes.length)"
-            @click="preview ? transfer() : prepare()">
-            <Icon :name="busy ? 'loader' : 'upload'" :size="15" :class="{ spin: busy }" />
-            {{ busy ? "İşleniyor…" : preview ? "Aktarımı onayla" : "Önizle" }}
-          </button>
+          <bl-button variant="secondary" kind="neutral" :disabled="busy" @bl-click="emit('close')">{{ result ? "Kapat" : "Vazgeç" }}</bl-button>
+          <bl-button v-if="statusMessage && connected && !canImport" variant="secondary" kind="neutral" :disabled="checkingWorkspace || busy" @bl-click="retry">Yeniden dene</bl-button>
+          <bl-button v-else-if="!connected && !statusMessage" @bl-click="emit('connect')">Ekip ekranına git</bl-button>
+          <bl-button v-else-if="canImport && !result" icon="upload" :disabled="busy || sourceName.trim().length < 3 || (!!preview && !preview.backup.contacts.length && !preview.backup.quotes.length)" @bl-click="preview ? transfer() : prepare()" :loading="busy">{{ busy ? "İşleniyor…" : preview ? "Aktarımı onayla" : "Önizle" }}</bl-button>
         </template>
       </ModalShell>
     </div>

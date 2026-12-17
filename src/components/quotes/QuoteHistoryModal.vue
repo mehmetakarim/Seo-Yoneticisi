@@ -85,7 +85,7 @@ function onKeydown(event: KeyboardEvent) {
     return;
   }
   if (event.key !== "Tab") return;
-  const focusable = Array.from(surface.value?.querySelectorAll<HTMLElement>('button:not(:disabled), [tabindex="0"]') ?? []);
+  const focusable = Array.from(surface.value?.querySelectorAll<HTMLElement>('button:not(:disabled), bl-button:not([disabled]):not([loading]), [tabindex="0"]') ?? []);
   const index = focusable.indexOf(document.activeElement as HTMLElement);
   if (index >= 0 && (event.shiftKey ? index > 0 : index < focusable.length - 1)) return;
   event.preventDefault();
@@ -189,10 +189,8 @@ function price(value: number | null, currency: string) {
         </template>
 
         <template #footer>
-          <button type="button" class="secondary-action" @click="emit('close')">Kapat</button>
-          <button v-if="message || records?.cached" type="button" class="secondary-action" @click="refresh">
-            <Icon name="refresh" :size="14" aria-hidden="true" /> Yenile
-          </button>
+          <bl-button variant="secondary" kind="neutral" @bl-click="emit('close')">Kapat</bl-button>
+          <bl-button v-if="message || records?.cached" variant="secondary" kind="neutral" icon="change" @bl-click="refresh">Yenile</bl-button>
         </template>
       </ModalShell>
     </div>

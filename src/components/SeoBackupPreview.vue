@@ -164,19 +164,13 @@ function display(value: unknown) {
       </template>
       </template>
       <template #footer>
-        <button v-if="reviewing" class="secondary-action" type="button" :disabled="applying" @click="reviewing = false">Yedek karşılaştırmasına dön</button>
+        <bl-button v-if="reviewing" variant="secondary" kind="neutral" :disabled="applying" @bl-click="reviewing = false">Yedek karşılaştırmasına dön</bl-button>
         <template v-else>
-        <button class="secondary-action" type="button" :disabled="busy || uploading" @click="emit('close')">Kapat</button>
-        <button ref="chooseButton" :class="preview && canStage && (hasRecords || uploaded) ? 'secondary-action' : 'primary-action'" type="button" :disabled="busy || uploading" @click="compareBackup">
-          <Icon name="upload" :size="15" aria-hidden="true" />
-          {{ busy ? "Karşılaştırılıyor…" : preview ? "Başka yedek seç" : "SQLite yedeği seç" }}
-        </button>
-        <button v-if="hasRecords && canStage && !uploaded" class="primary-action" :class="{ busy: uploading }"
-          type="button" :disabled="busy || uploading" @click="stageBackup">
-          {{ uploading ? "Hazırlanıyor…" : "Supabase’te hazırla" }}
-        </button>
-        <button v-if="statusMessage && teamSession && !canStage" class="secondary-action" type="button" :disabled="busy || uploading || checking" @click="retry">Yeniden dene</button>
-        <button v-if="canStage" :class="uploaded ? 'primary-action' : 'secondary-action'" type="button" :disabled="busy || uploading" @click="reviewing = true">Hazırlananları incele</button>
+        <bl-button variant="secondary" kind="neutral" :disabled="busy || uploading" @bl-click="emit('close')">Kapat</bl-button>
+        <bl-button ref="chooseButton" :variant="preview && canStage && (hasRecords || uploaded) ? 'secondary' : 'primary'" :kind="preview && canStage && (hasRecords || uploaded) ? 'neutral' : 'default'" icon="upload" :disabled="busy || uploading" @bl-click="compareBackup">{{ busy ? "Karşılaştırılıyor…" : preview ? "Başka yedek seç" : "SQLite yedeği seç" }}</bl-button>
+        <bl-button v-if="hasRecords && canStage && !uploaded" :disabled="busy || uploading" @bl-click="stageBackup" :loading="uploading">{{ uploading ? "Hazırlanıyor…" : "Supabase’te hazırla" }}</bl-button>
+        <bl-button v-if="statusMessage && teamSession && !canStage" variant="secondary" kind="neutral" :disabled="busy || uploading || checking" @bl-click="retry">Yeniden dene</bl-button>
+        <bl-button v-if="canStage" :variant="uploaded ? 'primary' : 'secondary'" :kind="uploaded ? 'default' : 'neutral'" :disabled="busy || uploading" @bl-click="reviewing = true">Hazırlananları incele</bl-button>
         </template>
       </template>
     </ModalShell>

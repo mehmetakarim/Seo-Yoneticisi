@@ -49,7 +49,7 @@ function onKeydown(event: KeyboardEvent) {
     event.preventDefault();
     close();
   } else if (event.key === "Tab") {
-    const controls = [...(root.value?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), summary, [tabindex="0"]') ?? [])];
+    const controls = [...(root.value?.querySelectorAll<HTMLElement>('button:not(:disabled), bl-button:not([disabled]):not([loading]), input:not(:disabled), summary, [tabindex="0"]') ?? [])];
     const focused = controls.indexOf(document.activeElement as HTMLElement);
     if (focused >= 0 && (event.shiftKey ? focused > 0 : focused < controls.length - 1)) return;
     event.preventDefault();
@@ -152,16 +152,10 @@ const remoteMessages = {
         </template>
         <template #footer>
           <div class="review-actions">
-            <button type="button" class="secondary-action" :disabled="!!applying" @click="close">Kapat</button>
-            <button v-if="!loading && (!review?.remote || error)" type="button" class="primary-action" :disabled="!!applying" @click="refresh">Karşılaştırmayı yenile</button>
-            <button v-if="review?.remote && !error" type="button" :class="canReapply ? 'secondary-action' : 'primary-action'"
-              :disabled="!!applying" @click="apply('shared')">
-              {{ applying === 'shared' ? "Ortak sürüm doğrulanıyor…" : "Ortak sürümü kullan" }}
-            </button>
-            <button v-if="canReapply" type="button" class="primary-action"
-              :disabled="!!applying || !selected.length" @click="apply('local')">
-              {{ applying === 'local' ? "Yerel alanlar uygulanıyor…" : "Yerel alanları uygula" }}
-            </button>
+            <bl-button variant="secondary" kind="neutral" :disabled="!!applying" @bl-click="close">Kapat</bl-button>
+            <bl-button v-if="!loading && (!review?.remote || error)" :disabled="!!applying" @bl-click="refresh">Karşılaştırmayı yenile</bl-button>
+            <bl-button v-if="review?.remote && !error" :variant="canReapply ? 'secondary' : 'primary'" :kind="canReapply ? 'neutral' : 'default'" :disabled="!!applying" @bl-click="apply('shared')">{{ applying === 'shared' ? "Ortak sürüm doğrulanıyor…" : "Ortak sürümü kullan" }}</bl-button>
+            <bl-button v-if="canReapply" :disabled="!!applying || !selected.length" @bl-click="apply('local')">{{ applying === 'local' ? "Yerel alanlar uygulanıyor…" : "Yerel alanları uygula" }}</bl-button>
           </div>
         </template>
       </ModalShell>

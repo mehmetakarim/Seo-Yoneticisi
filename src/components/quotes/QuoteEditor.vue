@@ -591,9 +591,7 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
 
     <div v-if="conflict" class="quote-conflict">
       <p class="hint" role="status">Bu teklifin cihazdaki değişiklikleri ortak sürümle çakıştı.</p>
-      <button ref="conflictTrigger" class="secondary-action" type="button" aria-haspopup="dialog" @click="openConflict">
-        Çakışmayı incele
-      </button>
+      <bl-button ref="conflictTrigger" variant="secondary" kind="neutral" aria-haspopup="dialog" @bl-click="openConflict">Çakışmayı incele</bl-button>
     </div>
     <p v-if="kirli && !locked" class="hint kirli-not">
       <Icon name="info" :size="13" />

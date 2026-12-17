@@ -568,10 +568,7 @@ defineExpose({ productShareTarget, sendProductToConversation });
                 {{ messages.length ? "Mesajlar güncelleniyor…" : "Konuşma geçmişi yükleniyor…" }}
               </div>
               <div v-if="availability === 'online' && (hasOlder || loadingOlder)" class="history-row">
-                <button ref="historyButton" class="secondary-action" type="button" :disabled="loadingOlder" @click="showOlder">
-                  <Icon :name="loadingOlder ? 'loader' : 'clock'" :size="14" :class="{ spin: loadingOlder }" aria-hidden="true" />
-                  {{ loadingOlder ? "Yükleniyor…" : "Önceki mesajları yükle" }}
-                </button>
+                <bl-button ref="historyButton" variant="secondary" kind="neutral" icon="clock" :disabled="loadingOlder" @bl-click="showOlder" :loading="loadingOlder">{{ loadingOlder ? "Yükleniyor…" : "Önceki mesajları yükle" }}</bl-button>
               </div>
               <div v-if="!loadingMessages && !messages.length && !visibleError && availability === 'online'" class="empty-state">
                 <span class="icon-badge"><Icon name="message" :size="19" /></span>
@@ -607,7 +604,7 @@ defineExpose({ productShareTarget, sendProductToConversation });
             </section>
 
             <div v-if="newMessage" class="jump-row">
-              <button type="button" class="secondary-action" @click="scrollToLatest">Yeni mesajlara git</button>
+              <bl-button variant="secondary" kind="neutral" @bl-click="scrollToLatest">Yeni mesajlara git</bl-button>
             </div>
 
             <form class="composer" @submit.prevent="submit">
@@ -967,7 +964,7 @@ html[data-theme="dark"] .status-select { color-scheme: dark; }
 }
 .pending-files li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pending-files .icon-action { width: 25px; height: 25px; }
-.secondary-action, .send-action {
+.send-action {
   min-height: 33px;
   display: inline-flex;
   align-items: center;
@@ -982,10 +979,9 @@ html[data-theme="dark"] .status-select { color-scheme: dark; }
   font-weight: 590;
   cursor: pointer;
 }
-.secondary-action:hover:not(:disabled) { background: var(--c-hover); color: var(--c-text); }
 .send-action { min-height: 35px; padding: 0 13px; border-color: transparent; background: var(--accent); color: #fff; }
 .send-action:hover:not(:disabled) { filter: brightness(1.06); }
-.secondary-action:disabled, .send-action:disabled { opacity: 0.6; cursor: default; }
+.send-action:disabled { opacity: 0.6; cursor: default; }
 .screen-reader-only {
   position: absolute;
   width: 1px;
