@@ -119,6 +119,8 @@ function pickFilter(event: Event, key: string) {
     <div v-if="items.length > pageSize" class="lp-pager">
       <bl-pagination .currentPage="page" .totalItems="items.length" .itemsPerPage="pageSize" @bl-change="onPage" />
     </div>
+
+    <slot name="footer" />
   </section>
 </template>
 

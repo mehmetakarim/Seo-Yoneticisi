@@ -91,17 +91,17 @@ function tarihMetni(c: { next_step_at: string | null }) {
          gerektirirdi. Kanal tek değerli (sütun), etiket çoklu (tablo). -->
     <template #filters>
       <bl-select v-if="teamUser" class="contact-select" size="small" :value="customerType || ALL"
-        label="Müşteri türü" @bl-select="customerType = picked($event) as typeof customerType">
+        title="Müşteri türü" @bl-select="customerType = picked($event) as typeof customerType">
         <bl-select-option :value="ALL">Tüm müşteri türleri</bl-select-option>
         <bl-select-option v-for="(label, kind) in customerTypes" :key="kind" :value="kind">{{ label }}</bl-select-option>
       </bl-select>
-      <bl-select class="contact-select" size="small" :value="store.contactChannel || ALL" label="Kanal"
+      <bl-select class="contact-select" size="small" :value="store.contactChannel || ALL" title="Kanal"
         @bl-select="store.contactChannel = picked($event); store.loadContacts()">
         <bl-select-option :value="ALL">Kanal: hepsi</bl-select-option>
         <bl-select-option v-for="k in KANALLAR" :key="k" :value="k">{{ k }}</bl-select-option>
       </bl-select>
       <bl-select v-if="store.contactTags.length" class="contact-select" size="small" :value="store.contactTag || ALL"
-        label="Etiket" @bl-select="store.contactTag = picked($event); store.loadContacts()">
+        title="Etiket" @bl-select="store.contactTag = picked($event); store.loadContacts()">
         <bl-select-option :value="ALL">Etiket: hepsi</bl-select-option>
         <bl-select-option v-for="t in store.contactTags" :key="t" :value="t">{{ t }}</bl-select-option>
       </bl-select>
