@@ -95,9 +95,7 @@ watch(
               <div class="h-sub">Gerçek verilerle hedef kelimeni seç</div>
             </div>
           </div>
-          <button class="close" title="Kapat (Esc)" @click="emit('close')">
-            <Icon name="x" :size="16" :stroke-width="2.2" />
-          </button>
+          <bl-button variant="tertiary" kind="neutral" icon="close" title="Kapat (Esc)" @bl-click="emit('close')"></bl-button>
         </header>
 
         <div class="body">
@@ -137,13 +135,7 @@ watch(
                       <Icon name="eye" :size="11" /> {{ Math.round(q.impressions) }}
                     </span>
                     <span class="c-pos" title="Ortalama sıra">#{{ q.position.toFixed(1) }}</span>
-                    <button
-                      class="pick"
-                      :class="{ active: keyword.trim().toLowerCase() === q.query.toLowerCase() }"
-                      @click="pick(q.query)"
-                    >
-                      {{ keyword.trim().toLowerCase() === q.query.toLowerCase() ? "Seçili ✓" : "Hedef yap" }}
-                    </button>
+                    <bl-button :variant="keyword.trim().toLowerCase() === q.query.toLowerCase() ? 'primary' : 'secondary'" kind="neutral" size="small" @bl-click="pick(q.query)">{{ keyword.trim().toLowerCase() === q.query.toLowerCase() ? "Seçili ✓" : "Hedef yap" }}</bl-button>
                   </div>
                 </li>
               </ul>
@@ -188,13 +180,7 @@ watch(
                   >
                     {{ c.difficulty }}
                   </span>
-                  <button
-                    class="pick"
-                    :class="{ active: keyword.trim().toLowerCase() === c.keyword.toLowerCase() }"
-                    @click="pick(c.keyword)"
-                  >
-                    {{ keyword.trim().toLowerCase() === c.keyword.toLowerCase() ? "Seçili ✓" : "Hedef yap" }}
-                  </button>
+                  <bl-button :variant="keyword.trim().toLowerCase() === c.keyword.toLowerCase() ? 'primary' : 'secondary'" kind="neutral" size="small" @bl-click="pick(c.keyword)">{{ keyword.trim().toLowerCase() === c.keyword.toLowerCase() ? "Seçili ✓" : "Hedef yap" }}</bl-button>
                 </div>
               </li>
             </ul>
@@ -309,22 +295,6 @@ watch(
   font-size: 11.5px;
   color: var(--c-soft);
   margin-top: 1px;
-}
-.close {
-  width: 30px;
-  height: 30px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--c-soft);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.close:hover {
-  background: var(--c-hover);
-  color: var(--c-text);
 }
 .body {
   padding: 16px;
@@ -500,27 +470,6 @@ watch(
   padding: 2px 6px;
   border-radius: 6px;
   font-variant-numeric: tabular-nums;
-}
-.pick {
-  flex: none;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--c-border);
-  border-radius: 7px;
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 11.5px;
-  font-weight: 580;
-  cursor: pointer;
-}
-.pick:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.pick.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
 }
 .trend-chips {
   display: flex;

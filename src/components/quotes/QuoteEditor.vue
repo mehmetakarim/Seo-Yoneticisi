@@ -583,8 +583,8 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
         <b>{{ takipOnerisi.ad }}</b> için {{ takipOnerisi.tarih }} tarihine takip koyulsun mu?
         O gün Bugün listenizde çıkar.
       </span>
-      <button class="t-evet" @click="takipKur">Koy</button>
-      <button class="t-hayir" @click="takipOnerisi = null">Gerek yok</button>
+      <bl-button size="small" @bl-click="takipKur">Koy</bl-button>
+      <bl-button variant="secondary" kind="neutral" size="small" @bl-click="takipOnerisi = null">Gerek yok</bl-button>
     </div>
 
     <!-- Kaybetme nedeni: raporlanabilmesi fazın bitiş şartı, o yüzden kapatmadan önce isteniyor. -->
@@ -827,24 +827,6 @@ h2 {
 }
 .takip span {
   flex: 1;
-}
-.t-evet,
-.t-hayir {
-  flex: none;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: 7px;
-  font-size: 12px;
-  font-weight: 560;
-  cursor: pointer;
-  border: 1px solid var(--accent);
-  background: var(--accent);
-  color: #fff;
-}
-.t-hayir {
-  background: transparent;
-  border-color: var(--c-border);
-  color: var(--c-mid);
 }
 .kirli-not {
   margin-bottom: 12px;

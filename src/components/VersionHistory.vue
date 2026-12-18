@@ -54,7 +54,7 @@ const fmtDate = (s: string) => s.replace("T", " ").slice(0, 16);
         <span class="hist-at">{{ fmtDate(v.at) }}</span>
         <span class="hist-meta">{{ v.summary }}</span>
         <span v-if="v.model" class="hist-model">{{ shortModel(v.model) }}</span>
-        <button class="hist-btn" @click="emit('restore', i)">Geri yükle</button>
+        <bl-button variant="secondary" kind="neutral" size="small" @bl-click="emit('restore', i)">Geri yükle</bl-button>
       </div>
   </div>
 </template>
@@ -109,21 +109,5 @@ const fmtDate = (s: string) => s.replace("T", " ").slice(0, 16);
   font-size: 10.5px;
   color: var(--c-faint);
   font-variant-numeric: tabular-nums;
-}
-.hist-btn {
-  flex: none;
-  height: 26px;
-  padding: 0 10px;
-  border: 1px solid var(--c-border);
-  border-radius: 7px;
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 11.5px;
-  font-weight: 560;
-  cursor: pointer;
-}
-.hist-btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
 }
 </style>

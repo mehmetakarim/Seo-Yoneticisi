@@ -152,16 +152,7 @@ async function copy(field: string, text: string) {
 
     <template #actions>
       <bl-button icon="ai" :disabled="locked" @bl-click="store.generateMeta()" :loading="store.generating">{{ store.generating ? "Üretiliyor…" : "Gemini ile Üret" }}</bl-button>
-        <button
-          v-if="store.productIdeasoftAvailable"
-          class="is-push"
-          :disabled="locked"
-          title="Bu kartın içeriğini IdeaSoft’a gönder"
-          @click="store.openIdeasoftPreview(['meta'])"
-        >
-          <Icon name="upload" :size="14" />
-          IdeaSoft'a Gönder
-        </button>
+        <bl-button v-if="store.productIdeasoftAvailable" variant="secondary" kind="neutral" icon="upload" :disabled="locked" title="Bu kartın içeriğini IdeaSoft’a gönder" @bl-click="store.openIdeasoftPreview(['meta'])">IdeaSoft'a Gönder</bl-button>
       <div style="flex:1"></div>
       <bl-button :variant="metaDone ? 'primary' : 'secondary'" kind="success" icon="check_fill" :disabled="locked || !canComplete" :title="!canComplete ? 'Önce IdeaSoft’a gönderin' : undefined" @bl-click="emit('toggleDone')">{{ metaDone ? "Meta tamamlandı ✓" : "Meta'yı Tamamlandı işaretle" }}</bl-button>
     </template>
@@ -268,27 +259,5 @@ async function copy(field: string, text: string) {
 .hint {
   font-size: 11px;
   color: var(--c-faint);
-}
-.is-push {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 38px;
-  padding: 0 14px;
-  border: 1px solid var(--c-border);
-  border-radius: 9px;
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 12.5px;
-  font-weight: 560;
-  cursor: pointer;
-}
-.is-push:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.is-push:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 </style>

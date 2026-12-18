@@ -54,7 +54,7 @@ function onKeydown(event: KeyboardEvent) {
     return;
   }
   if (event.key !== "Tab") return;
-  const controls = [...(root.value?.querySelectorAll<HTMLElement>('button:not(:disabled), bl-button:not([disabled]):not([loading]), select:not(:disabled), [tabindex="0"]') ?? [])];
+  const controls = [...(root.value?.querySelectorAll<HTMLElement>('button:not(:disabled), bl-button:not([disabled]):not([loading]), bl-select:not([disabled]), bl-input:not([disabled]), bl-textarea:not([disabled]), bl-checkbox:not([disabled]), select:not(:disabled), [tabindex="0"]') ?? [])];
   const focused = controls.indexOf(document.activeElement as HTMLElement);
   if (focused >= 0 && (event.shiftKey ? focused > 0 : focused < controls.length - 1)) return;
   event.preventDefault();
@@ -183,9 +183,9 @@ const remoteMessage = computed(() => {
 
         <label v-if="isHistory && history.length > 1" class="history-select">
           Saklama tarihi
-          <select v-model.number="selectedArchive" class="fx">
-            <option v-for="(entry, index) in history" :key="index" :value="index">{{ date(entry.saved_at, true) }}</option>
-          </select>
+          <bl-select :value="selectedArchive" @bl-select="selectedArchive = $event.detail?.value ?? selectedArchive">
+            <bl-select-option v-for="(entry, index) in history" :key="index" :value="index">{{ date(entry.saved_at, true) }}</bl-select-option>
+          </bl-select>
         </label>
         <p v-else-if="isHistory && archived" class="review-state">Saklama tarihi · {{ date(archived.saved_at, true) }}</p>
 

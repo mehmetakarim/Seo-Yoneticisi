@@ -84,13 +84,8 @@ function uzunluk(f: { old: string; new: string }) {
         Bu ürünün feed verisi onayınızdan sonra değişti (<b>{{ changed }}</b>).
         Üretilmiş içerik ürünü artık doğru anlatmıyor olabilir.
       </span>
-      <button class="feed-warn-btn" @click="toggle">
-        {{ open ? "Gizle" : "Neler değişti?" }}
-      </button>
-      <button type="button" class="feed-warn-btn" :disabled="store.productDraftBusy || store.ideasoftBusy || !!store.ideasoftPreview"
-        @click="store.dismissFeedChange()">
-        İçerik hâlâ doğru
-      </button>
+      <bl-button variant="secondary" kind="neutral" size="small" @bl-click="toggle">{{ open ? "Gizle" : "Neler değişti?" }}</bl-button>
+      <bl-button variant="secondary" kind="neutral" size="small" :disabled="store.productDraftBusy || store.ideasoftBusy || !!store.ideasoftPreview" @bl-click="store.dismissFeedChange()">İçerik hâlâ doğru</bl-button>
     </div>
 
     <div v-if="open" class="diff">
@@ -192,25 +187,6 @@ function uzunluk(f: { old: string; new: string }) {
 }
 /* Eylem "yeniden üret" DEĞİL: değişikliği görmek üretimi zorunlu kılmıyor. Üretmek isteyen
    aşağıdaki kartlardan yapar; buradaki iki iş bakmak ve bayrağı düşürmek. */
-.feed-warn-btn {
-  flex: none;
-  padding: 4px 10px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--warn-text);
-  background: transparent;
-  border: 1px solid var(--warn-border);
-  border-radius: 7px;
-  cursor: pointer;
-  transition: background 0.18s cubic-bezier(0.32, 0.72, 0, 1);
-}
-.feed-warn-btn:hover {
-  background: var(--warn-border);
-}
-.feed-warn-btn:disabled {
-  opacity: .55;
-  cursor: default;
-}
 .diff {
   margin-top: 8px;
   padding: 12px 14px;

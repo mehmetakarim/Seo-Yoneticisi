@@ -73,9 +73,7 @@ const neden = computed(() => {
     <template #footer>
       <bl-button variant="secondary" kind="neutral" @bl-click="store.sessionSummary = null">Kapat</bl-button>
       <div style="flex: 1"></div>
-      <button class="ana" @click="store.sessionSummary = null; store.startSession()">
-        Yeni seans
-      </button>
+      <bl-button @bl-click="store.sessionSummary = null; store.startSession()">Yeni seans</bl-button>
     </template>
   </ModalShell>
 </template>
@@ -127,20 +125,5 @@ const neden = computed(() => {
   font-size: 11.5px;
   line-height: 1.55;
   color: var(--c-faint);
-}
-.ana {
-  height: 38px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 9px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 590;
-  cursor: pointer;
-  font-family: inherit;
-}
-.ana:hover {
-  filter: brightness(1.06);
 }
 </style>

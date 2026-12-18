@@ -494,10 +494,7 @@ onUnmounted(() => {
                 <span class="ptext">{{ store.counts.tamamlandi }}/{{ store.allRows.length }} tamamlandı</span>
               </div>
             </div>
-            <button type="button" class="sync" :disabled="store.syncing" :aria-busy="store.syncing" @click="store.sync()">
-              <Icon name="refresh" :size="16" :class="{ spin: store.syncing }" aria-hidden="true" />
-              <span>{{ catalogSyncLabel }}</span>
-            </button>
+            <bl-button icon="change" :disabled="store.syncing" :aria-busy="store.syncing" @bl-click="store.sync()" :loading="store.syncing"><span>{{ catalogSyncLabel }}</span></bl-button>
             <span class="screen-reader-only" role="status" aria-atomic="true">{{ store.syncing ? catalogSyncLabel : "" }}</span>
           </template>
           <button
@@ -703,31 +700,6 @@ onUnmounted(() => {
   color: var(--c-faint);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-.sync {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 18px;
-  border: none;
-  border-radius: 9px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 13.5px;
-  font-weight: 590;
-  cursor: pointer;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
-}
-.sync:hover {
-  filter: brightness(1.06);
-}
-.sync:active {
-  transform: scale(0.98);
-}
-.sync:disabled {
-  cursor: default;
-  opacity: 0.8;
 }
 .spin {
   animation: spin 0.8s linear infinite;

@@ -65,7 +65,7 @@ function handleKeydown(event: KeyboardEvent) {
     return;
   }
   if (event.key !== "Tab") return;
-  const controls = Array.from(modal.value?.querySelectorAll<HTMLElement>("button:not(:disabled), bl-button:not([disabled]):not([loading]), input, summary") ?? []);
+  const controls = Array.from(modal.value?.querySelectorAll<HTMLElement>("button:not(:disabled), bl-button:not([disabled]):not([loading]), bl-select:not([disabled]), bl-input:not([disabled]), bl-textarea:not([disabled]), bl-checkbox:not([disabled]), input, summary") ?? []);
   const active = controls.indexOf(document.activeElement as HTMLElement);
   if (active >= 0 && (event.shiftKey ? active > 0 : active < controls.length - 1)) return;
   event.preventDefault();

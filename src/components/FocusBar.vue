@@ -84,12 +84,8 @@ async function ertele() {
       <span v-if="isSuresi" class="gecen">{{ isSuresi }}</span>
 
       <div class="eylem">
-        <button class="ac" @click="store.openQueueItem(it.page, it.focus_id)">
-          <Icon name="external" :size="12" /> Aç
-        </button>
-        <button class="ok" :disabled="!canSet || store.sessionBusy" @click="store.resolveSessionItem('done')">
-          <Icon name="check" :size="12" :stroke-width="2.6" /> Bitti
-        </button>
+        <bl-button size="small" icon="external_link" @bl-click="store.openQueueItem(it.page, it.focus_id)">Aç</bl-button>
+        <bl-button variant="secondary" kind="neutral" size="small" icon="check" :disabled="!canSet || store.sessionBusy" @bl-click="store.resolveSessionItem('done')">Bitti</bl-button>
         <!-- ⚠️ "Atla" YALNIZCA bu seans için: iş kuyrukta kalır, kalıcı karar yazılmaz.
              Kalıcı kararlar (Gizle / Bugünlük ertele) Bugün ekranında ve burada erteleme. -->
         <bl-button variant="secondary" kind="neutral" :disabled="store.sessionBusy" data-tip="Bu seansta atla — iş kuyrukta kalır" @bl-click="store.resolveSessionItem('skipped')">Atla</bl-button>
@@ -187,32 +183,6 @@ async function ertele() {
   align-items: center;
   gap: 6px;
   flex: none;
-}
-.ac,
-.ok {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 26px;
-  padding: 0 10px;
-  border: none;
-  border-radius: 7px;
-  font-size: 11.5px;
-  font-weight: 580;
-  cursor: pointer;
-  font-family: inherit;
-}
-.ac {
-  background: var(--accent);
-  color: #fff;
-}
-.ok {
-  background: var(--badge-uygun-bg);
-  color: var(--badge-uygun-c);
-}
-.ac:hover,
-.ok:hover {
-  filter: brightness(0.97);
 }
 .sag {
   display: flex;

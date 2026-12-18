@@ -139,7 +139,7 @@ watch(previewOpen, (open, _previous, onCleanup) => {
       event.preventDefault();
       closePreview();
     } else if (event.key === "Tab") {
-      const controls = [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled), bl-button:not([disabled]):not([loading]), [tabindex="0"]')];
+      const controls = [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled), bl-button:not([disabled]):not([loading]), bl-select:not([disabled]), bl-input:not([disabled]), bl-textarea:not([disabled]), bl-checkbox:not([disabled]), [tabindex="0"]')];
       const focused = controls.indexOf(document.activeElement as HTMLElement);
       if (focused >= 0 && (event.shiftKey ? focused > 0 : focused < controls.length - 1)) return;
       event.preventDefault();

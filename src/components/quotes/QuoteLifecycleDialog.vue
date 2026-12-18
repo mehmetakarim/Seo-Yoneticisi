@@ -26,7 +26,7 @@ function onKey(event: KeyboardEvent) {
     event.preventDefault();
     if (!props.busy) emit("close");
   } else if (event.key === "Tab") {
-    const buttons = [...(root.value?.querySelectorAll<HTMLElement>("button:not(:disabled), bl-button:not([disabled]):not([loading])") ?? [])];
+    const buttons = [...(root.value?.querySelectorAll<HTMLElement>("button:not(:disabled), bl-button:not([disabled]):not([loading]), bl-select:not([disabled]), bl-input:not([disabled]), bl-textarea:not([disabled]), bl-checkbox:not([disabled])") ?? [])];
     const focused = buttons.indexOf(document.activeElement as HTMLButtonElement);
     if (focused >= 0 && (event.shiftKey ? focused > 0 : focused < buttons.length - 1)) return;
     event.preventDefault();

@@ -85,7 +85,7 @@ function onKeydown(event: KeyboardEvent) {
     return;
   }
   if (event.key !== "Tab") return;
-  const focusable = Array.from(surface.value?.querySelectorAll<HTMLElement>('button:not(:disabled), bl-button:not([disabled]):not([loading]), [tabindex="0"]') ?? []);
+  const focusable = Array.from(surface.value?.querySelectorAll<HTMLElement>('button:not(:disabled), bl-button:not([disabled]):not([loading]), bl-select:not([disabled]), bl-input:not([disabled]), bl-textarea:not([disabled]), bl-checkbox:not([disabled]), [tabindex="0"]') ?? []);
   const index = focusable.indexOf(document.activeElement as HTMLElement);
   if (index >= 0 && (event.shiftKey ? index > 0 : index < focusable.length - 1)) return;
   event.preventDefault();

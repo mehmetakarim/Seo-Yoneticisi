@@ -273,20 +273,20 @@ function show(value: unknown) {
 <template>
   <div v-if="batches.length" class="review-controls">
     <label>Hazırlanan aktarım
-      <select v-model="batch" class="fx" :disabled="saving">
-        <option v-for="item in batches" :key="item.id" :value="item.id">
+      <bl-select :value="batch" :disabled="saving" @bl-select="batch = $event.detail?.value ?? batch">
+        <bl-select-option v-for="item in batches" :key="item.id" :value="item.id">
           {{ new Date(item.created_at).toLocaleString("tr-TR") }} · {{ item.id.slice(0, 8) }}
-        </option>
-      </select>
+        </bl-select-option>
+      </bl-select>
     </label>
     <label v-if="batch">SKU filtrele
       <bl-input :value="search" placeholder="Ürün kodu" :disabled="saving" @bl-input="search = $event.detail" />
     </label>
     <label v-if="batch">Ürün
-      <select v-model="sku" class="fx" :disabled="saving || !visibleSkus.length">
-        <option value="">{{ search && !visibleSkus.length ? "Eşleşen SKU yok" : "Ürün seçin" }}</option>
-        <option v-for="code in visibleSkus" :key="code" :value="code">{{ code }}</option>
-      </select>
+      <bl-select :value="sku || '__none'" :disabled="saving || !visibleSkus.length" @bl-select="sku = $event.detail?.value === '__none' ? '' : $event.detail?.value">
+        <bl-select-option value="__none">{{ search && !visibleSkus.length ? "Eşleşen SKU yok" : "Ürün seçin" }}</bl-select-option>
+        <bl-select-option v-for="code in visibleSkus" :key="code" :value="code">{{ code }}</bl-select-option>
+      </bl-select>
     </label>
   </div>
   <div v-if="skus.length" class="review-filters" aria-label="SEO kayıtlarını kaynağa göre filtrele">
@@ -340,11 +340,11 @@ function show(value: unknown) {
     <p v-if="savedRevision !== null" role="status" class="review-note">Ortak taslak v{{ savedRevision }} kaydedildi.</p>
     <div v-if="detail.active && savedRevision === null" class="review-action">
       <label>Uygulanacak kaynak
-        <select v-model="choice" class="fx" :disabled="saving">
-          <option :value="null">Kaynak seçin</option>
-          <option v-if="detail.sources.local" value="local">{{ labels.local }}</option>
-          <option v-if="detail.sources.backup" value="backup">{{ labels.backup }}</option>
-        </select>
+        <bl-select :value="choice ?? '__none'" :disabled="saving" @bl-select="choice = $event.detail?.value === '__none' ? null : $event.detail?.value">
+          <bl-select-option value="__none">Kaynak seçin</bl-select-option>
+          <bl-select-option v-if="detail.sources.local" value="local">{{ labels.local }}</bl-select-option>
+          <bl-select-option v-if="detail.sources.backup" value="backup">{{ labels.backup }}</bl-select-option>
+        </bl-select>
       </label>
       <bl-button :disabled="!choice || loading || saving || matchesCurrent || teamReachable === false" @bl-click="applyDraft" :loading="saving">{{ saving ? "Uygulanıyor…" : "Ortak taslağa uygula" }}</bl-button>
     </div>

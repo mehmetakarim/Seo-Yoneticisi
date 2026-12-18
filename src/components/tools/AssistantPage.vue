@@ -170,9 +170,7 @@ watch(
       >
         geçmiş sohbetler ({{ store.chatSessions.length }})
       </a>
-      <button v-if="store.chat.length" class="clear" :disabled="store.chatBusy" @click="store.newChat()">
-        Yeni sohbet
-      </button>
+      <bl-button v-if="store.chat.length" variant="secondary" kind="neutral" size="small" :disabled="store.chatBusy" @bl-click="store.newChat()">Yeni sohbet</bl-button>
     </div>
 
     <!-- Geçmiş listesi: kart geçmişindeki `hist-line` deseninin aynısı — açılır, yer kaplamaz. -->
@@ -219,9 +217,7 @@ watch(
       <template #footer>
         <bl-button variant="secondary" kind="neutral" @bl-click="cancelDelete()">Vazgeç</bl-button>
         <div style="flex: 1"></div>
-        <button class="danger-btn" @click="doDelete()">
-          <Icon name="x" :size="14" :stroke-width="2.4" /> Sil
-        </button>
+        <bl-button kind="danger" icon="close" @bl-click="doDelete()">Sil</bl-button>
       </template>
     </ModalShell>
 
@@ -325,10 +321,7 @@ watch(
         @keydown.meta.enter.prevent="send()"
         @keydown.ctrl.enter.prevent="send()"
       ></textarea>
-      <button class="send" :disabled="!draft.trim() || store.chatBusy || !hasReport" @click="send()">
-        <Icon :name="store.chatBusy ? 'loader' : 'sparkles'" :size="15" :class="{ spin: store.chatBusy }" />
-        {{ store.chatBusy ? "Yanıtlanıyor…" : "Sor" }}
-      </button>
+      <bl-button icon="ai" :disabled="!draft.trim() || store.chatBusy || !hasReport" @bl-click="send()" :loading="store.chatBusy">{{ store.chatBusy ? "Yanıtlanıyor…" : "Sor" }}</bl-button>
     </div>
     </div>
   </div>
@@ -362,19 +355,6 @@ watch(
   color: var(--c-soft);
   font-size: 10.5px;
   font-weight: 600;
-}
-.clear {
-  border: none;
-  background: transparent;
-  color: var(--accent);
-  font-size: 11.5px;
-  font-weight: 560;
-  cursor: pointer;
-  font-family: inherit;
-}
-.clear:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 /* Geçmiş sohbet listesi */
@@ -446,24 +426,6 @@ watch(
 }
 .link.danger {
   color: var(--badge-eksik-c);
-}
-.danger-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 38px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 9px;
-  background: var(--badge-eksik-c);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 590;
-  cursor: pointer;
-  font-family: inherit;
-}
-.danger-btn:hover {
-  filter: brightness(1.06);
 }
 
 .thread {
@@ -711,29 +673,6 @@ watch(
 }
 .input:disabled {
   opacity: 0.55;
-}
-.send {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 10px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 590;
-  cursor: pointer;
-  font-family: inherit;
-}
-.send:hover:not(:disabled) {
-  filter: brightness(1.06);
-}
-.send:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 .link {
   color: var(--accent);

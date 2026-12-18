@@ -181,16 +181,7 @@ function genDetails() {
       <div class="gen-wrap" :data-tip="genTip">
         <bl-button icon="ai" :disabled="locked || !imageGateOk" @bl-click="genDetails" :loading="store.generatingDetails">{{ store.generatingDetails ? "Üretiliyor…" : "Açıklamayı Üret" }}</bl-button>
       </div>
-      <button
-        v-if="store.productIdeasoftAvailable"
-        class="is-push"
-        :disabled="locked || !hasContent"
-        title="Bu kartın içeriğini IdeaSoft’a gönder"
-        @click="store.openIdeasoftPreview(['details'])"
-      >
-        <Icon name="upload" :size="14" />
-        IdeaSoft'a Gönder
-      </button>
+      <bl-button v-if="store.productIdeasoftAvailable" variant="secondary" kind="neutral" icon="upload" :disabled="locked || !hasContent" title="Bu kartın içeriğini IdeaSoft’a gönder" @bl-click="store.openIdeasoftPreview(['details'])">IdeaSoft'a Gönder</bl-button>
       <div style="flex:1"></div>
       <bl-button :variant="detailsDone ? 'primary' : 'secondary'" kind="success" icon="check_fill" :disabled="locked || !canComplete" :title="!canComplete ? 'Önce IdeaSoft’a gönderin' : undefined" @bl-click="store.toggleDetailsDone()">{{ detailsDone ? "Açıklama tamamlandı ✓" : "Açıklamayı Tamamlandı işaretle" }}</bl-button>
     </template>
@@ -323,28 +314,6 @@ function genDetails() {
   display: inline-flex;
 }
 /* MetaSeoCard'daki birincil buton ile birebir aynı ölçüler. */
-.is-push {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 38px;
-  padding: 0 14px;
-  border: 1px solid var(--c-border);
-  border-radius: 9px;
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 12.5px;
-  font-weight: 560;
-  cursor: pointer;
-}
-.is-push:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.is-push:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
 .preview {
   position: relative;
 }

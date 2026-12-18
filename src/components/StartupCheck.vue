@@ -48,9 +48,7 @@ function bitti(sorunsuz: boolean) {
         <Icon :name="temiz ? 'badgeCheck' : 'refresh'" :size="15"
               :style="{ color: temiz ? 'var(--green)' : 'var(--accent)' }" />
         <span>{{ temiz ? "Her şey güncel" : "Bakım kontrolü" }}</span>
-        <button class="kapat" title="Kapat" @click="acik = false">
-          <Icon name="x" :size="14" />
-        </button>
+        <bl-button variant="tertiary" kind="neutral" size="small" icon="close" title="Kapat" @bl-click="acik = false"></bl-button>
       </div>
       <HealthPanel compact @done="bitti" />
     </div>
@@ -80,15 +78,6 @@ function bitti(sorunsuz: boolean) {
   font-weight: 600;
   color: var(--c-mid);
   margin-bottom: 10px;
-}
-.kapat {
-  margin-left: auto;
-  background: none;
-  border: 0;
-  color: var(--c-faint);
-  cursor: pointer;
-  padding: 2px;
-  display: inline-flex;
 }
 .hp-fade-enter-active,
 .hp-fade-leave-active {

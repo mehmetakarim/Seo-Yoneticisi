@@ -1023,10 +1023,10 @@ async function restoreBackup() {
                     </div>
                   </div>
                   <div class="m-ekle">
-                    <select v-model="z.secim" class="fx inp" :aria-label="z.baslik + ' için model seç'">
-                      <option value="">{{ modeller.length ? "Model seç…" : "Önce modelleri getirin" }}</option>
-                      <option v-for="m in modeller.filter((model) => !z.liste.includes(model))" :key="m" :value="m">{{ m }}</option>
-                    </select>
+                    <bl-select :value="z.secim || '__none'" :title="z.baslik + ' için model seç'" @bl-select="z.secim = $event.detail?.value === '__none' ? '' : $event.detail?.value">
+                      <bl-select-option value="__none">{{ modeller.length ? "Model seç…" : "Önce modelleri getirin" }}</bl-select-option>
+                      <bl-select-option v-for="m in modeller.filter((model) => !z.liste.includes(model))" :key="m" :value="m">{{ m }}</bl-select-option>
+                    </bl-select>
                     <bl-button variant="secondary" kind="neutral" :disabled="!z.secim" @bl-click="ekle(z)">Ekle</bl-button>
                     <bl-button variant="secondary" kind="neutral" @bl-click="varsayilana(z)">Varsayılana dön</bl-button>
                   </div>
@@ -1179,10 +1179,10 @@ async function restoreBackup() {
                   <span class="settings-row-icon"><Icon name="download" :size="17" /></span>
                   <div class="settings-row-text"><strong>Yedek al</strong><span>Son yedek · {{ lastBackup() }}</span></div>
                   <form class="row-actions" @submit.prevent="doExport(backupFormat)">
-                    <select v-model="backupFormat" class="inp fx format-select" aria-label="Yedek dosyası türü">
-                      <option value="db">SQLite (.db)</option>
-                      <option value="json">JSON (.json)</option>
-                    </select>
+                    <bl-select :value="backupFormat" class="format-select" title="Yedek dosyası türü" @bl-select="backupFormat = $event.detail?.value ?? backupFormat">
+                      <bl-select-option value="db">SQLite (.db)</bl-select-option>
+                      <bl-select-option value="json">JSON (.json)</bl-select-option>
+                    </bl-select>
                     <bl-button type="submit">Dışa aktar</bl-button>
                   </form>
                 </div>
@@ -1273,9 +1273,7 @@ async function restoreBackup() {
               <div class="icon-badge"><Icon name="search" :size="15" /></div>
               Search Console'a nasıl bağlanırım?
             </div>
-            <button class="close" title="Kapat" @click="showGuide = false">
-              <Icon name="x" :size="16" :stroke-width="2.2" />
-            </button>
+            <bl-button variant="tertiary" kind="neutral" icon="close" title="Kapat" @bl-click="showGuide = false"></bl-button>
           </header>
           <div class="guide-body">
             <p class="guide-intro">Tek seferlik kurulum. Zaten bir service-account'un varsa 5. adıma geç.</p>
@@ -1285,9 +1283,7 @@ async function restoreBackup() {
                 <div class="step-main">
                   <div class="step-t">{{ step.t }}</div>
                   <div class="step-s">{{ step.s }}</div>
-                  <button v-if="step.url" class="step-link" @click="openGuideLink(step.url)">
-                    <Icon name="external" :size="12" /> {{ step.urlLabel }}
-                  </button>
+                  <bl-button v-if="step.url" variant="tertiary" size="small" icon="external_link" @bl-click="openGuideLink(step.url)">{{ step.urlLabel }}</bl-button>
                 </div>
               </li>
             </ol>
@@ -1781,22 +1777,6 @@ textarea.inp { display: block; height: auto; min-height: 60px; resize: vertical;
   height: 28px;
   border-radius: 8px;
 }
-.close {
-  width: 30px;
-  height: 30px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--c-soft);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.close:hover {
-  background: var(--c-hover);
-  color: var(--c-text);
-}
 .guide-body {
   padding: 18px;
 }
@@ -1843,24 +1823,6 @@ textarea.inp { display: block; height: auto; min-height: 60px; resize: vertical;
   color: var(--c-soft);
   margin-top: 3px;
   line-height: 1.5;
-}
-.step-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: 7px;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--c-border);
-  border-radius: 7px;
-  background: var(--c-input);
-  color: var(--accent);
-  font-size: 11.5px;
-  font-weight: 560;
-  cursor: pointer;
-}
-.step-link:hover {
-  border-color: var(--accent);
 }
 /* Gerçek uyarı kutusu — arka plan/kenarlık artık global `.warn`dan geliyor,
    burada yalnızca geometri farkı kalıyor. */

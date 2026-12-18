@@ -36,7 +36,7 @@ function onKeydown(event: KeyboardEvent) {
     return;
   }
   if (event.key !== "Tab") return;
-  const controls = [...(root.value?.querySelectorAll<HTMLElement>("button:not(:disabled), bl-button:not([disabled]):not([loading]), select, summary") ?? [])];
+  const controls = [...(root.value?.querySelectorAll<HTMLElement>("button:not(:disabled), bl-button:not([disabled]):not([loading]), bl-select:not([disabled]), bl-input:not([disabled]), bl-textarea:not([disabled]), bl-checkbox:not([disabled]), select, summary") ?? [])];
   const focused = controls.indexOf(document.activeElement as HTMLElement);
   if (focused >= 0 && (event.shiftKey ? focused > 0 : focused < controls.length - 1)) return;
   event.preventDefault();
@@ -58,12 +58,12 @@ function savedAt(value: string | null) {
         <p class="archive-info"><Icon name="archive" :size="14" aria-hidden="true" /> Bu taslaklar bu cihazda saklanıyor.</p>
         <label v-if="entries.length > 1" class="archive-picker">
           Saklanan düzenleme
-          <select v-model="selectedId" class="fx">
-            <option v-for="(entry, index) in entries" :key="entry.id" :value="entry.id">
+          <bl-select :value="selectedId" @bl-select="selectedId = $event.detail?.value ?? selectedId">
+            <bl-select-option v-for="(entry, index) in entries" :key="entry.id" :value="entry.id">
               {{ savedAt(entry.saved_at) || `Düzenleme ${entries.length - index} · Tarih kaydı yok` }}
               <template v-if="entry.local.revision != null"> · Sürüm {{ entry.local.revision }}</template>
-            </option>
-          </select>
+            </bl-select-option>
+          </bl-select>
         </label>
         <template v-if="selected">
           <p v-if="entries.length === 1" class="archive-date">

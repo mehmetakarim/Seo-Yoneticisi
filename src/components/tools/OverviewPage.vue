@@ -108,7 +108,7 @@ function openGscSettings() {
 
       <div v-if="store.opportunityError" class="overview-error" role="alert">
         <Icon name="alert" :size="16" aria-hidden="true" /><span>{{ store.opportunityError }}</span>
-        <button v-if="!teamMode" type="button" class="overview-action" @click="openGscSettings">Search Console ayarları</button>
+        <bl-button v-if="!teamMode" variant="secondary" kind="neutral" @bl-click="openGscSettings">Search Console ayarları</bl-button>
       </div>
 
       <div v-if="!report" class="overview-empty">
@@ -173,10 +173,7 @@ function openGscSettings() {
               <p class="metric-detail">{{ number.format(outcome.snapshots) }} ölçüm dönemi · ilk kayıt {{ outcome.oldest_window }}</p>
             </template>
             <p v-else class="metric-detail">İşlem öncesi ve sonrasını karşılaştırmak için Search Console geçmişini getir.</p>
-            <button v-if="!outcome?.snapshots || teamMode" type="button" class="overview-action history-action" :disabled="store.seedBusy" @click="store.seedMetricHistory()">
-              <Icon :name="store.seedBusy ? 'loader' : 'clock'" :size="14" :class="{ spin: store.seedBusy }" aria-hidden="true" />
-              {{ store.seedBusy ? "Geçmiş getiriliyor…" : outcome?.snapshots ? "Geçmişi tamamla" : "Geçmişi getir" }}
-            </button>
+            <bl-button v-if="!outcome?.snapshots || teamMode" variant="secondary" kind="neutral" icon="clock" class="history-action" :disabled="store.seedBusy" @bl-click="store.seedMetricHistory()" :loading="store.seedBusy">{{ store.seedBusy ? "Geçmiş getiriliyor…" : outcome?.snapshots ? "Geçmişi tamamla" : "Geçmişi getir" }}</bl-button>
           </div>
         </section>
       </div>
@@ -191,13 +188,6 @@ function openGscSettings() {
 .overview-heading h2 { margin: 0; font-size: 25px; letter-spacing: -0.024em; line-height: 1.2; font-weight: 660; }
 .analysis-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-top: 9px; font-size: 12px; color: var(--c-mid); }
 .analysis-meta span { display: inline-flex; align-items: center; gap: 5px; }
-.overview-action {
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 35px; padding: 7px 12px;
-  border: 1px solid var(--c-border); border-radius: 8px; background: var(--c-input); color: var(--c-text);
-  font-size: 12.5px; font-weight: 610; cursor: pointer;
-}
-.overview-action:hover:not(:disabled) { background: var(--c-hover); }
-.overview-action:disabled { opacity: .5; cursor: wait; }
 .seo-overview button:focus-visible { outline: 2px solid var(--badge-bekliyor-c); outline-offset: 2px; }
 .overview-card { min-width: 0; border: 1px solid var(--c-border); border-radius: 12px; background: var(--c-card); }
 .overview-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 13px 16px; border-bottom: 1px solid var(--c-border-soft); }

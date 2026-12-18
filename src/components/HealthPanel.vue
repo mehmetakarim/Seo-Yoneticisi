@@ -161,15 +161,7 @@ function actionLabel(action: string) {
       <Icon :name="TON[c.state].ikon" :size="14" :style="{ color: TON[c.state].renk }" />
       <span class="ad">{{ c.label }}</span>
       <span class="det">{{ c.detail }}</span>
-      <button
-        v-if="c.action"
-        class="eyl"
-        :disabled="!!calisan"
-        @click="calistir(c)"
-      >
-        <Icon v-if="calisan === c.key" name="refresh" :size="12" class="spin" />
-        {{ calisan === c.key ? "…" : actionLabel(c.action) }}
-      </button>
+      <bl-button v-if="c.action" variant="secondary" kind="neutral" size="small" :disabled="!!calisan" :loading="calisan === c.key" @bl-click="calistir(c)">{{ calisan === c.key ? "…" : actionLabel(c.action) }}</bl-button>
     </div>
 
     <div v-if="checking" class="sat bekle">
@@ -215,23 +207,6 @@ function actionLabel(action: string) {
   color: var(--c-faint);
   font-size: 11.5px;
   text-align: right;
-}
-.eyl {
-  height: 25px;
-  padding: 0 10px;
-  border-radius: 7px;
-  border: 1px solid var(--c-border);
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 11.5px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.eyl:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 .bekle .ad {
   font-weight: 400;

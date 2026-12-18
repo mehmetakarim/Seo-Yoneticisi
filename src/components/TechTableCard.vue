@@ -235,9 +235,7 @@ function removeRow(gi: number, ri: number) {
               spellcheck="false"
               @blur="edit(gi, ri, 'value', $event)"
             >{{ r.value }}</div>
-            <button class="del" title="Satırı sil" :disabled="locked" @click="removeRow(gi, ri)">
-              <Icon name="x" :size="12" :stroke-width="2.4" />
-            </button>
+            <bl-button variant="tertiary" kind="danger" size="small" icon="close" title="Satırı sil" :disabled="locked" @bl-click="removeRow(gi, ri)"></bl-button>
           </div>
         </div>
       </div>
@@ -273,16 +271,7 @@ function removeRow(gi: number, ri: number) {
 
     <template #actions>
       <bl-button icon="ai" :disabled="locked || !source.trim()" @bl-click="structure" :loading="store.techStructuring">{{ store.techStructuring ? "Yapılandırılıyor…" : hasSpecs ? "Yeniden Yapılandır" : "Yapılandır" }}</bl-button>
-        <button
-          v-if="store.productIdeasoftAvailable"
-          class="is-push"
-          :disabled="locked || !hasSpecs"
-          title="Bu kartın içeriğini IdeaSoft’a gönder"
-          @click="sendToIdeasoft"
-        >
-          <Icon name="upload" :size="14" />
-          IdeaSoft'a Gönder
-        </button>
+        <bl-button v-if="store.productIdeasoftAvailable" variant="secondary" kind="neutral" icon="upload" :disabled="locked || !hasSpecs" title="Bu kartın içeriğini IdeaSoft’a gönder" @bl-click="sendToIdeasoft">IdeaSoft'a Gönder</bl-button>
       <div style="flex:1"></div>
       <bl-button :variant="techDone ? 'primary' : 'secondary'" kind="success" icon="check_fill" :disabled="locked || !canComplete" :title="!canComplete ? 'Önce IdeaSoft’a gönderin' : undefined" @bl-click="toggleDone">{{ techDone ? "Tablo tamamlandı ✓" : "Tabloyu Tamamlandı işaretle" }}</bl-button>
     </template>
@@ -382,26 +371,8 @@ function removeRow(gi: number, ri: number) {
   color: var(--c-text);
   font-variant-numeric: tabular-nums;
 }
-.del {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--c-faint);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-}
 .row:hover .del {
   opacity: 1;
-}
-.del:hover {
-  background: var(--badge-eksik-bg);
-  color: var(--red);
 }
 .meta-line {
   display: flex;
@@ -444,27 +415,5 @@ function removeRow(gi: number, ri: number) {
 }
 .ghost:hover {
   background: var(--c-hover);
-}
-.is-push {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 38px;
-  padding: 0 14px;
-  border: 1px solid var(--c-border);
-  border-radius: 9px;
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 12.5px;
-  font-weight: 560;
-  cursor: pointer;
-}
-.is-push:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.is-push:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 </style>

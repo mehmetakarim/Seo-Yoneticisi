@@ -398,9 +398,7 @@ function toggleCustomerType(kind: keyof typeof customerTypes, checked: boolean) 
         <div class="et-satir">
           <span v-for="t in store.contact.tags" :key="t" class="chip on">
             {{ t }}
-            <button class="et-x" :disabled="editBlocked" :aria-label="`${t} etiketini kaldır`" @click="etiketCikar(t)">
-              <Icon name="x" :size="11" :stroke-width="2.6" />
-            </button>
+            <bl-button variant="tertiary" kind="neutral" size="small" icon="close" :disabled="editBlocked" :label="`${t} etiketini kaldır`" @bl-click="etiketCikar(t)"></bl-button>
           </span>
           <bl-input :value="yeniEtiket" class="et-giris" placeholder="Etiket ekle…" @keyup.enter="etiketEkle(yeniEtiket)" @bl-input="yeniEtiket = $event.detail" />
         </div>
@@ -418,9 +416,7 @@ function toggleCustomerType(kind: keyof typeof customerTypes, checked: boolean) 
         <div v-for="p in store.contactProducts" :key="p.sku" class="urun-sat">
           <Icon name="box" :size="13" :stroke-width="1.9" />
           <span class="urun-ad">{{ p.name === p.sku ? bagliUrunAdlari.get(p.sku) ?? p.sku : p.name }}</span>
-          <button class="et-x" :disabled="editBlocked" :aria-label="`${bagliUrunAdlari.get(p.sku) ?? p.name} bağlantısını kaldır`" @click="urunBaginiKaldir(p.sku)">
-            <Icon name="x" :size="11" :stroke-width="2.6" />
-          </button>
+          <bl-button variant="tertiary" kind="neutral" size="small" icon="close" :disabled="editBlocked" :label="`${bagliUrunAdlari.get(p.sku) ?? p.name} bağlantısını kaldır`" @bl-click="urunBaginiKaldir(p.sku)"></bl-button>
         </div>
         <bl-input :value="urunArama" :placeholder="typeof store.contact.id === 'string' ? 'Ortak katalogda ürün ara' : 'Ürün ara ve bağla (en az 3 harf)'" aria-label="Bağlanacak ürünü ara" @bl-input="urunAra($event.detail)" />
         <p v-if="urunHatasi" class="hint" role="status">{{ urunHatasi }}</p>
@@ -631,19 +627,6 @@ textarea {
   margin-top: 0;
   padding: 5px 9px;
   font-size: 12.5px;
-}
-.et-x {
-  display: inline-flex;
-  align-items: center;
-  border: none;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-  padding: 0 0 0 4px;
-  opacity: 0.6;
-}
-.et-x:hover {
-  opacity: 1;
 }
 .et-oneri {
   display: flex;

@@ -188,15 +188,9 @@ watch([teamClient, activeUser, teamProject, teamReachable, teamAccessIssue, retr
               <template v-else>Çalışma alanı</template>
             </dt>
             <dd>
-              <select
-                v-if="workspaces.length > 1"
-                id="team-workspace"
-                v-model="teamWorkspace"
-                class="fx workspace-select"
-                :disabled="offline || loading || !!error || teamSigningOut"
-              >
-                <option v-for="space in workspaces" :key="space.id" :value="space.id">{{ space.name }}</option>
-              </select>
+              <bl-select :value="teamWorkspace" v-if="workspaces.length > 1" id="team-workspace" class="workspace-select" :disabled="offline || loading || !!error || teamSigningOut" @bl-select="teamWorkspace = $event.detail?.value ?? teamWorkspace">
+                <bl-select-option v-for="space in workspaces" :key="space.id" :value="space.id">{{ space.name }}</bl-select-option>
+              </bl-select>
               <template v-else>{{ workspace.name }}</template>
             </dd>
           </div>

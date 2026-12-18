@@ -101,7 +101,7 @@ const referenceLabel = (kind: string, reference: string) =>
       <Icon name="alert" :size="24" />
       <p class="e-title">İş kuyruğu yenilenemedi</p>
       <p class="e-sub">{{ store.todayError }}</p>
-      <button class="e-btn" type="button" @click="store.loadToday()">Yeniden dene</button>
+      <bl-button variant="secondary" kind="neutral" @bl-click="store.loadToday()">Yeniden dene</bl-button>
     </div>
     <div v-else-if="store.todayBusy && !q" class="empty" role="status">
       <Icon name="loader" :size="20" class="spin" />
@@ -117,7 +117,7 @@ const referenceLabel = (kind: string, reference: string) =>
         Kuyruk, Search Console verisi ile ürün feed'inin karşılaştırılmasından çıkıyor. İlk
         analizi çalıştırdığınızda bugünün işleri burada listelenecek.
       </p>
-      <button class="e-btn" @click="store.page = 'overview'">Analizi çalıştır</button>
+      <bl-button variant="secondary" kind="neutral" @bl-click="store.page = 'overview'">Analizi çalıştır</bl-button>
     </div>
 
     <template v-else>
@@ -175,20 +175,10 @@ const referenceLabel = (kind: string, reference: string) =>
           <!-- Seans çubuğu kabukta yaşıyor; buradaki düğme yalnızca başlatıyor. -->
           <!-- ⚠️ Kilitlenecek iş yoksa düğme PASİF: basıldığında "Seans bitti · 0 iş"
                modali çıkıyordu ve bu bir hata gibi okunuyordu (saha hatası). -->
-          <button
-            v-if="items.length && !store.session?.session_id"
-            class="seans-btn"
-            :disabled="!store.sessionCanStart || !canSet || store.todayBusy || store.sessionBusy"
-            :data-tip="store.sessionCanStart
+          <bl-button v-if="items.length && !store.session?.session_id" icon="clock" :disabled="!store.sessionCanStart || !canSet || store.todayBusy || store.sessionBusy" :data-tip="store.sessionCanStart
               ? 'Kuyruktan tek iş kilitlenir, süre ölçülür. Oyunlaştırma yok.'
-              : 'Bugünün işleri bitmiş — kilitlenecek iş kalmadı'"
-            @click="store.startSession()"
-          >
-            <Icon name="clock" :size="13" /> Odak seansı başlat
-          </button>
-          <button class="skor-btn" @click="skorAcik = true">
-            <Icon name="info" :size="13" /> Skor nasıl hesaplanıyor?
-          </button>
+              : 'Bugünün işleri bitmiş — kilitlenecek iş kalmadı'" @bl-click="store.startSession()">Odak seansı başlat</bl-button>
+          <bl-button variant="secondary" kind="neutral" icon="info" @bl-click="skorAcik = true">Skor nasıl hesaplanıyor?</bl-button>
         </div>
       </div>
 
@@ -212,25 +202,11 @@ const referenceLabel = (kind: string, reference: string) =>
             </div>
 
             <div class="i-act">
-              <button
-                class="go"
-                :disabled="it.done"
-                @click="store.openQueueItem(it.page, it.focus_id)"
-              >
-                <Icon name="external" :size="12" /> Aç
-              </button>
+              <bl-button size="small" icon="external_link" :disabled="it.done" @bl-click="store.openQueueItem(it.page, it.focus_id)">Aç</bl-button>
 
-              <button
-                v-if="!it.done && canSet"
-                class="mark"
-                :disabled="store.todayBusy"
-                :data-tip="it.reference.kind === 'product' && it.bucket !== 'review'
+              <bl-button v-if="!it.done && canSet" variant="secondary" kind="neutral" size="small" icon="check" :disabled="store.todayBusy" :data-tip="it.reference.kind === 'product' && it.bucket !== 'review'
                   ? 'Bu işi yaptım. Sonucunu ölçmeye başla — mağazada gerçekten bir değişiklik yaptıysanız işaretleyin.'
-                  : 'Bu işi yaptım. Madde sonraki analize kadar kapalı kalır.'"
-                @click="store.completeQueueItem(it.reference.kind, it.reference.ref, it.reference.kind === 'product' && it.bucket !== 'review')"
-              >
-                <Icon name="check" :size="12" :stroke-width="2.6" /> Yapıldı
-              </button>
+                  : 'Bu işi yaptım. Madde sonraki analize kadar kapalı kalır.'" @bl-click="store.completeQueueItem(it.reference.kind, it.reference.ref, it.reference.kind === 'product' && it.bucket !== 'review')">Yapıldı</bl-button>
               <template v-else-if="it.done">
                 <span class="mark on">
                   <Icon name="check" :size="12" :stroke-width="2.6" /> Yapıldı
@@ -246,22 +222,8 @@ const referenceLabel = (kind: string, reference: string) =>
               <!-- ⚠️ Ertele/gizle üstüne gelince beliriyor ama yeri BAŞTAN ayrılmış:
                    satır yüksekliği değişirse liste zıplar. -->
               <span v-if="!it.done && canSet" class="gec">
-                <button
-                  class="ghost-sm"
-                  :disabled="store.todayBusy"
-                  data-tip="Yarın tekrar göster"
-                  @click="store.dismissQueueItem(it.reference.kind, it.reference.ref, yarin())"
-                >
-                  Bugünlük ertele
-                </button>
-                <button
-                  class="ghost-sm"
-                  :disabled="store.todayBusy"
-                  data-tip="Bu bir iş değil, bir daha gösterme. Veri silinmez, ürün kendi ekranında durur."
-                  @click="store.dismissQueueItem(it.reference.kind, it.reference.ref, null)"
-                >
-                  Gizle
-                </button>
+                <bl-button variant="tertiary" kind="neutral" size="small" :disabled="store.todayBusy" data-tip="Yarın tekrar göster" @bl-click="store.dismissQueueItem(it.reference.kind, it.reference.ref, yarin())">Bugünlük ertele</bl-button>
+                <bl-button variant="tertiary" kind="neutral" size="small" :disabled="store.todayBusy" data-tip="Bu bir iş değil, bir daha gösterme. Veri silinmez, ürün kendi ekranında durur." @bl-click="store.dismissQueueItem(it.reference.kind, it.reference.ref, null)">Gizle</bl-button>
               </span>
             </div>
           </div>
@@ -301,7 +263,7 @@ const referenceLabel = (kind: string, reference: string) =>
             <a v-if="canSet" class="link" @click="store.restoreQueueItems()">Geri getir</a>
           </template>
         </p>
-        <button class="e-btn" @click="store.page = 'opportunities'">Tüm fırsatlara git</button>
+        <bl-button variant="secondary" kind="neutral" @bl-click="store.page = 'opportunities'">Tüm fırsatlara git</bl-button>
       </div>
 
       <!-- Boş kovalar: sessizce yok saymak yerine NEDEN boş olduğunu söylüyoruz. -->
@@ -476,47 +438,6 @@ const referenceLabel = (kind: string, reference: string) =>
   gap: 8px;
   flex: none;
 }
-.seans-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 32px;
-  padding: 0 13px;
-  border: none;
-  border-radius: 9px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 580;
-  cursor: pointer;
-  font-family: inherit;
-}
-.seans-btn:hover:not(:disabled) {
-  filter: brightness(1.06);
-}
-.seans-btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.skor-btn {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 32px;
-  padding: 0 13px;
-  border: 1px solid var(--c-border);
-  border-radius: 9px;
-  background: var(--c-card);
-  color: var(--c-mid);
-  font-size: 12px;
-  font-weight: 560;
-  cursor: pointer;
-  font-family: inherit;
-}
-.skor-btn:hover {
-  background: var(--c-hover);
-}
 
 /* ---- kuyruk: tek yüzey, kart çerçevesi yok ---- */
 .list {
@@ -598,28 +519,6 @@ const referenceLabel = (kind: string, reference: string) =>
   gap: 8px;
   margin-top: 10px;
 }
-.go {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 14px;
-  border: none;
-  border-radius: 8px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 12.5px;
-  font-weight: 590;
-  cursor: pointer;
-  font-family: inherit;
-}
-.go:hover:not(:disabled) {
-  filter: brightness(1.06);
-}
-.go:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
 .mark {
   display: inline-flex;
   align-items: center;
@@ -654,22 +553,6 @@ const referenceLabel = (kind: string, reference: string) =>
 .item:hover .gec,
 .gec:focus-within {
   opacity: 1;
-}
-.ghost-sm {
-  height: 30px;
-  padding: 0 11px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--c-faint);
-  font-size: 12px;
-  font-weight: 540;
-  cursor: pointer;
-  font-family: inherit;
-}
-.ghost-sm:hover {
-  background: var(--c-chip);
-  color: var(--c-mid);
 }
 .geri {
   font-size: 11.5px;
@@ -775,22 +658,6 @@ const referenceLabel = (kind: string, reference: string) =>
   font-size: 12.5px;
   line-height: 1.6;
   color: var(--c-soft);
-}
-.e-btn {
-  margin-top: 16px;
-  height: 32px;
-  padding: 0 16px;
-  border: 1px solid var(--c-border);
-  border-radius: 9px;
-  background: var(--c-card);
-  color: var(--c-mid);
-  font-size: 12.5px;
-  font-weight: 560;
-  cursor: pointer;
-  font-family: inherit;
-}
-.e-btn:hover {
-  background: var(--c-hover);
 }
 .link {
   color: var(--accent);

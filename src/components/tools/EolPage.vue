@@ -215,18 +215,7 @@ function eylem(p: { id: string; key: string }) {
     >
       <div class="pick-row">
         <bl-input :value="store.canonicalQuery" class="pick-in" type="text" placeholder="Ürün adı yazın (en az 3 harf)" @keyup.enter="store.searchCanonicalTarget()" @bl-input="store.canonicalQuery = $event.detail" />
-        <button
-          class="succ-btn"
-          :disabled="store.canonicalSearching || store.canonicalQuery.trim().length < 3"
-          @click="store.searchCanonicalTarget()"
-        >
-          <Icon
-            :name="store.canonicalSearching ? 'loader' : 'search'"
-            :size="11"
-            :class="{ spin: store.canonicalSearching }"
-          />
-          {{ store.canonicalSearching ? "Aranıyor…" : "Ara" }}
-        </button>
+        <bl-button variant="secondary" kind="neutral" size="small" icon="search" :disabled="store.canonicalSearching || store.canonicalQuery.trim().length < 3" @bl-click="store.searchCanonicalTarget()" :loading="store.canonicalSearching">{{ store.canonicalSearching ? "Aranıyor…" : "Ara" }}</bl-button>
       </div>
       <!-- 🔴 Arama YALNIZCA satıştaki (feed'deki) ürünlerde. İlk sürüm IdeaSoft'un tam
            kataloğunda arıyordu ve satıştan kalkmış ürünleri de listeliyordu; ölü bir sayfayı
@@ -319,23 +308,6 @@ function eylem(p: { id: string; key: string }) {
   font-size: 11.5px;
   line-height: 1.5;
   color: var(--c-soft);
-}
-.succ-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
-  border: 1px dashed var(--c-border);
-  border-radius: 7px;
-  background: transparent;
-  color: var(--c-soft);
-  font-size: 11px;
-  cursor: pointer;
-  font-family: inherit;
-}
-.succ-btn:hover:not(:disabled) {
-  background: var(--c-hover);
-  color: var(--c-mid);
 }
 .succ-btn:disabled {
   opacity: 0.5;
