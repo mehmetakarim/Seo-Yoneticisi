@@ -40,6 +40,12 @@ Oturum açıkken üst çubuktaki **Ekip** düğmesi paneli açar. Bir üye seçi
 
 24 Kasım 2026'da pilot geçişi uygulandı. Mesaj tablosunun satır düzeyi güvenliği, Realtime yayını ve anonim erişimin kapalı olduğu doğrulandı. Windows test penceresinde iki ekip üyesi listelendi, Presence durumları gösterildi ve seçilen üyenin konuşma geçmişi açıldı. Kullanıcı 25 Kasım'da iki cihazla ekip mesajı bildirimlerini doğruladı.
 
+### İletildi ve okundu işaretleri
+
+`20261218003600_team_direct_message_receipts.sql` mesajlara `delivered_at` ve `read_at` ekler. Alıcının uygulaması mesajı aldığında (açılışta o ana kadar gelenler ve canlı gelenler) iletildi, konuşma panelde açık, en altta ve pencere odaktayken okundu olarak işaretlenir. Yalnızca alıcı kendisine gelen mesajları `team_mark_direct_messages` işleviyle işaretleyebilir; zamanlar bir kez yazılır. Gönderen, değişikliği Realtime güncellemesiyle görür: tek tik gönderildi, çift gri tik iletildi, çift mavi tik okundu. İşaretin üstüne gelince zamanlar görünür.
+
+Göç uygulanmadan önce uygulama işaret göndermeyi sessizce bırakır, sohbet eskisi gibi çalışır. Göçten önce gönderilen mesajlar alıcı konuşmayı açtığında okundu olur. `tests/teamChatReceipts.test.mjs` (PGlite ile) yetkileri ve sınırları, `tests/teamChat.test.mjs` istemcideki bildirimleri sınar.
+
 ## Ana veritabanı ve çevrimdışı çalışma
 
 Supabase, ekip kayıtlarının ana kaynağı olacak. Kapsam mevcut Kişiler ve Teklifler ekranlarının yanı sıra ürün kataloğu, SEO taslakları ve geçmişi, mağaza sayfaları, GSC ölçümleri ve iş kuyruğunu içeriyor. Merkezi bağlantı ayarları çalışma alanına bağlanacak. IdeaSoft, Gemini ve GSC kimlik bilgileri sunucu tarafındaki Supabase Secrets veya Vault'ta saklanacak. Masaüstü uygulaması entegrasyon komutlarını kullanacak.

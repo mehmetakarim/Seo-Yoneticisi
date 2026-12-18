@@ -18,11 +18,13 @@ type Member = { id: string; name: string; presence: Presence; self: boolean; sta
 type Message = {
   id: string; body: string; createdAt: string; mine: boolean;
   workspace: string; sender: string; attachments: ChatAttachment[];
+  /** Alıcının uygulaması mesajı aldığında / alıcı konuşmayı okuduğunda sunucuda yazılır. */
+  deliveredAt: string | null; readAt: string | null;
 };
 type Envelope = {
   id: string; workspace_id: string; sender_id: string; recipient_id: string; created_at: string;
 };
-type MessageRow = Envelope & { body: string; attachments: ChatAttachment[] };
+type MessageRow = Envelope & { body: string; attachments: ChatAttachment[]; delivered_at: string | null; read_at: string | null };
 type Cursor = { id: string; createdAt: string };
 type IncomingNotice = { id: string; senderId: string; senderName: string };
 type Inbox = { initialized: boolean; baseline: Cursor | null; cursor: Cursor | null; seen: Set<string> };
@@ -30,7 +32,13 @@ type Transport = {
   client: SupabaseClient; workspace: string; user: string; scope: string;
   channels: RealtimeChannel[]; abort: AbortController;
   syncingInbox: boolean; inboxRefreshQueued: boolean;
+  receipts: Receipts;
 };
+/**
+ * Alıcı tarafı: hangi mesaja kadar iletildi/okundu bildirildiği. Anahtar `d` (tüm göndericiler,
+ * iletildi) ya da `r:<gönderici>` (okundu). Sunucu işlevi kurulmamışsa `available` kapanır.
+ */
+type Receipts = { available: boolean; sent: Map<string, Cursor>; queued: Map<string, Cursor>; timer: ReturnType<typeof setTimeout> | null; flushing: boolean };
 type Conversation = {
   member: string; ready: boolean; oldest: Cursor | null; latest: Cursor | null;
   catchingUp: boolean; refreshQueued: boolean;
@@ -62,10 +70,14 @@ function messageEnvelope(value: unknown): Envelope | null {
 function messageRow(value: unknown): MessageRow | null {
   const row = messageEnvelope(value);
   if (!row) return null;
-  const fields = value as { body?: unknown; attachments?: unknown };
+  const fields = value as { body?: unknown; attachments?: unknown; delivered_at?: unknown; read_at?: unknown };
   if (typeof fields.body !== "string") return null;
   const attachments = parseChatAttachments(fields.attachments);
-  return { ...row, body: fields.body, attachments };
+  return {
+    ...row, body: fields.body, attachments,
+    delivered_at: normalizeServerTimestamp(fields.delivered_at) || null,
+    read_at: normalizeServerTimestamp(fields.read_at) || null,
+  };
 }
 
 function messageOrder(a: Cursor, b: Cursor) {
@@ -74,6 +86,8 @@ function messageOrder(a: Cursor, b: Cursor) {
 
 const envelopeCursor = (row: Envelope): Cursor => ({ id: row.id, createdAt: row.created_at });
 const emptyInbox = (): Inbox => ({ initialized: false, baseline: null, cursor: null, seen: new Set() });
+const emptyReceipts = (): Receipts => ({ available: true, sent: new Map(), queued: new Map(), timer: null, flushing: false });
+const receiptLimit = 100;
 
 export function useTeamChat({ isReading }: { isReading?: (memberId: string) => boolean } = {}) {
   const roster = shallowRef<{ id: string; name: string }[]>([]);
@@ -132,9 +146,14 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
   function markRead(memberId: string) {
     // History may already display rows before the inbox replay reaches them.
     if (conversation?.member === memberId) {
+      let latestIncoming: Message | undefined;
       for (const message of messages.value) {
-        if (!message.mine) inbox.seen.add(message.id);
+        if (!message.mine) {
+          inbox.seen.add(message.id);
+          latestIncoming = message;
+        }
       }
+      if (transport && latestIncoming && !latestIncoming.readAt) acknowledge(transport, memberId, latestIncoming, true);
     }
     if (unread.value.has(memberId)) {
       const remaining = new Map(unread.value);
@@ -142,6 +161,82 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
       unread.value = remaining;
     }
     if (incomingNotice.value?.senderId === memberId) incomingNotice.value = null;
+  }
+
+  /** Alıcı: `through` mesajına kadar iletildi (gönderici yoksa tüm göndericiler) ya da okundu bildirir. */
+  function acknowledge(run: Transport, sender: string | null, through: Cursor, read: boolean) {
+    const receipts = run.receipts;
+    if (!receipts.available || !current(run)) return;
+    const key = read && sender ? `r:${sender}` : "d";
+    for (const known of [receipts.sent.get(key), receipts.queued.get(key)]) {
+      if (known && messageOrder(through, known) <= 0) return;
+    }
+    receipts.queued.set(key, { id: through.id, createdAt: through.createdAt });
+    if (receipts.timer === null) receipts.timer = globalThis.setTimeout(() => void flushReceipts(run), 300);
+  }
+
+  async function flushReceipts(run: Transport) {
+    const receipts = run.receipts;
+    receipts.timer = null;
+    if (receipts.flushing || !current(run)) return;
+    receipts.flushing = true;
+    try {
+      for (const [key, through] of [...receipts.queued]) {
+        receipts.queued.delete(key);
+        const sender = key === "d" ? null : key.slice(2);
+        const { error } = await run.client.rpc("team_mark_direct_messages", {
+          target_workspace: run.workspace, target_sender: sender, through_message: through.id, mark_read: sender !== null,
+        }).abortSignal(run.abort.signal).retry(false);
+        if (!current(run)) return;
+        if (error?.code === "PGRST202") {
+          // İletildi/okundu bu Supabase projesinde henüz kurulmadı; sohbet eskisi gibi çalışır.
+          receipts.available = false;
+          receipts.queued.clear();
+          return;
+        }
+        // Başarısız bildirim bir sonraki tetiklemede yeniden denenir.
+        if (!error) {
+          const previous = receipts.sent.get(key);
+          if (!previous || messageOrder(through, previous) > 0) receipts.sent.set(key, through);
+        }
+      }
+    } catch {
+      // Bağlantı koptu; sonraki mesaj ya da okuma yeniden dener.
+    } finally {
+      receipts.flushing = false;
+      if (current(run) && receipts.queued.size && receipts.timer === null) {
+        receipts.timer = globalThis.setTimeout(() => void flushReceipts(run), 300);
+      }
+    }
+  }
+
+  /** Gönderen: görünen kendi mesajlarının iletildi/okundu durumunu sunucudan tazeler. */
+  async function refreshReceipts(run: Transport, chat: Conversation) {
+    const ids = messages.value.filter((message) => message.mine && !message.readAt).slice(-receiptLimit).map(({ id }) => id);
+    if (!ids.length) return;
+    const result = await run.client.from("team_direct_messages").select("id,delivered_at,read_at")
+      .eq("workspace_id", run.workspace).eq("sender_id", run.user).eq("recipient_id", chat.member).in("id", ids)
+      .abortSignal(run.abort.signal).retry(false);
+    if (result.error || !current(run, chat)) return;
+    const updates = new Map<string, { deliveredAt: string | null; readAt: string | null }>();
+    for (const row of result.data ?? []) {
+      if (typeof row?.id !== "string") continue;
+      updates.set(row.id, {
+        deliveredAt: normalizeServerTimestamp(row.delivered_at) || null,
+        readAt: normalizeServerTimestamp(row.read_at) || null,
+      });
+    }
+    let changed = false;
+    const next = messages.value.map((message) => {
+      const update = updates.get(message.id);
+      if (!update || (update.deliveredAt === message.deliveredAt && update.readAt === message.readAt)) return message;
+      changed = true;
+      return { ...message, ...update };
+    });
+    if (changed) {
+      messages.value = next;
+      rememberMessages(run, chat);
+    }
   }
 
   function inbound(row: Envelope, run: Transport) {
@@ -188,12 +283,15 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
           inbox.baseline = rows[0] ? envelopeCursor(rows[0]) : null;
           inbox.cursor = inbox.baseline;
           inbox.initialized = true;
+          // Uygulama açıkken o ana kadar gelen her şey bu cihaza ulaştı.
+          if (inbox.baseline) acknowledge(run, null, inbox.baseline, false);
           return;
         }
         for (const row of rows) notice = recordIncoming(row, run) ?? notice;
         const latest = rows[rows.length - 1];
         if (!latest || !current(run)) return;
         inbox.cursor = envelopeCursor(latest);
+        acknowledge(run, null, inbox.cursor, false);
         if ((result.data?.length ?? 0) < pageSize) return;
       } while (current(run));
     } catch {
@@ -222,6 +320,7 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
         merged.set(row.id, {
           id: row.id, body: row.body, createdAt: row.created_at, mine: row.sender_id === run.user,
           workspace: row.workspace_id, sender: row.sender_id, attachments: row.attachments,
+          deliveredAt: row.delivered_at ?? null, readAt: row.read_at ?? null,
         });
       }
     }
@@ -255,6 +354,7 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
     const data = messages.value.filter((message) => messageOrder(message, latest) <= 0).slice(-pageSize).reverse().map((message) => ({
       id: message.id, body: message.body, created_at: message.createdAt, workspace_id: run.workspace,
       sender_id: message.sender, recipient_id: message.mine ? chat.member : run.user, attachments: message.attachments,
+      delivered_at: message.deliveredAt, read_at: message.readAt,
     }));
     void historyCache(run.scope, { action: "write", key: `conversation:${chat.member}`, data }).catch(() => {});
   }
@@ -338,6 +438,7 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
         if (page.length) rememberMessages(run, chat);
         more = rows.length > pageSize;
       }
+      if (current(run, chat)) await refreshReceipts(run, chat);
     } catch {
       if (current(run, chat)) actionError.value = "Son mesajlar yenilenemedi. Tekrar deneyin.";
     } finally {
@@ -455,6 +556,8 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
   function stop(run: Transport) {
     if (transport !== run) return;
     transport = null;
+    if (run.receipts.timer !== null) globalThis.clearTimeout(run.receipts.timer);
+    run.receipts.timer = null;
     memberStatus.stop(run);
     run.abort.abort();
     presence.value = {};
@@ -551,12 +654,24 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
         }
         const notice = recordIncoming(row, run);
         if (notice) incomingNotice.value = notice;
+        if (inbound(row, run)) acknowledge(run, null, envelopeCursor(row), false);
+      };
+      // Gönderdiğim mesaj iletildi/okundu olduğunda sunucu satırı günceller.
+      const receiptUpdate = ({ new: value }: { new: unknown }) => {
+        const row = messageRow(value);
+        if (row && row.sender_id === run.user && conversation && inConversation(row, run, conversation)
+          && messages.value.some(({ id }) => id === row.id)) {
+          mergeRows([row], run, conversation);
+          rememberMessages(run, conversation);
+        }
       };
       channel.on("postgres_changes", {
         event: "INSERT", schema: "public", table: "team_direct_messages", filter: `recipient_id=eq.${run.user}`,
       }, receive).on("postgres_changes", {
         event: "INSERT", schema: "public", table: "team_direct_messages", filter: `sender_id=eq.${run.user}`,
-      }, receive).subscribe((status) => {
+      }, receive).on("postgres_changes", {
+        event: "UPDATE", schema: "public", table: "team_direct_messages", filter: `sender_id=eq.${run.user}`,
+      }, receiptUpdate).subscribe((status) => {
         if (!current(run) || status !== "SUBSCRIBED") return;
         void refreshInbox(run);
         void refreshMessages(run);
@@ -591,7 +706,7 @@ export function useTeamChat({ isReading }: { isReading?: (memberId: string) => b
     }
     const run: Transport = {
       client, scope: key, user: teamUser.value, workspace: teamWorkspace.value, channels: [], abort: new AbortController(),
-      syncingInbox: false, inboxRefreshQueued: false,
+      syncingInbox: false, inboxRefreshQueued: false, receipts: emptyReceipts(),
     };
     transport = run;
     rosterStatus.value = "loading";

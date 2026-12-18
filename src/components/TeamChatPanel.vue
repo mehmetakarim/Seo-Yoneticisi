@@ -149,9 +149,26 @@ const messageRows = computed(() => {
     const day = valid ? dayFormat.format(date) : "";
     const dayHeading = day !== previousDay ? day : "";
     previousDay = day;
-    return { ...message, dayHeading, time: valid ? timeFormat.format(date) : "" };
+    return { ...message, dayHeading, time: valid ? timeFormat.format(date) : "", receipt: message.mine ? receiptOf(message) : null };
   });
 });
+
+type Receipt = { state: "sent" | "delivered" | "read"; label: string; tip: string };
+/** Mesajla aynı gün olan zaman yalnızca saat olarak yazılır; ipucu kısa kalır. */
+function receiptTime(value: string | null, sentAt: string) {
+  const date = value ? new Date(value) : null;
+  if (!date || !Number.isFinite(date.valueOf())) return "";
+  return dayFormat.format(date) === dayFormat.format(new Date(sentAt)) ? timeFormat.format(date) : lastSeenFormat.format(date);
+}
+/** WhatsApp benzeri: tek tik gönderildi, çift gri tik iletildi, çift mavi tik okundu. */
+function receiptOf(message: { createdAt: string; deliveredAt: string | null; readAt: string | null }): Receipt {
+  const lines = [`Gönderildi ${receiptTime(message.createdAt, message.createdAt)}`];
+  if (message.deliveredAt) lines.push(`İletildi ${receiptTime(message.deliveredAt, message.createdAt)}`);
+  if (message.readAt) lines.push(`Okundu ${receiptTime(message.readAt, message.createdAt)}`);
+  const state = message.readAt ? "read" : message.deliveredAt ? "delivered" : "sent";
+  const label = state === "read" ? "Okundu" : state === "delivered" ? "İletildi" : "Gönderildi";
+  return { state, label, tip: lines.join(" · ") };
+}
 
 function onlineStatus(member: ChatMember) {
   return member.presence === "online" && memberStatusAvailable.value ? member.status : undefined;
@@ -577,7 +594,17 @@ defineExpose({ productShareTarget, sendProductToConversation });
                           :sender="message.sender"
                         />
                       </div>
-                      <time v-if="message.time" :datetime="message.createdAt">{{ message.time }}</time>
+                      <span class="message-meta">
+                        <time v-if="message.time" :datetime="message.createdAt">{{ message.time }}</time>
+                        <span v-if="message.receipt" class="receipt" :class="message.receipt.state" role="img"
+                          :aria-label="message.receipt.label" v-tip="message.receipt.tip">
+                          <svg viewBox="0 0 18 11" width="18" height="11" aria-hidden="true" fill="none" stroke="currentColor"
+                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path :d="message.receipt.state === 'sent' ? 'M3.5 5.8 6.4 8.7 12.5 2.3' : 'M1.5 5.8 4.4 8.7 10.5 2.3'" />
+                            <path v-if="message.receipt.state !== 'sent'" d="M7.6 8.2 8.1 8.7 14.2 2.3" />
+                          </svg>
+                        </span>
+                      </span>
                     </div>
                   </div>
                 </li>
@@ -835,7 +862,10 @@ defineExpose({ productShareTarget, sendProductToConversation });
 .bubble-with-files { width: min(88%, 268px); }
 .message-files { display: grid; gap: 8px; }
 .message-files:not(:first-child) { margin-top: 4px; }
-.bubble time { display: block; margin-top: 4px; text-align: right; color: var(--c-mid); font-size: var(--bl-font-size-xs); font-variant-numeric: tabular-nums; }
+.message-meta { display: flex; align-items: center; justify-content: flex-end; gap: var(--bl-size-3xs); margin-top: 4px; color: var(--c-mid); }
+.bubble time { font-size: var(--bl-font-size-xs); font-variant-numeric: tabular-nums; }
+.receipt { display: inline-flex; color: var(--c-mid); }
+.receipt.read { color: var(--bl-color-info); }
 .jump-row { display: flex; justify-content: center; padding: 4px 8px; border-top: 1px solid var(--c-border); background: var(--c-list); }
 .composer { flex: none; display: grid; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--c-border); }
 .composer-label { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 8px; }

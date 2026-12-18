@@ -79,7 +79,7 @@ function fixture(t, options) {
   const remote = {
     history: [], beforeHistory: null, failSend: false, rosterFailure: null, additionalMembers: [],
     statuses: null, beforeStatusRead: null, beforeStatusTouch: null, statusTouchFailure: false, beforePresenceTrack: null,
-    statusClock: 100, otherRosters: new Map(),
+    statusClock: 100, otherRosters: new Map(), receiptsMissing: false,
     objects: new Map(),
   };
   const requests = [];
@@ -140,6 +140,11 @@ function fixture(t, options) {
           const row = statusRecord(actor, body.next_status ?? previous?.status ?? "available", ++remote.statusClock, activeWorkspace);
           remote.statuses = [...remote.statuses.filter((old) => old !== previous), row];
           return Response.json(row);
+        }
+        if (url.pathname.endsWith("/rpc/team_mark_direct_messages")) {
+          assert.equal(body.target_workspace, activeWorkspace);
+          if (remote.receiptsMissing) return Response.json({ code: "PGRST202", message: "missing" }, { status: 404 });
+          return Response.json(1);
         }
         if (url.pathname.endsWith("/rpc/team_send_direct_message")) {
           if (remote.failSend) return Response.json({ message: "Test connection failure" }, { status: 503 });
@@ -587,4 +592,64 @@ test("changing the signed-in scope unloads the conversation and ignores a late h
   await eventually(() => oldChannels.every((channel) => channel.removed), "old channels should be cleaned up");
   assert.equal(chat.selectedMember.value, null);
   assert.deepEqual(chat.messages.value, []);
+});
+
+test("the recipient reports delivery and reading; the sender sees the receipt live", async (t) => {
+  let reading = "";
+  const { chat, channels, remote, requests } = fixture(t, { isReading: (id) => id === reading });
+  const marks = () => requests.filter(({ url }) => url.pathname.endsWith("/rpc/team_mark_direct_messages")).map(({ body }) => body);
+  const earlier = record("30000000-0000-4000-8000-000000000001", colleague, me, "Uygulama kapalıyken");
+  remote.history = [earlier];
+  await eventually(() => chatChannels(channels).length === 1, "the inbox subscription should start");
+  // Açılışta o ana kadar gelenler iletildi sayılır.
+  await eventually(() => marks().length === 1, "delivery should be reported for the inbox baseline");
+  assert.deepEqual(marks()[0], { target_workspace: workspace, target_sender: null, through_message: earlier.id, mark_read: false });
+
+  const [channel] = chatChannels(channels);
+  const live = { ...record("30000000-0000-4000-8000-000000000002", colleague, me, "Canlı"), created_at: "2026-11-24T10:00:01Z" };
+  deliver(channel, live);
+  deliver(channel, live);
+  await eventually(() => marks().length === 2, "a live message should be reported as delivered once");
+  assert.deepEqual(marks()[1], { target_workspace: workspace, target_sender: null, through_message: live.id, mark_read: false });
+
+  // Konuşma okunurken okundu bildirilir; aynı mesaj için tekrar istek gitmez.
+  remote.history = [earlier, live];
+  chat.selectMember(colleague);
+  reading = colleague;
+  await eventually(() => chat.messages.value.some(({ id }) => id === live.id), "the conversation should load");
+  chat.markRead(colleague);
+  chat.markRead(colleague);
+  await eventually(() => marks().length === 3, "reading should be reported");
+  assert.deepEqual(marks()[2], { target_workspace: workspace, target_sender: colleague, through_message: live.id, mark_read: true });
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  assert.equal(marks().length, 3);
+
+  // Gönderen tarafı: kendi mesajımın okundu bilgisi Realtime güncellemesiyle gelir.
+  assert.equal(await chat.sendMessage("Yanıtım"), true);
+  const mine = chat.messages.value.find(({ body, mine }) => mine && body === "Yanıtım");
+  assert.deepEqual([mine.mine, mine.deliveredAt, mine.readAt], [true, null, null]);
+  const update = { ...record(mine.id, me, colleague, "Yanıtım"), created_at: mine.createdAt,
+    delivered_at: "2026-11-24T10:00:05Z", read_at: "2026-11-24T10:00:09Z" };
+  channel.emit("postgres_changes", { new: update }, "UPDATE");
+  const updated = chat.messages.value.find(({ id }) => id === mine.id);
+  assert.equal(updated.deliveredAt, "2026-11-24T10:00:05Z");
+  assert.equal(updated.readAt, "2026-11-24T10:00:09Z");
+  // Başkasının konuşmasındaki güncelleme listeye girmez.
+  channel.emit("postgres_changes", { new: { ...record("30000000-0000-4000-8000-000000000009", me, outsider, "x"), read_at: "2026-11-24T10:00:09Z" } }, "UPDATE");
+  assert.equal(chat.messages.value.some(({ id }) => id === "30000000-0000-4000-8000-000000000009"), false);
+});
+
+test("without the receipt function on the server, chat keeps working and stops asking", async (t) => {
+  const { chat, channels, remote, requests } = fixture(t);
+  remote.receiptsMissing = true;
+  const marks = () => requests.filter(({ url }) => url.pathname.endsWith("/rpc/team_mark_direct_messages"));
+  remote.history = [record("30000000-0000-4000-8000-000000000001", colleague, me, "Eski")];
+  await eventually(() => chatChannels(channels).length === 1, "the inbox subscription should start");
+  await eventually(() => marks().length === 1, "the first receipt should be attempted");
+  const [channel] = chatChannels(channels);
+  deliver(channel, { ...record("30000000-0000-4000-8000-000000000002", colleague, me, "Yeni"), created_at: "2026-11-24T10:00:01Z" });
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  assert.equal(marks().length, 1);
+  assert.equal(chat.error.value, "");
+  assert.equal(chat.unreadTotal.value, 1);
 });
