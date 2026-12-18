@@ -13,6 +13,12 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.23.5
+
+- **Yeni bildirimler.** Uyarılar artık ekranın sağ üstünde, türüne göre renkli ve ikonlu kartlarla çıkar; her kart kapatılabilir ve kalan süresini gösterir.
+- **Hatalar daha uzun kalır.** Başarı bildirimleri 4, hata bildirimleri 8 saniye görünür.
+- **Yeni mesaj bildiriminden sohbete.** Sohbet paneli kapalıyken gelen mesajın bildirimindeki Sohbeti aç düğmesi paneli açar.
+
 ## v0.23.4
 
 - **IdeaSoft için artık token girilmiyor.** Ayarlar'daki Access Token alanı kaldırıldı; mağaza bağlantısı yöneticinin bir kez verdiği yetkiyle çalışır ve kendiliğinden yenilenir.
