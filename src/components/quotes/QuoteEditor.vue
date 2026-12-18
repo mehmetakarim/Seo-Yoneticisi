@@ -358,6 +358,29 @@ const bicim = (v: number) =>
   new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
 
 const belgeAcik = ref(false);
+const belgeHazirlaniyor = ref(false);
+/**
+ * Belge kaydedilmiş tekliften üretilir. Kaydedilmemiş başlık değişikliği (müşteri, ödeme türü,
+ * kur, not) varken açılırsa eski hâli gösterir ve kullanıcı seçimin belgeye yansımadığını sanar;
+ * bu yüzden önce kaydedilir.
+ */
+async function belgeAc() {
+  if (belgeHazirlaniyor.value) return;
+  if (kirli.value && !locked.value) {
+    if (gecersizKur.value) {
+      store.toast("Belgeyi açmadan önce geçerli bir USD/TRY kuru girin.", "error");
+      return;
+    }
+    belgeHazirlaniyor.value = true;
+    try {
+      await kaydet();
+    } finally {
+      belgeHazirlaniyor.value = false;
+    }
+    if (kirli.value) return;
+  }
+  belgeAcik.value = true;
+}
 const kapatmaNedeni = ref("");
 const historyTrigger = ref<HTMLButtonElement | null>(null);
 const historyQuote = ref<{ id: string; number: string } | null>(null);
@@ -561,7 +584,7 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
         </div>
       </div>
       <div class="head-btns">
-        <bl-button variant="secondary" kind="neutral" icon="eye_on" @bl-click="belgeAcik = true">Belge</bl-button>
+        <bl-button variant="secondary" kind="neutral" icon="eye_on" :loading="belgeHazirlaniyor" @bl-click="belgeAc">Belge</bl-button>
         <bl-button v-if="canViewHistory" ref="historyTrigger" variant="secondary" kind="neutral" icon="clock" aria-haspopup="dialog" @bl-click="openHistory">Gönderim geçmişi</bl-button>
         <bl-button v-if="canViewHistory && archiveEntries.length" ref="archiveTrigger" variant="secondary" kind="neutral" icon="archive" aria-haspopup="dialog" @bl-click="openConflictArchive">Saklanan düzenlemeler</bl-button>
         <bl-button v-if="canManageQuote && q.status !== 'draft'" ref="reviseTrigger" variant="secondary" kind="neutral" icon="edit" :disabled="statusLocked" aria-haspopup="dialog" @bl-click="openLifecycle('revise')">Düzenle</bl-button>
