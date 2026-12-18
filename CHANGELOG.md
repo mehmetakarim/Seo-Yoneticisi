@@ -13,6 +13,10 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.23.7
+
+- **Yeni teklifte ödeme türü.** Ödeme türü, teklif kaynağı ve ürün segmenti artık yeni oluşturulan teklifte de hemen görünür; önceki sürümde yalnızca mevcut tekliflerde çıkıyordu.
+
 ## v0.23.6
 
 - **Teklifte ödeme türü.** Teklif bilgilerinde Havale, Kredi kartı ya da 1 haftalık vadeli seçilir; belgede "Ödeme şekli" olarak ve "Bu teklifteki fiyatlar … ile ödeme için geçerlidir." cümlesiyle görünür.
