@@ -215,6 +215,54 @@ async function readStoredToken(rpc: ServiceRpc, workspace: string, base: string)
   } catch { return undefined; }
 }
 
+/**
+ * OAuth ile bağlanmış çalışma alanında erişim token'ı dolmak üzereyse yeniler.
+ * Yenileme token'ı her kullanımda değiştiği için hak veritabanında tek çağırana verilir;
+ * başkası yeniliyorsa kısa süre beklenir. Hata hâlinde eldeki token ile devam edilir.
+ * OAuth kurulu değilse (ya da göç uygulanmadıysa) hiçbir şey yapmaz.
+ */
+async function refreshOauthToken(rpc: ServiceRpc, workspace: string, base: string, request: typeof fetch): Promise<void> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let claim: unknown;
+    try {
+      const response = await rpc("team_ideasoft_oauth_claim", { target_workspace: workspace, target_origin: base });
+      if (!response.ok) return;
+      claim = await response.json();
+    } catch { return; }
+    if (!object(claim)) return;
+    if (claim.status === "busy") {
+      await new Promise((resolve) => setTimeout(resolve, 1_200));
+      continue;
+    }
+    if (claim.status !== "refresh" || typeof claim.claim !== "string" || typeof claim.client_id !== "string" ||
+        typeof claim.client_secret !== "string" || typeof claim.refresh_token !== "string") return;
+    const finish = (tokens: { access: string; refresh: string; expires: number } | null, rejected: boolean) =>
+      rpc("team_ideasoft_oauth_refreshed", {
+        target_workspace: workspace, claim: claim.claim, access_token: tokens?.access ?? null,
+        new_refresh_token: tokens?.refresh ?? null, expires_in: tokens?.expires ?? null, rejected,
+      }).catch(() => null);
+    try {
+      const response = await request(`${base}/oauth/v2/token`, {
+        method: "POST", redirect: "error", signal: AbortSignal.timeout(10_000),
+        headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+        body: new URLSearchParams({
+          grant_type: "refresh_token", client_id: claim.client_id, client_secret: claim.client_secret,
+          refresh_token: claim.refresh_token,
+        }),
+      });
+      const body: unknown = await response.json().catch(() => null);
+      const access = object(body) ? bearerToken(body.access_token) : null;
+      const refresh = object(body) ? bearerToken(body.refresh_token) : null;
+      const expires = object(body) && typeof body.expires_in === "number" && Number.isSafeInteger(body.expires_in) &&
+        body.expires_in >= 60 && body.expires_in <= 31_536_000 ? body.expires_in : null;
+      if (response.ok && access && refresh && expires) await finish({ access, refresh, expires }, false);
+      // IdeaSoft yenileme token'ını ya da istemciyi reddettiyse yönetici yeniden yetki vermeli.
+      else await finish(null, response.status === 400 && object(body) && (body.error === "invalid_grant" || body.error === "invalid_client"));
+    } catch { await finish(null, false); }
+    return;
+  }
+}
+
 async function merchantHealth(merchant: MerchantRequest) {
   const response = await merchant("products?limit=1");
   if (!response.ok) return { status: response.status, failure: merchantError(response.status) };
@@ -744,6 +792,7 @@ export async function handleIdeasoft(req: Request, env: Env, request: typeof fet
       if (products[0]?.sku !== sku) return reply({ error: "ideasoft_catalog_product_missing" }, 409);
     }
     const rpc = serviceRpc(supabase, serviceKey, request);
+    if (!rotation) await refreshOauthToken(rpc, workspace, base, request);
     const stored = await readStoredToken(rpc, workspace, base);
     if (stored === undefined) return reply({ error: "ideasoft_token_store_unavailable" }, 503);
     if (rotation) return await rotateToken(rpc, workspace, user.id, base, rotation, stored, fallbackToken, request);

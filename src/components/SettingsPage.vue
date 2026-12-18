@@ -4,6 +4,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import TeamBackupModal from "./TeamBackupModal.vue";
 import SeoBackupPreview from "./SeoBackupPreview.vue";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import IdeasoftOauthCard from "./IdeasoftOauthCard.vue";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { api } from "../api";
 import { syncTeamStoreInventory } from "../teamStorePages";
@@ -833,6 +834,7 @@ async function restoreBackup() {
                 </div>
                 <p v-if="isHint" class="fhint" role="status" :class="{ success: isOk, error: !isOk }">{{ isHint }}</p>
               </form>
+              <IdeasoftOauthCard v-if="teamWorkspace" :role="sharedGeminiRole" @connected="checkSharedIdeasoft" />
               <details v-if="teamWorkspace" class="settings-disclosure inside-card">
                 <summary><Icon name="link" :size="16" /> <span>Ortak bağlantı araçları</span><Icon class="disclosure-arrow" name="arrowRight" :size="15" /></summary>
                 <div class="disclosure-content">

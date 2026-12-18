@@ -119,6 +119,23 @@ Pilot projeye migration uygulandı ve ilk sürümde 149 etkin SKU yayımlandı. 
 **Ayarlar → Yedekleme → SEO yedeğini karşılaştır** bu cihazdaki SEO çalışmaları ile ikinci cihazdan alınan SQLite yedeğini SKU bazında karşılaştırır. Tek kaynaktaki, eşleşen ve farklı kayıtlar ayrılır. Farklı SEO alanları ve geçmişleri yan yana gösterilir. Karşılaştırma salt okunurdur. Düzenleme yetkisi bulunan üye hedef çalışma alanını kontrol edip **Supabase’te hazırla** düğmesine bastığında önizlenen iki kaynak ayrı ayrı saklanır. Kayıtlar katalogda henüz olmayan SKU'ları da içerir. Aynı hesap, çalışma alanı ve içerikle yeniden deneme aynı aktarımı kullanır.
 
 `20261118000700_team_seo_import_stage.sql` ve `20261118000800_team_seo_import_apply.sql` pilot projede kuruludur. **Hazırlananları incele** ekranı iki kaynak ile varsa güncel ortak taslağı aynı SKU için gösterir. Yetkili üye kaynağı seçip **Ortak taslağa uygula** düğmesine basar. Uygulama sırasında ortak sürüm değişmişse yeniden inceleme gerekir. Önceki ortak taslak ve iki kaynak saklanır. Ürünler ekranının ortak SEO taslaklarına geçişi ve zamanlanmış feed yayını sıradadır.
+## IdeaSoft otomatik token yenileme (OAuth)
+
+IdeaSoft erişim token'ı 24 saat geçerlidir. Yönetici **Ayarlar → Mağaza → IdeaSoft → Otomatik token yenileme** bölümünden bir kez yetki verdiğinde token elle girilmeden yenilenir ([IdeaSoft kimlik doğrulama belgesi](https://ideasoft.dev/tr/getting-started/authentication)). Yenileme token'ı 2 ay geçerlidir ve her yenilemede değişir; uygulama 2 ay hiç kullanılmazsa yeniden yetki gerekir.
+
+Akış: yönetici IdeaSoft panelinde bir API kaydı açar ve Redirect URL olarak `https://<proje>.supabase.co/functions/v1/team-ideasoft-oauth` adresini yazar (uygulama bu adresi gösterir). Client ID ve Client Secret uygulamaya girilir; `team-ideasoft-oauth` işlevi tek kullanımlık bir `state` üretip IdeaSoft yetki sayfasını açtırır. Onaydan sonra IdeaSoft tarayıcıyı aynı işleve yönlendirir; yetki kodu yalnızca 30 saniye geçerli olduğu için işlev kodu hemen token'a çevirir. Client Secret ve yenileme token'ı Vault'ta, erişim token'ı mevcut `team_private.ideasoft_tokens` kaydında durur. `team-ideasoft` işlevi her istekten önce token'ın bitmesine 5 dakikadan az kaldıysa yeniler; aynı anda tek yenileme yapılır.
+
+Kurulum:
+
+1. `migrations/20261218003700_team_ideasoft_oauth.sql` dosyasını uygulayın.
+2. `functions/team-ideasoft-oauth` işlevini **JWT doğrulaması kapalı** yayımlayın (`supabase functions deploy team-ideasoft-oauth --no-verify-jwt`; panelde "Verify JWT" kapalı). IdeaSoft'un tarayıcı yönlendirmesi oturum başlığı taşımaz; işlev POST isteklerinde oturumu ve rolü kendisi doğrular, GET yalnızca bir yöneticinin başlattığı `state` ile çalışır.
+3. `functions/team-ideasoft` işlevini güncel `handler.ts` ile yeniden yayımlayın (yenileme adımı burada).
+4. Mağaza adresi `TEAM_IDEASOFT_<ÇALIŞMA_ALANI_UUID>` secret'ındaki `origin` alanından okunur; önceden tanımlı olmalıdır.
+
+Göç ya da işlev kurulmadıysa `team-ideasoft` eskisi gibi elle girilen token'la çalışır. Elle token güncelleme yedek yol olarak durur. Bu cihazdaki **Access Token** alanı yalnızca cihazın kendi doğrudan işlemleri içindir; ortak bağlantı onu kullanmaz.
+
+`tests/teamIdeasoftOauthDb.test.mjs` (PGlite ve Vault taklidiyle) saklama, tek kullanımlık state ve yenileme hakkını; `functions/team-ideasoft-oauth/handler.test.ts` başlatma ve geri dönüşü; `functions/team-ideasoft/handler.test.ts` yenileme adımını sınar. Gerçek IdeaSoft mağazasıyla uçtan uca deneme yapılmadı.
+
 ## Ortak IdeaSoft bağlantısı — geliştirme durumu
 
 `functions/team-ideasoft` sunucudaki çalışma alanı anahtarıyla bağlantı testi, SKU çözümleme,

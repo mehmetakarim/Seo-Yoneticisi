@@ -7,14 +7,20 @@ const user = "22222222-2222-4222-8222-222222222222";
 const anotherUser = "33333333-3333-4333-8333-333333333333";
 const configuredOrigin = "https://merchant.example.com";
 type MerchantFetch = (url: string, init?: RequestInit) => Response | Promise<Response>;
-function fixture(options: { role?: string; member?: boolean; configured?: boolean; origin?: string; fallbackToken?: string | null; remoteStatus?: number; remoteBody?: unknown; expired?: boolean; merchant?: MerchantFetch; rpc?: MerchantFetch; tokenRpc?: MerchantFetch; pageRpc?: MerchantFetch; pageState?: MerchantFetch; inCatalog?: boolean } = {}) {
+function fixture(options: { role?: string; member?: boolean; configured?: boolean; origin?: string; fallbackToken?: string | null; remoteStatus?: number; remoteBody?: unknown; expired?: boolean; merchant?: MerchantFetch; rpc?: MerchantFetch; tokenRpc?: MerchantFetch; pageRpc?: MerchantFetch; pageState?: MerchantFetch; inCatalog?: boolean; oauth?: MerchantFetch } = {}) {
   const calls: { url: string; init?: RequestInit }[] = [];
+  // OAuth yenileme çağrıları ayrı tutulur; mevcut testler çağrı sırasına bakıyor.
+  const oauthCalls: { url: string; init?: RequestInit }[] = [];
   const env = (key: string) => ({
     SUPABASE_URL: "https://project.supabase.co", SUPABASE_ANON_KEY: "public-key", SUPABASE_SECRET_KEYS: '{"default":"sb_secret_test-only"}',
     [`TEAM_IDEASOFT_${workspace.replaceAll("-", "_")}`]: options.configured === false ? undefined : JSON.stringify({ origin: options.origin ?? configuredOrigin, token: options.fallbackToken === undefined ? "server-only-token" : options.fallbackToken }),
   })[key];
   const request: typeof fetch = async (input, init) => {
     const url = String(input);
+    if (/\/rpc\/team_ideasoft_oauth_|\/oauth\/v2\/token$/.test(url)) {
+      oauthCalls.push({ url, init });
+      return options.oauth ? options.oauth(url, init) : Response.json({ status: "none" });
+    }
     calls.push({ url, init });
     if (url.endsWith("/auth/v1/user")) return Response.json({
       id: new Headers(init?.headers).get("Authorization") === "Bearer user-session" ? user : anotherUser,
@@ -35,7 +41,7 @@ function fixture(options: { role?: string; member?: boolean; configured?: boolea
   const run = (body: object = { operation: "health" }, authorized: boolean | string = true) => handleIdeasoft(new Request("https://function.example.com", {
     method: "POST", headers: authorized ? { Authorization: `Bearer ${authorized === true ? "user-session" : authorized}` } : {}, body: JSON.stringify({ workspace, ...body }),
   }), env, request);
-  return { run, calls };
+  return { run, calls, oauthCalls };
 }
 
 test("missing or expired login never calls the merchant", async () => {
@@ -655,4 +661,63 @@ test("an already recorded push can replay without a working Vault token lookup",
   stored = null;
   assert.deepEqual(await (await f.run(push)).json(), original);
   assert.equal(f.writes().length, 1);
+});
+
+const form = (init?: RequestInit) => Object.fromEntries(new URLSearchParams(String(init?.body)));
+const json = (init?: RequestInit) => JSON.parse(String(init?.body));
+
+test("an expiring OAuth token is refreshed before the merchant call and both rotated tokens are stored", async () => {
+  let current = "old-access";
+  const f = fixture({
+    oauth: (url, init) => {
+      if (url.endsWith("team_ideasoft_oauth_claim")) return Response.json({
+        status: "refresh", claim: "44444444-4444-4444-8444-444444444444", client_id: "client-1", client_secret: "secret-1", refresh_token: "refresh-1",
+      });
+      if (url.endsWith("/oauth/v2/token")) return Response.json({ access_token: "new-access", refresh_token: "refresh-2", expires_in: 86400, token_type: "bearer" });
+      current = json(init).access_token;
+      return Response.json(true);
+    },
+    tokenRpc: () => Response.json({ token: current, version: 2 }),
+  });
+  assert.deepEqual(await (await f.run()).json(), { configured: true, connected: true });
+  const [claim, exchange, saved] = f.oauthCalls;
+  assert.deepEqual(json(claim.init), { target_workspace: workspace, target_origin: configuredOrigin });
+  assert.equal(exchange.url, `${configuredOrigin}/oauth/v2/token`);
+  assert.deepEqual(form(exchange.init), { grant_type: "refresh_token", client_id: "client-1", client_secret: "secret-1", refresh_token: "refresh-1" });
+  assert.equal(new Headers(exchange.init?.headers).get("Authorization"), null);
+  assert.deepEqual(json(saved.init), {
+    target_workspace: workspace, claim: "44444444-4444-4444-8444-444444444444",
+    access_token: "new-access", new_refresh_token: "refresh-2", expires_in: 86400, rejected: false,
+  });
+  const merchant = f.calls.find(({ url }) => url.startsWith(configuredOrigin));
+  assert.equal(new Headers(merchant?.init?.headers).get("Authorization"), "Bearer new-access");
+});
+
+test("a rejected refresh asks for re-authorization; outages and malformed replies only release the claim", async () => {
+  const outcome = async (reply: () => Response | Promise<Response>) => {
+    const f = fixture({ oauth: (url) => url.endsWith("team_ideasoft_oauth_claim")
+      ? Response.json({ status: "refresh", claim: "44444444-4444-4444-8444-444444444444", client_id: "c", client_secret: "s", refresh_token: "r" })
+      : url.endsWith("/oauth/v2/token") ? reply() : Response.json(true) });
+    // Yenileme başarısız olsa da istek eldeki token ile sürer.
+    assert.equal((await f.run()).status, 200);
+    return json(f.oauthCalls.at(-1)?.init);
+  };
+  const released = { access_token: null, new_refresh_token: null, expires_in: null };
+  assert.deepEqual(await outcome(() => Response.json({ error: "invalid_grant" }, { status: 400 })), {
+    target_workspace: workspace, claim: "44444444-4444-4444-8444-444444444444", ...released, rejected: true });
+  assert.equal((await outcome(() => Response.json({ error: "server_error" }, { status: 500 }))).rejected, false);
+  assert.equal((await outcome(() => Response.json({ access_token: "a b", refresh_token: "r", expires_in: 86400 }))).rejected, false);
+  assert.equal((await outcome(() => { throw new Error("network"); })).rejected, false);
+});
+
+test("fresh, absent or uninstalled OAuth adds one claim call and no token exchange; manual rotation skips it", async () => {
+  for (const oauth of [() => Response.json({ status: "fresh" }), () => Response.json({ status: "reauth" }),
+    () => Response.json({ code: "PGRST202" }, { status: 404 })]) {
+    const f = fixture({ oauth });
+    assert.equal((await f.run()).status, 200);
+    assert.equal(f.oauthCalls.length, 1);
+  }
+  const rotation = fixture({ role: "owner", tokenRpc: (url) => url.endsWith("team_get_ideasoft_token") ? Response.json(null) : Response.json({ version: 1 }) });
+  await rotation.run({ operation: "rotate_token", origin: configuredOrigin, token: "manual-token", replace_valid: true });
+  assert.equal(rotation.oauthCalls.length, 0);
 });
