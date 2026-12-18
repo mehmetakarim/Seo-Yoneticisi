@@ -13,6 +13,12 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.23.1
+
+- **Ekip yönetimi.** Yöneticiler Sistem → Ekip ekranından ekibe üye ekleyebilir, yetkileri (Yönetici, Düzenleyici, Görüntüleyici) değiştirebilir ve üyeyi ekipten çıkarabilir.
+- **Yeni üyeye geçici parola.** Yönetici hesabı geçici parolayla açar; kişi ilk girişte kendi parolasını belirlemeye yönlendirilir.
+- **Parola değiştirme.** Herkes kendi parolasını Sistem → Ekip ekranından değiştirebilir.
+
 ## v0.23.0
 
 - **Yeni görünüm.** Uygulama Trendyol'un açık kaynak tasarım sistemi Baklava ile yenilendi: düğmeler, alanlar, seçim kutuları, pencereler ve ipuçları tek bir düzende.
