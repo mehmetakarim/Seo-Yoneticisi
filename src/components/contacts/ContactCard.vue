@@ -326,6 +326,17 @@ function toggleCustomerType(kind: keyof typeof customerTypes, checked: boolean) 
   const types = f.value.profile.customer_types.filter((item) => item !== kind);
   f.value.profile.customer_types = checked ? [...types, kind] : types;
 }
+
+/** bl-tag tıklanınca kendi seçimini çevirir; gerçek durum bileşenin kendi verisidir. */
+function pickKind(event: Event, kind: typeof temas.value.kind) {
+  temas.value.kind = kind;
+  const tag = event.currentTarget as HTMLElement & { selected: boolean };
+  queueMicrotask(() => { tag.selected = temas.value.kind === kind; });
+}
+function useSuggestion(event: Event, tag: string) {
+  (event.currentTarget as HTMLElement & { selected: boolean }).selected = false;
+  void etiketEkle(tag);
+}
 </script>
 
 <template>
@@ -351,135 +362,141 @@ function toggleCustomerType(kind: keyof typeof customerTypes, checked: boolean) 
       olduğu gibi duruyor.
     </p>
 
-    <div class="grid">
-      <bl-input label="Ad soyad" label-fixed :value="f.name" placeholder="Zorunlu" @bl-input="f.name = $event.detail" />
-      <bl-input label="Firma" label-fixed :value="f.company" @bl-input="f.company = $event.detail" />
-      <bl-input label="E-posta" label-fixed :value="f.email" type="email" @bl-input="f.email = $event.detail" />
-      <bl-input label="Telefon" label-fixed :value="f.phone" @bl-input="f.phone = $event.detail" />
-      <bl-select label="Kanal" label-fixed :value="f.channel || NONE"
-        @bl-select="f.channel = $event.detail?.value === NONE ? '' : String($event.detail?.value ?? '')">
-        <bl-select-option v-for="k in KANALLAR" :key="k" :value="k || NONE">{{ k || "—" }}</bl-select-option>
-      </bl-select>
+    <div class="cc-layout" :class="{ single: !store.contact }">
+      <div class="cc-col">
+        <section class="cc-box">
+          <h3>Kişi bilgileri</h3>
+          <div class="cc-grid">
+            <bl-input label="Ad soyad" label-fixed :value="f.name" placeholder="Zorunlu" @bl-input="f.name = $event.detail" />
+            <bl-input label="Firma" label-fixed :value="f.company" @bl-input="f.company = $event.detail" />
+            <bl-input label="E-posta" label-fixed :value="f.email" type="email" @bl-input="f.email = $event.detail" />
+            <bl-input label="Telefon" label-fixed :value="f.phone" @bl-input="f.phone = $event.detail" />
+            <bl-select label="Kanal" label-fixed :value="f.channel || NONE"
+              @bl-select="f.channel = $event.detail?.value === NONE ? '' : String($event.detail?.value ?? '')">
+              <bl-select-option v-for="k in KANALLAR" :key="k" :value="k || NONE">{{ k || "—" }}</bl-select-option>
+            </bl-select>
+          </div>
+        </section>
+
+        <section v-if="showSalesProfile" class="cc-box">
+          <h3>Müşteri profili</h3>
+          <div class="cc-grid">
+            <bl-input label="Ad" label-fixed :value="f.profile.first_name" @bl-input="f.profile.first_name = $event.detail" />
+            <bl-input label="Soyad" label-fixed :value="f.profile.last_name" @bl-input="f.profile.last_name = $event.detail" />
+            <bl-input label="Ülke kodu" label-fixed :value="f.profile.country_code" @bl-input="f.profile.country_code = $event.detail" />
+            <bl-input label="Posta kodu" label-fixed :value="f.profile.postal_code" @bl-input="f.profile.postal_code = $event.detail" />
+            <bl-textarea class="wide" label="Adres" label-fixed :value="f.profile.address" rows="2" @bl-input="f.profile.address = $event.detail" />
+            <div class="wide">
+              <div class="cc-label">Müşteri türü</div>
+              <div class="cc-row">
+                <bl-checkbox v-for="(label, key) in customerTypes" :key="key" :checked="f.profile.customer_types.includes(key)"
+                  @bl-checkbox-change="toggleCustomerType(key, $event.detail)">{{ label }}</bl-checkbox>
+              </div>
+            </div>
+          </div>
+          <p v-if="store.contact?.kobidestek_legacy" class="cc-note">KOBİ Destek müşteri kaydı {{ store.contact.kobidestek_legacy.id }}</p>
+        </section>
+
+        <!-- Fazın kalbi: bu tarih Bugün kuyruğunu besliyor. -->
+        <section class="cc-box">
+          <h3>Sonraki adım</h3>
+          <p class="cc-note">Tarih verirseniz kişi o gün Bugün listesinde çıkar.</p>
+          <div class="cc-step">
+            <bl-input label="Tarih" label-fixed :value="f.nextStepAt" type="date" @bl-input="f.nextStepAt = $event.detail" />
+            <bl-input label="Ne yapılacak?" label-fixed :value="f.nextStepNote" placeholder="ör. fiyat ver" @bl-input="f.nextStepNote = $event.detail" />
+          </div>
+          <bl-textarea label="Not" label-fixed :value="f.note" rows="2" @bl-input="f.note = $event.detail" />
+        </section>
+
+        <template v-if="store.contact">
+          <!-- İlgi etiketleri: kanal "nereden geldi", etiket "neyle ilgileniyor". -->
+          <section class="cc-box">
+            <h3>İlgi etiketleri</h3>
+            <div class="cc-row">
+              <bl-tag v-for="t in store.contact.tags" :key="t" size="small" variant="removable" :value="t" :disabled="editBlocked"
+                @bl-tag-click="etiketCikar(t)">{{ t }}</bl-tag>
+              <bl-input style="width: 180px" size="small" :value="yeniEtiket" placeholder="Etiket ekle…" @keyup.enter="etiketEkle(yeniEtiket)" @bl-input="yeniEtiket = $event.detail" />
+            </div>
+            <div v-if="etiketOnerileri.length" class="cc-row">
+              <span class="cc-note">Kullandıklarınız:</span>
+              <bl-tag v-for="t in etiketOnerileri" :key="t" size="small" variant="selectable" :disabled="editBlocked"
+                @bl-tag-click="useSuggestion($event, t)">{{ t }}</bl-tag>
+            </div>
+          </section>
+
+          <!-- SEO tarafıyla CRM'i birleştiren tek yer. -->
+          <section class="cc-box">
+            <h3>İlgilendiği ürünler</h3>
+            <div v-for="p in store.contactProducts" :key="p.sku" class="cc-product">
+              <Icon name="box" :size="14" />
+              <span>{{ p.name === p.sku ? bagliUrunAdlari.get(p.sku) ?? p.sku : p.name }}</span>
+              <bl-button variant="tertiary" kind="neutral" size="small" icon="close" :disabled="editBlocked"
+                :label="`${bagliUrunAdlari.get(p.sku) ?? p.name} bağlantısını kaldır`" @bl-click="urunBaginiKaldir(p.sku)" />
+            </div>
+            <bl-input icon="search" :value="urunArama" aria-label="Bağlanacak ürünü ara"
+              :placeholder="typeof store.contact.id === 'string' ? 'Ortak katalogda ürün ara' : 'Ürün ara ve bağla (en az 3 harf)'"
+              @bl-input="urunAra($event.detail)" />
+            <p v-if="urunHatasi" class="cc-note" role="status">{{ urunHatasi }}</p>
+            <div v-if="urunSonuc.length" class="cc-results om-scroll">
+              <bl-button v-for="m in urunSonuc" :key="m.sku" class="cc-result" variant="tertiary" kind="neutral"
+                :disabled="editBlocked" @bl-click="urunBagla(m)">{{ m.name }}</bl-button>
+            </div>
+          </section>
+        </template>
+        <p v-else class="cc-note">Kişiyi kaydettikten sonra temas geçmişi ve sonraki adım takibi açılır.</p>
+      </div>
+
+      <div v-if="store.contact" class="cc-col">
+        <section class="cc-box">
+          <h3>Temas ekle</h3>
+          <div class="cc-row">
+            <bl-tag v-for="t in TEMAS_TURLERI" :key="t.key" size="small" variant="selectable" :selected="temas.kind === t.key"
+              @bl-tag-click="pickKind($event, t.key)">{{ t.label }}</bl-tag>
+          </div>
+          <bl-input label="Ne konuşuldu?" label-fixed :value="temas.note" @bl-input="temas.note = $event.detail" />
+          <!-- Temas + yeni randevu TEK adımda — ayrılırsa ikincisi unutulur. -->
+          <div class="cc-step">
+            <bl-input label="Sonraki adım tarihi" label-fixed :value="temas.nextStepAt" type="date" @bl-input="temas.nextStepAt = $event.detail" />
+            <bl-input label="Sonraki adım" label-fixed :value="temas.nextStepNote" placeholder="isteğe bağlı" @bl-input="temas.nextStepNote = $event.detail" />
+          </div>
+          <div class="cc-actions">
+            <bl-button :disabled="editBlocked" :loading="savingEvent" @bl-click="temasEkle">Temas kaydet</bl-button>
+          </div>
+        </section>
+
+        <!-- Teklifler: kişinin ne aldığı/almadığı temas geçmişinin bir parçası. -->
+        <section v-if="teklifler.length" class="cc-box">
+          <h3>Teklifler</h3>
+          <bl-table class="dense">
+            <bl-table-body>
+              <bl-table-row v-for="t in teklifler" :key="t.id" class="cc-clickable" @click="teklifAc(t.id)">
+                <bl-table-cell class="row-head">{{ t.no }}</bl-table-cell>
+                <bl-table-cell>{{ t.status_label }}</bl-table-cell>
+                <bl-table-cell><span class="cell-end">{{ paraB(t.grand_total, t.currency) }}</span></bl-table-cell>
+              </bl-table-row>
+            </bl-table-body>
+          </bl-table>
+        </section>
+
+        <section class="cc-box">
+          <h3>Temas geçmişi</h3>
+          <p v-if="!store.contactEvents.length" class="cc-note">
+            Henüz temas kaydı yok. İlk aramayı veya maili buraya yazarsanız, kişinin ne zaman
+            hangi konuyla geldiğini sonra hatırlarsınız.
+          </p>
+          <bl-table v-else class="dense">
+            <bl-table-body>
+              <bl-table-row v-for="e in store.contactEvents" :key="e.id">
+                <bl-table-cell style="width: 1%; white-space: nowrap">{{ tarih(e.at) }}</bl-table-cell>
+                <bl-table-cell class="row-head" style="width: 1%; white-space: nowrap">{{ TEMAS_ETIKET[e.kind] ?? e.kind }}</bl-table-cell>
+                <bl-table-cell>{{ e.note || "—" }}</bl-table-cell>
+              </bl-table-row>
+            </bl-table-body>
+          </bl-table>
+        </section>
+      </div>
     </div>
 
-    <div v-if="showSalesProfile" class="grid">
-      <bl-input label="Ad" label-fixed :value="f.profile.first_name" @bl-input="f.profile.first_name = $event.detail" />
-      <bl-input label="Soyad" label-fixed :value="f.profile.last_name" @bl-input="f.profile.last_name = $event.detail" />
-      <bl-textarea label="Adres" label-fixed :value="f.profile.address" rows="2" @bl-input="f.profile.address = $event.detail" />
-      <bl-input label="Ülke kodu" label-fixed :value="f.profile.country_code" @bl-input="f.profile.country_code = $event.detail" />
-      <bl-input label="Posta kodu" label-fixed :value="f.profile.postal_code" @bl-input="f.profile.postal_code = $event.detail" />
-      <fieldset>
-        <legend>Müşteri türü</legend>
-        <bl-checkbox v-for="(label, key) in customerTypes" :key="key" :checked="f.profile.customer_types.includes(key)"
-          @bl-checkbox-change="toggleCustomerType(key, $event.detail)">{{ label }}</bl-checkbox>
-      </fieldset>
-    </div>
-    <p v-if="store.contact?.kobidestek_legacy" class="hint">KOBİ Destek müşteri kaydı {{ store.contact.kobidestek_legacy.id }}</p>
-
-    <!-- Fazın kalbi: bu tarih Bugün kuyruğunu besliyor. -->
-    <div class="adim">
-      <div class="adim-bas">
-        <Icon name="calendarClock" :size="14" :stroke-width="2" />
-        <b>Sonraki adım</b>
-        <span class="adim-not">tarih verirseniz o gün Bugün listesinde çıkar</span>
-      </div>
-      <div class="adim-alan">
-        <bl-input :value="f.nextStepAt" type="date" @bl-input="f.nextStepAt = $event.detail" />
-        <bl-input :value="f.nextStepNote" placeholder="Ne yapılacak? (ör. fiyat ver)" @bl-input="f.nextStepNote = $event.detail" />
-      </div>
-    </div>
-
-    <bl-textarea label="Not" label-fixed :value="f.note" class="tam" rows="2" @bl-input="f.note = $event.detail" />
-
-    <template v-if="store.contact">
-      <!-- İlgi etiketleri: kanal "nereden geldi", etiket "neyle ilgileniyor". -->
-      <div class="etiket">
-        <label class="lbl">İlgi etiketleri</label>
-        <div class="et-satir">
-          <span v-for="t in store.contact.tags" :key="t" class="chip on">
-            {{ t }}
-            <bl-button variant="tertiary" kind="neutral" size="small" icon="close" :disabled="editBlocked" :label="`${t} etiketini kaldır`" @bl-click="etiketCikar(t)"></bl-button>
-          </span>
-          <bl-input :value="yeniEtiket" class="et-giris" placeholder="Etiket ekle…" @keyup.enter="etiketEkle(yeniEtiket)" @bl-input="yeniEtiket = $event.detail" />
-        </div>
-        <div v-if="etiketOnerileri.length" class="et-oneri">
-          <span class="ono">Kullandıklarınız:</span>
-          <button v-for="t in etiketOnerileri" :key="t" class="chip" :disabled="editBlocked" @click="etiketEkle(t)">
-            {{ t }}
-          </button>
-        </div>
-      </div>
-
-      <!-- SEO tarafıyla CRM'i birleştiren tek yer. -->
-      <div class="etiket">
-        <label class="lbl">İlgilendiği ürünler</label>
-        <div v-for="p in store.contactProducts" :key="p.sku" class="urun-sat">
-          <Icon name="box" :size="13" :stroke-width="1.9" />
-          <span class="urun-ad">{{ p.name === p.sku ? bagliUrunAdlari.get(p.sku) ?? p.sku : p.name }}</span>
-          <bl-button variant="tertiary" kind="neutral" size="small" icon="close" :disabled="editBlocked" :label="`${bagliUrunAdlari.get(p.sku) ?? p.name} bağlantısını kaldır`" @bl-click="urunBaginiKaldir(p.sku)"></bl-button>
-        </div>
-        <bl-input :value="urunArama" :placeholder="typeof store.contact.id === 'string' ? 'Ortak katalogda ürün ara' : 'Ürün ara ve bağla (en az 3 harf)'" aria-label="Bağlanacak ürünü ara" @bl-input="urunAra($event.detail)" />
-        <p v-if="urunHatasi" class="hint" role="status">{{ urunHatasi }}</p>
-        <div v-if="urunSonuc.length" class="urun-sonuc om-scroll">
-          <button v-for="m in urunSonuc" :key="m.sku" class="us-sat" :disabled="editBlocked" @click="urunBagla(m)">
-            {{ m.name }}
-          </button>
-        </div>
-      </div>
-    </template>
-
-    <template v-if="store.contact">
-      <div class="ayrac"></div>
-
-      <div class="temas">
-        <b>Temas ekle</b>
-        <div class="tur">
-          <button
-            v-for="t in TEMAS_TURLERI"
-            :key="t.key"
-            class="chip"
-            :class="{ on: temas.kind === t.key }"
-            @click="temas.kind = t.key"
-          >
-            {{ t.label }}
-          </button>
-        </div>
-        <bl-input :value="temas.note" placeholder="Ne konuşuldu?" @bl-input="temas.note = $event.detail" />
-        <!-- Temas + yeni randevu TEK adımda — ayrılırsa ikincisi unutulur. -->
-        <div class="adim-alan">
-          <bl-input :value="temas.nextStepAt" type="date" @bl-input="temas.nextStepAt = $event.detail" />
-          <bl-input :value="temas.nextStepNote" placeholder="Sonraki adım (isteğe bağlı)" @bl-input="temas.nextStepNote = $event.detail" />
-        </div>
-        <bl-button :disabled="editBlocked" @bl-click="temasEkle">{{ savingEvent ? "Kaydediliyor…" : "Temas kaydet" }}</bl-button>
-      </div>
-
-      <!-- Teklifler: kişinin ne aldığı/almadığı temas geçmişinin bir parçası. -->
-      <div v-if="teklifler.length" class="gecmis">
-        <b>Teklifler</b>
-        <button v-for="t in teklifler" :key="t.id" class="teklif-sat" @click="teklifAc(t.id)">
-          <span class="ts-no">{{ t.no }}</span>
-          <span class="ts-durum">{{ t.status_label }}</span>
-          <span class="ts-tut">{{ paraB(t.grand_total, t.currency) }}</span>
-        </button>
-      </div>
-
-      <div class="gecmis">
-        <b>Temas geçmişi</b>
-        <div v-if="!store.contactEvents.length" class="bos">
-          Henüz temas kaydı yok. İlk aramayı veya maili buraya yazarsanız, kişinin ne zaman
-          hangi konuyla geldiğini sonra hatırlarsınız.
-        </div>
-        <div v-for="e in store.contactEvents" :key="e.id" class="olay">
-          <span class="olay-tarih">{{ tarih(e.at) }}</span>
-          <span class="olay-tur">{{ TEMAS_ETIKET[e.kind] ?? e.kind }}</span>
-          <span class="olay-not">{{ e.note || "—" }}</span>
-        </div>
-      </div>
-    </template>
-
-    <p v-else class="hint">
-      Kişiyi kaydettikten sonra temas geçmişi ve sonraki adım takibi açılır.
-    </p>
     <ContactConflictModal v-if="sharedContactId && conflictModal" :key="`${sharedContactId}:${conflictModal}`"
       :id="sharedContactId" :name="store.contact?.name || ''" :mode="conflictModal" :history="contactHistory"
       @close="closeConflictModal" @accepted="contactResolved" />
@@ -487,278 +504,39 @@ function toggleCustomerType(kind: keyof typeof customerTypes, checked: boolean) 
 </template>
 
 <style scoped>
-.conflict-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 14px;
+.card { flex: 1; min-width: 0; overflow-y: auto; padding: var(--bl-size-m) var(--bl-size-xl) var(--bl-size-2xl); }
+.head { display: flex; align-items: center; justify-content: space-between; gap: var(--bl-size-m); margin-bottom: var(--bl-size-m); }
+.head h2 { margin: 0; font: var(--bl-font-title-1-medium); color: var(--bl-color-neutral-darkest); overflow-wrap: anywhere; }
+.head h2:focus { outline: none; }
+.head-btns { display: flex; gap: var(--bl-size-2xs); flex: none; }
+.conflict-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bl-size-2xs); margin-bottom: var(--bl-size-m); }
+.contact-conflict { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bl-size-2xs); }
+.contact-conflict p { margin: 0; font: var(--bl-font-body-text-2); color: var(--red); }
+.hint { margin: 0 0 var(--bl-size-m); }
+
+/* İki sütun: solda kişinin bilgileri, sağda temaslar. Dar alanda tek sütuna düşer. */
+.cc-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: var(--bl-size-m); align-items: start; }
+.cc-layout.single { grid-template-columns: minmax(0, 640px); }
+.cc-col { display: flex; flex-direction: column; gap: var(--bl-size-m); min-width: 0; }
+.cc-box {
+  display: flex; flex-direction: column; gap: var(--bl-size-xs);
+  padding: var(--bl-size-m);
+  border: 1px solid var(--bl-color-neutral-lighter);
+  border-radius: var(--bl-border-radius-l);
+  background: var(--bl-color-neutral-full);
 }
-.contact-conflict {
-  display: flex;
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  padding: 12px;
-  border: 1px solid var(--warn-border);
-  border-radius: 8px;
-  background: var(--warn-bg);
-  color: var(--warn-text);
-  font-size: 12px;
-}
-.contact-conflict p { margin: 0; }
-.card {
-  flex: 1;
-  min-width: 0;
-  overflow-y: auto;
-  padding: 20px 24px 40px;
-  container-type: inline-size;
-  container-name: contact-detail;
-}
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-h2 {
-  font-size: 17px;
-  font-weight: 640;
-  letter-spacing: -0.015em;
-  margin: 0;
-  color: var(--c-text);
-}
-.head-btns {
-  display: flex;
-  gap: 8px;
-  flex: none;
-}
-@container contact-detail (max-width: 420px) {
-  .head { flex-wrap: wrap; }
-  .head h2 { min-width: 0; overflow-wrap: anywhere; }
-  .head-btns { max-width: 100%; flex-wrap: wrap; justify-content: flex-end; margin-inline-start: auto; }
-}
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 12px;
-}
-label,
-.tam {
-  display: block;
-  font-size: 11.5px;
-  font-weight: 560;
-  color: var(--c-faint);
-}
-.tam {
-  margin-top: 12px;
-}
-input,
-select,
-textarea {
-  display: block;
-  width: 100%;
-  margin-top: 5px;
-  padding: 8px 10px;
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  background: var(--c-input);
-  color: var(--c-text);
-  font-size: 13px;
-  font-family: inherit;
-  outline: none;
-}
-textarea {
-  resize: vertical;
-}
-.adim {
-  margin-top: 16px;
-  padding: 13px 14px;
-  border: 1px solid var(--c-border);
-  border-radius: 10px;
-  background: var(--c-list);
-}
-.adim-bas {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 13px;
-  color: var(--c-text);
-}
-.adim-not {
-  font-size: 11.5px;
-  color: var(--c-faint);
-  font-weight: 400;
-}
-.adim-alan {
-  display: flex;
-  gap: 8px;
-  margin-top: 9px;
-}
-.adim-alan bl-input:first-child {
-  flex: none;
-  width: 150px;
-}
-@container contact-detail (max-width: 360px) {
-  .adim-alan { flex-direction: column; }
-  .adim-alan bl-input:first-child { width: 100%; }
-}
-.etiket {
-  margin-top: 16px;
-}
-.lbl {
-  display: block;
-  font-size: 11.5px;
-  font-weight: 560;
-  color: var(--c-faint);
-  margin-bottom: 6px;
-}
-.et-satir {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-.et-giris {
-  width: 150px;
-  margin-top: 0;
-  padding: 5px 9px;
-  font-size: 12.5px;
-}
-.et-oneri {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-top: 8px;
-}
-.ono {
-  font-size: 11.5px;
-  color: var(--c-faint);
-}
-.urun-sat {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 0;
-  font-size: 12.5px;
-  color: var(--c-text);
-  border-bottom: 1px solid var(--c-border);
-}
-.urun-ad {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.urun-sonuc {
-  max-height: 148px;
-  overflow-y: auto;
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  margin-top: 6px;
-}
-.us-sat {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 7px 10px;
-  border: none;
-  background: none;
-  color: var(--c-text);
-  font-size: 12.5px;
-  cursor: pointer;
-}
-.us-sat:hover {
-  background: var(--c-hover);
-}
-.ayrac {
-  height: 1px;
-  background: var(--c-border);
-  margin: 22px 0 18px;
-}
-.temas b,
-.gecmis b {
-  display: block;
-  font-size: 13px;
-  font-weight: 620;
-  color: var(--c-text);
-  margin-bottom: 9px;
-}
-.tur {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 9px;
-}
-.temas bl-button {
-  margin-top: 10px;
-}
-.gecmis {
-  margin-top: 24px;
-}
-.bos {
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: var(--c-faint);
-  max-width: 460px;
-}
-.teklif-sat {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 8px 0;
-  border: none;
-  border-bottom: 1px solid var(--c-border);
-  background: none;
-  cursor: pointer;
-  font-size: 12.5px;
-  text-align: left;
-}
-.teklif-sat:hover .ts-no {
-  color: var(--accent);
-}
-.ts-no {
-  flex: none;
-  width: 96px;
-  font-weight: 560;
-  color: var(--c-text);
-}
-.ts-durum {
-  flex: 1;
-  color: var(--c-faint);
-}
-.ts-tut {
-  flex: none;
-  font-variant-numeric: tabular-nums;
-  color: var(--c-text);
-  font-weight: 560;
-}
-.olay {
-  display: flex;
-  gap: 12px;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--c-border);
-  font-size: 12.5px;
-}
-.olay-tarih {
-  flex: none;
-  width: 76px;
-  color: var(--c-faint);
-  font-variant-numeric: tabular-nums;
-}
-.olay-tur {
-  flex: none;
-  width: 82px;
-  font-weight: 560;
-  color: var(--c-mid);
-}
-.olay-not {
-  color: var(--c-text);
-  min-width: 0;
-}
+.cc-box h3 { margin: 0; font: var(--bl-font-title-3-semibold); color: var(--bl-color-neutral-darkest); }
+.cc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--bl-size-xs) var(--bl-size-m); }
+.cc-grid .wide { grid-column: 1 / -1; }
+.cc-step { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: var(--bl-size-m); }
+.cc-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bl-size-2xs) var(--bl-size-m); }
+.cc-label { margin-bottom: var(--bl-size-3xs); font: var(--bl-font-caption); color: var(--bl-color-neutral-dark); }
+.cc-note { margin: 0; font: var(--bl-font-body-text-3); color: var(--bl-color-neutral-dark); }
+.cc-actions { display: flex; justify-content: flex-end; }
+.cc-product { display: flex; align-items: center; gap: var(--bl-size-2xs); font: var(--bl-font-body-text-2); color: var(--bl-color-neutral-darker); }
+.cc-product span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cc-results { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; border: 1px solid var(--bl-color-neutral-lighter); border-radius: var(--bl-border-radius-m); }
+.cc-result { --bl-button-display: block; --bl-button-justify: flex-start; }
+.cc-clickable { cursor: pointer; }
+@media (max-width: 520px) { .cc-grid, .cc-step { grid-template-columns: minmax(0, 1fr); } }
 </style>

@@ -588,8 +588,10 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
     </div>
 
     <!-- Kaybetme nedeni: raporlanabilmesi fazın bitiş şartı, o yüzden kapatmadan önce isteniyor. -->
-    <bl-input :value="kapatmaNedeni" v-if="q.status === 'sent'" class="neden" placeholder="Kaybedildiyse nedeni (fiyat, termin, rakip…)" @bl-input="kapatmaNedeni = $event.detail" />
+    <bl-input :value="kapatmaNedeni" v-if="q.status === 'sent'" placeholder="Kaybedildiyse nedeni (fiyat, termin, rakip…)" @bl-input="kapatmaNedeni = $event.detail" />
 
+    <section class="qe-box">
+      <h3>Teklif bilgileri</h3>
     <div class="grid">
       <div class="customer-picker">
         <label for="quote-customer-search">Müşteri</label>
@@ -623,18 +625,18 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
         <bl-select-option value="TRY">TRY</bl-select-option>
         <bl-select-option value="USD">USD</bl-select-option>
       </bl-select>
-      <label v-if="f.currency === 'USD' && !urunSecimi">
-        USD/TRY kuru
-        <bl-input :value="f.fxRate" inputmode="decimal" :readonly="locked || satirEkleniyor" :aria-invalid="gecersizKur || undefined" placeholder="Örn. 47,59" @bl-input="f.fxRate = $event.detail" />
-      </label>
+      <bl-input v-if="f.currency === 'USD' && !urunSecimi" label="USD/TRY kuru" label-fixed :value="f.fxRate" inputmode="decimal" :readonly="locked || satirEkleniyor" :aria-invalid="gecersizKur || undefined" placeholder="Örn. 47,59" @bl-input="f.fxRate = $event.detail" />
       <bl-input label="Geçerlilik" label-fixed :value="f.validUntil" type="date" :readonly="locked" @bl-input="f.validUntil = $event.detail" />
     </div>
 
     <p v-if="gecersizKur && !urunSecimi" class="hint" role="status">Geçerli bir pozitif USD/TRY kuru girin.</p>
+    </section>
 
     <!-- Satırlar -->
+    <section class="qe-box">
+      <h3>Kalemler</h3>
     <div class="tablo om-scroll-x">
-      <bl-table class="dense kalemler">
+      <bl-table v-if="q.items.length" class="dense kalemler">
         <bl-table-header>
           <bl-table-row>
             <bl-table-header-cell>Kalem</bl-table-header-cell>
@@ -649,17 +651,17 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
         <bl-table-body>
           <bl-table-row v-for="it in q.items" :key="it.id">
             <bl-table-cell>
-              <bl-input size="small" class="hucre" :readonly="satirKilidi" :value="it.name" @bl-change="satirKaydet(it, { name: $event.detail })" />
+              <bl-input size="small" :readonly="satirKilidi" :value="it.name" @bl-change="satirKaydet(it, { name: $event.detail })" />
               <span v-if="!it.sku" class="elle">elle</span>
             </bl-table-cell>
             <bl-table-cell>
-              <bl-input size="small" class="hucre num" :readonly="satirKilidi" type="number" min="0" step="1" :value="it.qty" @bl-change="satirKaydet(it, { qty: Number($event.detail) })" />
+              <bl-input size="small" :readonly="satirKilidi" type="number" min="0" step="1" :value="it.qty" @bl-change="satirKaydet(it, { qty: Number($event.detail) })" />
             </bl-table-cell>
             <bl-table-cell>
-              <bl-input size="small" class="hucre num" :readonly="satirKilidi" type="number" min="0" step="0.01" :value="it.unit_price" @bl-change="satirKaydet(it, { unit_price: Number($event.detail) })" />
+              <bl-input size="small" :readonly="satirKilidi" type="number" min="0" step="0.01" :value="it.unit_price" @bl-change="satirKaydet(it, { unit_price: Number($event.detail) })" />
             </bl-table-cell>
             <bl-table-cell>
-              <bl-input size="small" class="hucre num" :readonly="satirKilidi" type="number" min="0" step="1" :value="it.tax_rate" @bl-change="satirKaydet(it, { tax_rate: Number($event.detail) })" />
+              <bl-input size="small" :readonly="satirKilidi" type="number" min="0" step="1" :value="it.tax_rate" @bl-change="satirKaydet(it, { tax_rate: Number($event.detail) })" />
             </bl-table-cell>
             <bl-table-cell><span class="cell-end tut">{{ bicim(it.net) }}</span></bl-table-cell>
             <!-- 🔴 Yalnızca ekranda. -->
@@ -686,20 +688,15 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
     <!-- Satır ekleme -->
     <div v-if="!locked" class="ekle">
       <div class="ek-alan">
-        <bl-input :value="urunArama" :readonly="satirKilidi" aria-label="Teklife ürün eklemek için katalogda ara" :placeholder="central ? 'Ortak katalogda ürün ara' : 'Katalogdan ürün ara (en az 3 harf)'" @bl-input="urunAra($event.detail)" />
+        <bl-input label="Katalogdan ekle" label-fixed icon="search" :value="urunArama" :readonly="satirKilidi" aria-label="Teklife ürün eklemek için katalogda ara" :placeholder="central ? 'Ortak katalogda ürün ara' : 'Katalogdan ürün ara (en az 3 harf)'" @bl-input="urunAra($event.detail)" />
         <p v-if="urunAramaHatasi" class="hint" role="status">{{ urunAramaHatasi }}</p>
         <div v-if="urunSonuc.length" class="sonuc om-scroll">
-          <button v-for="m in urunSonuc" :key="m.sku" type="button" class="s-sat" :disabled="satirKilidi" @click="urunSec(m)">
-            {{ m.name }}
-          </button>
+          <bl-button v-for="m in urunSonuc" :key="m.sku" class="qe-result" variant="tertiary" kind="neutral" :disabled="satirKilidi" @bl-click="urunSec(m)">{{ m.name }}</bl-button>
         </div>
         <form v-if="urunSecimi" class="kur-ekle" @submit.prevent="katalogdanEkle">
           <strong>{{ urunSecimi.name }}</strong>
           <p v-if="urunKurIstiyor" class="hint">Mağazanın TL fiyatı girdiğiniz USD/TRY kuruyla çevrilir.</p>
-          <label v-if="f.currency === 'USD'">
-            USD/TRY kuru
-            <bl-input :value="f.fxRate" ref="kurAlani" inputmode="decimal" placeholder="Örn. 47,59" :readonly="satirKilidi" :aria-invalid="gecersizKur || undefined" @bl-input="f.fxRate = $event.detail" />
-          </label>
+          <bl-input v-if="f.currency === 'USD'" label="USD/TRY kuru" label-fixed :value="f.fxRate" ref="kurAlani" inputmode="decimal" placeholder="Örn. 47,59" :readonly="satirKilidi" :aria-invalid="gecersizKur || undefined" @bl-input="f.fxRate = $event.detail" />
           <p v-if="gecersizKur" class="hint" role="status">Geçerli bir pozitif USD/TRY kuru girin.</p>
           <div class="kur-ekle-islemleri">
             <bl-button variant="secondary" kind="neutral" :disabled="satirEkleniyor" @bl-click="urunSecimi = null">Vazgeç</bl-button>
@@ -708,7 +705,7 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
         </form>
       </div>
       <div class="ek-alan">
-        <bl-input :value="elleAd" :readonly="satirKilidi || paraBirimiDegisti" placeholder="Elle satır (montaj, nakliye…)" @keyup.enter="elleEkle" @bl-input="elleAd = $event.detail" />
+        <bl-input label="Elle satır ekle" label-fixed :value="elleAd" :readonly="satirKilidi || paraBirimiDegisti" placeholder="Elle satır (montaj, nakliye…)" @keyup.enter="elleEkle" @bl-input="elleAd = $event.detail" />
         <p v-if="paraBirimiDegisti" class="hint">Elle kalem eklemeden önce para birimini kaydedin.</p>
       </div>
     </div>
@@ -734,7 +731,11 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
       Marj %10'un altında. Katalogda 31 ürün bu aralıkta — fiyatı bilerek mi verdiniz?
     </p>
 
-    <div v-if="q.sales_context !== undefined" class="tam">
+    </section>
+
+    <section class="qe-box">
+      <h3>Ek bilgiler</h3>
+    <div v-if="q.sales_context !== undefined" class="qe-pair">
       <bl-input label="Teklif kaynağı" label-fixed :value="f.source" :readonly="locked" @bl-input="f.source = $event.detail" />
       <bl-input label="Ürün segmenti" label-fixed :value="f.segment" :readonly="locked" @bl-input="f.segment = $event.detail" />
     </div>
@@ -747,7 +748,9 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
         </li>
       </ul>
     </details>
-    <bl-textarea label="Not" label-fixed :value="f.note" class="tam" rows="2" :disabled="locked" @bl-input="f.note = $event.detail" />
+    <bl-textarea label="Not" label-fixed :value="f.note" rows="2" :disabled="locked" @bl-input="f.note = $event.detail" />
+
+    </section>
 
     <div v-if="typeof q.id === 'number'" class="alt">
       <bl-button variant="secondary" kind="danger" class="sil-teklif" @bl-click="store.deleteQuote(q.id)">Teklifi sil</bl-button>
@@ -1168,4 +1171,39 @@ tbody tr:last-child td {
 .kalemler bl-input { width: 100%; }
 .satir-eylem { display: flex; align-items: center; gap: var(--bl-size-4xs); }
 .bos { margin: var(--bl-size-xs) 0 0; font: var(--bl-font-body-text-3); color: var(--bl-color-neutral-dark); text-align: center; }
+
+/* ---- Bölümlü düzen (Baklava ölçüleri). Kişi kartıyla aynı kutu dili. ---- */
+.qe-box {
+  display: flex; flex-direction: column; gap: var(--bl-size-xs);
+  margin-top: var(--bl-size-m); padding: var(--bl-size-m);
+  border: 1px solid var(--bl-color-neutral-lighter);
+  border-radius: var(--bl-border-radius-l);
+  background: var(--bl-color-neutral-full);
+}
+.qe-box h3 { margin: 0; font: var(--bl-font-title-3-semibold); color: var(--bl-color-neutral-darkest); }
+.qe-box .grid {
+  display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  gap: var(--bl-size-xs) var(--bl-size-m); align-items: end; margin: 0;
+}
+.qe-box .customer-picker { position: relative; min-width: 0; }
+.qe-box .customer-picker > label { display: block; margin-bottom: var(--bl-size-3xs); font: var(--bl-font-caption); color: var(--bl-color-neutral-dark); }
+.qe-box .customer-input { display: flex; gap: var(--bl-size-2xs); }
+/* Müşteri araması açılır liste yönettiği için yerel giriş; görünümü bl-input ile aynı. */
+.qe-box .customer-input input {
+  flex: 1; min-width: 0; height: var(--bl-size-2xl); padding: 0 var(--bl-size-xs);
+  border: 1px solid var(--bl-color-neutral-lighter); border-radius: var(--bl-border-radius-s);
+  background: var(--bl-color-neutral-full); color: var(--bl-color-neutral-darker);
+  font: var(--bl-font-body-text-2); outline: none; box-shadow: none;
+}
+.qe-box .customer-input input:focus { border-color: var(--bl-color-primary) !important; box-shadow: none; }
+.qe-box .tablo { margin: 0; border: 0; overflow-x: auto; }
+.qe-box .ekle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--bl-size-m); margin: 0; align-items: start; }
+.qe-box .ek-alan { display: flex; flex-direction: column; gap: var(--bl-size-2xs); min-width: 0; }
+.qe-box .sonuc { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; border: 1px solid var(--bl-color-neutral-lighter); border-radius: var(--bl-border-radius-m); }
+.qe-result { --bl-button-display: block; --bl-button-justify: flex-start; }
+.qe-box .toplam { margin: 0 0 0 auto; }
+.qe-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--bl-size-m); }
+@container quote-editor (max-width: 640px) {
+  .qe-box .grid, .qe-box .ekle, .qe-pair { grid-template-columns: minmax(0, 1fr); }
+}
 </style>
