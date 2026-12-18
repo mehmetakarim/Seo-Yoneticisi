@@ -13,6 +13,14 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.23.6
+
+- **Teklifte ödeme türü.** Teklif bilgilerinde Havale, Kredi kartı ya da 1 haftalık vadeli seçilir; belgede "Ödeme şekli" olarak ve "Bu teklifteki fiyatlar … ile ödeme için geçerlidir." cümlesiyle görünür.
+- **Cari kartta ödeme tercihi.** Müşteri profiline ödeme tercihi eklendi; teklifte müşteri seçilince ödeme türü bu tercihle dolar.
+- **Site müşterisi kanalı.** Kişi kanallarına "site müşterisi" eklendi; temsilcisiz gelen siparişler ayrı izlenebilir.
+- **Yeni teklif USD ile açılır.** TRY seçeneği duruyor; mevcut teklifler değişmedi.
+- **Açılışta yalnızca sorunlar.** Bakım kontrolü penceresi kalktı; yalnızca eskimiş ya da bozuk olan, düğmesiyle birlikte bildirim olarak çıkar ve siz kapatana kadar durur.
+
 ## v0.23.5
 
 - **Yeni bildirimler.** Uyarılar artık ekranın sağ üstünde, türüne göre renkli ve ikonlu kartlarla çıkar; her kart kapatılabilir ve kalan süresini gösterir.
