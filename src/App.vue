@@ -42,12 +42,12 @@ import TeamSignIn from "./components/TeamSignIn.vue";
 import TeamChatPanel from "./components/TeamChatPanel.vue";
 import TeamPasswordDialog from "./components/TeamPasswordDialog.vue";
 import { mustChangePassword } from "./teamMembers";
+import { notify, registerNotifier } from "./notify";
 import { teamChatProductShareKey } from "./teamChatProductShare";
 import TeamChatPlayer from "./components/TeamChatPlayer.vue";
 import type { YouTubeVideo } from "./teamChatLinks";
 import { createTeamChatPip } from "./teamChatPip";
 import TeamPage from "./components/TeamPage.vue";
-import Icon from "./components/Icon.vue";
 
 const store = useStore();
 const startupReady = ref(false);
@@ -113,16 +113,36 @@ function playTeamSound() {
   }
 }
 
+let closeTeamNotice: (() => void) | undefined;
 function resetTeamNotice() {
   window.clearTimeout(teamNoticeTimer);
   teamNotice.value = null;
+  closeTeamNotice?.();
+  closeTeamNotice = undefined;
 }
+
+// store.toast() çağrıları Baklava bildirimi olarak gösterilir; her uyarı bir kez iletilir.
+const notifier = ref<HTMLElement | null>(null);
+let lastToast = -1;
+watch(notifier, (element) => registerNotifier(element), { flush: "post" });
+watch(() => store.toasts, (toasts) => {
+  for (const toast of toasts) {
+    if (toast.id <= lastToast) continue;
+    lastToast = toast.id;
+    notify(toast.text, toast.kind);
+  }
+}, { deep: true, flush: "post" });
 
 function showTeamNotice(notice: { id: string; senderName: string }) {
   if (!workspaceOpen.value || teamNotice.value?.id === notice.id) return;
   window.clearTimeout(teamNoticeTimer);
+  closeTeamNotice?.();
   teamNotice.value = notice;
-  teamNoticeTimer = window.setTimeout(resetTeamNotice, 3800);
+  closeTeamNotice = notify(`${notice.senderName} yeni bir mesaj gönderdi.`, "info", {
+    caption: "Yeni mesaj", icon: "message", duration: 6,
+    action: teamPanelOpen.value ? undefined : { label: "Sohbeti aç", onClick: () => setTeamPanelOpen(true) },
+  });
+  teamNoticeTimer = window.setTimeout(() => { teamNotice.value = null; closeTeamNotice = undefined; }, 6000);
   try { playTeamSound(); } catch { /* Görsel bildirim bağımsız çalışır. */ }
 }
 
@@ -562,17 +582,7 @@ onUnmounted(() => {
 
     <TeamChatPlayer v-if="workspaceOpen && !desktop" :video="teamChatVideo" :scope="teamChatVideoScope" @close="teamChatVideo = null" />
 
-    <div class="toasts">
-      <div role="status" aria-atomic="true" :class="teamNotice ? 'toast info team-message-toast' : 'empty-team-notice'">
-        <template v-if="teamNotice">
-          <Icon name="message" :size="15" aria-hidden="true" />
-          <span>{{ teamNotice.senderName }} yeni bir mesaj gönderdi.</span>
-        </template>
-      </div>
-      <div v-for="t in store.toasts" :key="t.id" class="toast" :class="t.kind">
-        {{ t.text }}
-      </div>
-    </div>
+    <bl-notification ref="notifier"></bl-notification>
   </div>
 </template>
 
@@ -702,38 +712,5 @@ onUnmounted(() => {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.toasts {
-  position: fixed;
-  bottom: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  z-index: 100;
-  align-items: center;
-}
-.toast {
-  padding: 12px 16px;
-  border-radius: var(--bl-border-radius-l);
-  font-size: var(--bl-font-size-s);
-  font-weight: var(--bl-font-weight-medium);
-  color: var(--bl-color-neutral-full);
-  background: var(--bl-color-neutral-darker);
-  box-shadow: 0 4px 16px var(--heavy-shadow);
-  animation: popIn 0.2s ease;
-}
-.toast.error {
-  background: var(--bl-color-danger);
-}
-.toast.ok {
-  background: var(--bl-color-success-highlight);
-}
-.toast.info {
-  background: var(--accent);
-}
-.empty-team-notice { position: absolute; }
-.team-message-toast { display: flex; align-items: center; gap: 8px; }
-.team-message-toast :is(svg, bl-icon) { flex-shrink: 0; }
-@media (prefers-reduced-motion: reduce) { .team-message-toast, .spin { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 </style>
