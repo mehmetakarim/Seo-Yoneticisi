@@ -28,6 +28,9 @@ function fmtSync(): string {
   return store.lastSync.run_at.replace("T", " ").slice(0, 16);
 }
 
+/** Sürmekte olan yükleme ya da eşitleme; bağlantı satırının altında, yer değiştirmeden gösterilir. */
+const props = defineProps<{ activity?: string }>();
+
 const connection = computed(() => {
   if (!teamUser.value) return teamRestoring.value
     ? { tone: "checking", label: "Ekip oturumu kontrol ediliyor", detail: "" }
@@ -98,7 +101,9 @@ const connection = computed(() => {
       <span class="dot" aria-hidden="true"></span>
       <div>
         <div class="s1" role="status">{{ connection.label }}</div>
-        <div v-if="connection.detail" class="s2">{{ connection.detail }}</div>
+        <div v-if="props.activity || connection.detail" class="s2" :class="{ busy: !!props.activity }">
+          <bl-spinner v-if="props.activity" size="var(--bl-size-xs)" />{{ props.activity || connection.detail }}
+        </div>
       </div>
     </div>
   </aside>
@@ -248,4 +253,5 @@ const connection = computed(() => {
   color: var(--c-soft);
   margin-top: 1px;
 }
+.s2.busy { display: flex; align-items: center; gap: var(--bl-size-3xs); color: var(--bl-color-primary); }
 </style>

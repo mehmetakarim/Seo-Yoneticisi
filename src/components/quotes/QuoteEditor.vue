@@ -691,7 +691,7 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
         <bl-input label="Katalogdan ekle" label-fixed icon="search" :value="urunArama" :readonly="satirKilidi" aria-label="Teklife ürün eklemek için katalogda ara" :placeholder="central ? 'Ortak katalogda ürün ara' : 'Katalogdan ürün ara (en az 3 harf)'" @bl-input="urunAra($event.detail)" />
         <p v-if="urunAramaHatasi" class="hint" role="status">{{ urunAramaHatasi }}</p>
         <div v-if="urunSonuc.length" class="sonuc om-scroll">
-          <bl-button v-for="m in urunSonuc" :key="m.sku" class="qe-result" variant="tertiary" kind="neutral" :disabled="satirKilidi" @bl-click="urunSec(m)">{{ m.name }}</bl-button>
+          <button v-for="m in urunSonuc" :key="m.sku" type="button" class="qe-option" :disabled="satirKilidi" @click="urunSec(m)">{{ m.name }}</button>
         </div>
         <form v-if="urunSecimi" class="kur-ekle" @submit.prevent="katalogdanEkle">
           <strong>{{ urunSecimi.name }}</strong>
@@ -705,8 +705,8 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
         </form>
       </div>
       <div class="ek-alan">
-        <bl-input label="Elle satır ekle" label-fixed :value="elleAd" :readonly="satirKilidi || paraBirimiDegisti" placeholder="Elle satır (montaj, nakliye…)" @keyup.enter="elleEkle" @bl-input="elleAd = $event.detail" />
-        <p v-if="paraBirimiDegisti" class="hint">Elle kalem eklemeden önce para birimini kaydedin.</p>
+        <bl-input label="Elle satır ekle" label-fixed :value="elleAd" :disabled="satirKilidi || paraBirimiDegisti"
+          :help-text="paraBirimiDegisti ? 'Önce para birimini kaydedin; ardından elle kalem ekleyebilirsiniz.' : undefined" placeholder="Elle satır (montaj, nakliye…)" @keyup.enter="elleEkle" @bl-input="elleAd = $event.detail" />
       </div>
     </div>
 
@@ -1206,4 +1206,27 @@ tbody tr:last-child td {
 @container quote-editor (max-width: 640px) {
   .qe-box .grid, .qe-box .ekle, .qe-pair { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---- Açılır listeler (müşteri araması, katalog araması): Baklava seçim listesi görünümü ---- */
+.qe-box .ek-alan, .qe-box .customer-picker { position: relative; }
+.qe-box .sonuc, .qe-box .customer-results {
+  position: absolute; z-index: var(--bl-index-popover); inset-inline: 0; top: calc(100% + var(--bl-size-3xs));
+  display: block; max-height: 264px; overflow-y: auto; margin: 0; padding: var(--bl-size-3xs) 0;
+  border: 1px solid var(--bl-color-neutral-lighter); border-radius: var(--bl-border-radius-m);
+  background: var(--bl-color-neutral-full);
+  box-shadow: 0 2px 10px 0 rgb(39 49 66 / 10%);
+}
+.qe-box .qe-option, .qe-box .customer-results [role="option"] {
+  display: flex; flex-direction: column; gap: var(--bl-size-4xs); width: 100%;
+  padding: var(--bl-size-2xs) var(--bl-size-m); border: 0; border-radius: 0; background: transparent;
+  font: var(--bl-font-body-text-2); color: var(--bl-color-neutral-darker); text-align: start; cursor: pointer;
+}
+.qe-box .qe-option:hover:not(:disabled), .qe-box .qe-option:focus-visible,
+.qe-box .customer-results [role="option"]:hover, .qe-box .customer-results [role="option"].active {
+  background: var(--bl-color-neutral-lightest); outline: none;
+}
+.qe-box .qe-option:disabled { color: var(--bl-color-neutral-light); cursor: not-allowed; }
+.qe-box .customer-results b { font-weight: var(--bl-font-weight-medium); }
+.qe-box .customer-results small { font: var(--bl-font-body-text-3); color: var(--bl-color-neutral-dark); }
+.qe-box .customer-results p { margin: 0; padding: var(--bl-size-2xs) var(--bl-size-m); font: var(--bl-font-body-text-3); color: var(--bl-color-neutral-dark); }
 </style>

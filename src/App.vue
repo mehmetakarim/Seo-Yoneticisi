@@ -352,8 +352,12 @@ watch([teamGscMode, teamMeasurementScope], () => {
   void refreshGscOutcomes().catch(console.warn);
 });
 
+/** Arka plan eşitlemesi sürüyor mu; kenar çubuğundaki durum satırında gösterilir. */
+const syncing = ref(false);
 let checkingConnection = false;
 let checkAgain = false;
+/** Ekip verisinin arka planda yenilenme aralığı (kullanıcı kararı: 1 dakika). */
+const SYNC_INTERVAL = 60_000;
 /** Son tam eşitlemenin zamanı; pencere öne gelince yeniden eşitlemeyi seyreltmek için. */
 let lastFullSync = 0;
 
@@ -364,6 +368,7 @@ async function checkTeamConnection(force = false) {
     return;
   }
   checkingConnection = true;
+  syncing.value = force;
   try {
     if (!teamSession.value && navigator.onLine) await restoreTeamSession();
     if (force && !teamWorkspace.value) await resolveTeamWorkspace();
@@ -414,6 +419,7 @@ async function checkTeamConnection(force = false) {
     if (force) lastFullSync = Date.now();
   } finally {
     checkingConnection = false;
+    syncing.value = false;
     if (checkAgain) {
       checkAgain = false;
       void checkTeamConnection(true);
@@ -433,18 +439,19 @@ function hasQueuedChanges() {
     || (teamTodaySync.value.scope === teamTodayScope() && teamTodaySync.value.pending));
 }
 /**
- * Arka plan eşitlemesi yalnızca gerektiğinde çalışır: bağlantı koptuysa yeniden denemek ve
- * yerelde bekleyen değişiklikleri göndermek için. Sunucuyu boşuna yoklamaz.
+ * Arka plan eşitlemesi: bağlantı koptuysa yeniden dener, yerelde bekleyen değişiklikleri
+ * gönderir ve dakikada bir ekip verisini yeniler. Durum kenar çubuğunda gösterilir; ekranı
+ * oynatan bir uyarı çıkmaz.
  */
 function backgroundSync() {
   if (!teamUser.value || !navigator.onLine) return;
-  if (teamReachable.value !== true) void checkTeamConnection(true);
+  if (teamReachable.value !== true || Date.now() - lastFullSync > SYNC_INTERVAL) void checkTeamConnection(true);
   else if (hasQueuedChanges()) void checkTeamConnection();
 }
-/** Pencere öne geldiğinde: bekleyen iş varsa ya da son eşitleme eskiyse yenile. */
+/** Pencere öne geldiğinde: bekleyen iş varsa ya da son eşitleme bir dakikadan eskiyse yenile. */
 function focused() {
   if (!teamUser.value || !navigator.onLine) return;
-  if (teamReachable.value !== true || hasQueuedChanges() || Date.now() - lastFullSync > 10 * 60_000) connected();
+  if (teamReachable.value !== true || hasQueuedChanges() || Date.now() - lastFullSync > SYNC_INTERVAL) connected();
 }
 function disconnected() {
   markTeamDisconnected();
@@ -480,7 +487,7 @@ onUnmounted(() => {
 <template>
   <TeamSignIn v-if="!workspaceOpen" :checking="!startupReady" />
   <div v-else class="app">
-    <Sidebar />
+    <Sidebar :activity="screenLoading || (syncing ? 'Eşitleniyor…' : '')" />
 
     <main class="main">
       <header class="topbar">
@@ -527,10 +534,6 @@ onUnmounted(() => {
         <div class="workspace-content">
           <!-- Odak seansı ekran değiştiğinde de görünür kalır. -->
           <FocusBar />
-
-          <div v-if="screenLoading" class="workspace-loading" role="status">
-            <span class="workspace-loading-spinner" aria-hidden="true"></span>{{ screenLoading }}
-          </div>
           <div class="workspace-viewport">
             <Transition name="surface-slide" @leave="removePreviousPage">
               <!-- Katalog ekranları aynı bileşeni kullandığı için geçişte seçim ve arama sıfırlanmalı. -->
@@ -752,21 +755,4 @@ onUnmounted(() => {
 .team-message-toast { display: flex; align-items: center; gap: 8px; }
 .team-message-toast :is(svg, bl-icon) { flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) { .team-message-toast, .spin { animation: none; } }
-/* Akışın dışında durur: belirip kaybolurken ekranın geri kalanını kaydırmaz. */
-.workspace-loading {
-  position: absolute; z-index: 5; top: var(--bl-size-2xs); right: var(--bl-size-m);
-  display: flex; align-items: center; gap: var(--bl-size-2xs);
-  padding: var(--bl-size-3xs) var(--bl-size-xs);
-  border: 1px solid var(--bl-color-neutral-lighter); border-radius: var(--bl-border-radius-pill);
-  background: var(--bl-color-neutral-full); color: var(--bl-color-neutral-dark);
-  font: var(--bl-font-body-text-3); pointer-events: none;
-}
-.workspace-loading-spinner {
-  width: 12px; height: 12px; border-radius: 50%;
-  border: 2px solid var(--c-border); border-top-color: var(--accent);
-  animation: workspace-loading-turn .75s linear infinite;
-}
-@keyframes workspace-loading-turn { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .workspace-loading-spinner { animation: none; } }
-.workspace-content { position: relative; }
 </style>

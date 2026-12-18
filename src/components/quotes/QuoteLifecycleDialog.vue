@@ -1,60 +1,40 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed } from "vue";
 import ModalShell from "../ModalShell.vue";
 
+/**
+ * Teklifi düzenlemeye alma ve silme onayı.
+ *
+ * Arka planı kapatma, Esc ve dışarı tıklama Baklava iletişim kutusundan gelir. Önceki sürüm
+ * uygulama kökünü ayrıca `inert` yapıyordu; pencere herhangi bir nedenle kapanamazsa uygulama
+ * kilitli kalıyordu. Bu yüzden o ayar kaldırıldı.
+ */
 const props = defineProps<{ action: "revise" | "trash"; number: string; busy: boolean }>();
 const emit = defineEmits<{ close: []; confirm: [] }>();
-const root = ref<HTMLElement | null>(null);
-const cancel = ref<HTMLButtonElement | null>(null);
 const title = computed(() => props.action === "revise" ? "Teklifi düzenle" : "Teklifi sil");
-let app: HTMLElement | null = null;
-let previousInert = false;
-
-onMounted(() => {
-  app = document.getElementById("app");
-  if (app) {
-    previousInert = app.inert;
-    app.inert = true;
-  }
-  root.value?.querySelector('[role="dialog"]')?.setAttribute("aria-modal", "true");
-  cancel.value?.focus();
-});
-onBeforeUnmount(() => { if (app) app.inert = previousInert; });
-
-function onKey(event: KeyboardEvent) {
-  if (event.key === "Escape") {
-    event.preventDefault();
-    if (!props.busy) emit("close");
-  } else if (event.key === "Tab") {
-    const buttons = [...(root.value?.querySelectorAll<HTMLElement>("button:not(:disabled), bl-button:not([disabled]):not([loading]), bl-select:not([disabled]), bl-input:not([disabled]), bl-textarea:not([disabled]), bl-checkbox:not([disabled])") ?? [])];
-    const focused = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    if (focused >= 0 && (event.shiftKey ? focused > 0 : focused < buttons.length - 1)) return;
-    event.preventDefault();
-    (event.shiftKey ? buttons[buttons.length - 1] : buttons[0])?.focus();
-  }
-}
 </script>
 
 <template>
+  <!-- Teklif düzenleyici kapsayıcı sorgusu kullandığı için pencere gövdeye taşınır;
+       aksi hâlde sabit konumlu arka plan düzenleyicinin içinde kalırdı. -->
   <Teleport to="body">
-    <div ref="root" @keydown.stop="onKey">
-      <ModalShell open :icon="action === 'revise' ? 'fileEdit' : 'archive'" :label="title" :title="title" :sub="number"
-        :closable="!busy" @close="emit('close')">
-        <p v-if="action === 'revise'" class="lifecycle-copy">
-          Teklif taslağa alınır ve gönderilmiş sürümler korunur. Düzenledikten sonra gönderildi olarak işaretlediğinizde geçmişe yeni bir sürüm eklenir.
-        </p>
-        <p v-else class="lifecycle-copy">
-          Teklif aktif listeden kaldırılır. Kalemleri ve gönderim geçmişiyle birlikte <strong>Silinenler</strong> bölümünden geri yükleyebilirsiniz.
-        </p>
-        <template #footer>
-          <bl-button ref="cancel" variant="secondary" kind="neutral" :disabled="busy" @bl-click="emit('close')">Vazgeç</bl-button>
-          <bl-button :kind="action === 'trash' ? 'danger' : 'default'" :disabled="busy" @bl-click="emit('confirm')" :loading="busy">{{ busy ? "İşleniyor…" : action === "revise" ? "Taslağa al ve düzenle" : "Teklifi sil" }}</bl-button>
-        </template>
-      </ModalShell>
-    </div>
+  <ModalShell open :label="title" :title="title" :sub="number" :closable="!busy" @close="emit('close')">
+    <p v-if="action === 'revise'" class="lifecycle-copy">
+      Teklif taslağa alınır ve gönderilmiş sürümler korunur. Düzenledikten sonra gönderildi olarak işaretlediğinizde geçmişe yeni bir sürüm eklenir.
+    </p>
+    <p v-else class="lifecycle-copy">
+      Teklif aktif listeden kaldırılır. Kalemleri ve gönderim geçmişiyle birlikte <strong>Silinenler</strong> bölümünden geri yükleyebilirsiniz.
+    </p>
+    <template #footer>
+      <bl-button variant="secondary" kind="neutral" :disabled="busy" @bl-click="emit('close')">Vazgeç</bl-button>
+      <bl-button :kind="action === 'trash' ? 'danger' : 'default'" :loading="busy" @bl-click="emit('confirm')">
+        {{ busy ? "İşleniyor…" : action === "revise" ? "Taslağa al ve düzenle" : "Teklifi sil" }}
+      </bl-button>
+    </template>
+  </ModalShell>
   </Teleport>
 </template>
 
 <style scoped>
-.lifecycle-copy { margin: 0; color: var(--c-mid); font-size: 13px; line-height: 1.6; }
+.lifecycle-copy { margin: 0; line-height: 1.6; }
 </style>
