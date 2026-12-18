@@ -3,23 +3,8 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { compareSales } from "../src/kobidestekReconciliation.ts";
 import { basis, fixture, period } from "./fixtures/kobidestek-sales.mjs";
-import { apply, createKobidestekTestDb, workspace } from "../scripts/kobidestek-test-db.mjs";
+import { apply, checkpoint, createKobidestekTestDb, reverseNewStage, workspace } from "../scripts/kobidestek-test-db.mjs";
 const db = { skip: !process.env.KOBI_TEST_PGLITE_PATH && "KOBI_TEST_PGLITE_PATH tanımlı değil" };
-
-const tables = [
-  ["contacts", "public.team_contacts", "id"],
-  ["quotes", "public.team_quotes", "id"],
-  ["items", "public.team_quote_items", "id"],
-  ["records", "team_private.kobidestek_import_records", "target_id"],
-  ["state", "team_private.kobidestek_import_state", "workspace_id"],
-];
-async function checkpoint(db) {
-  const result = {};
-  for (const [name, table, key] of tables) {
-    result[name] = (await db.query(`select * from ${table} where workspace_id=$1 order by ${key}`, [workspace])).rows;
-  }
-  return result;
-}
 
 async function verifyBackup(db, expected) {
   const { PGlite } = await import(pathToFileURL(process.env.KOBI_TEST_PGLITE_PATH).href);
@@ -29,43 +14,6 @@ async function verifyBackup(db, expected) {
   } finally {
     await restored.close();
   }
-}
-
-// This rehearsal reverses only newly created import rows. Pre-existing destination rows
-// are compared as part of the verification and are never restored by this operation.
-async function reverseNewStage(db, before, after, kind) {
-  return db.transaction(async tx => {
-    await tx.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [workspace]);
-    await tx.exec(`lock table public.team_contacts, public.team_quotes, public.team_quote_items,
-      team_private.kobidestek_import_records, team_private.kobidestek_import_state in share row exclusive mode`);
-    const actual = await checkpoint(tx);
-    const beforeReceipts = new Set(before.records.map(row => row.target_id));
-    const targets = after.records.filter(row => !beforeReceipts.has(row.target_id));
-    assert.ok(targets.length && targets.every(row => row.kind === kind), "Stage contains unexpected receipt types");
-    const ids = targets.map(row => row.target_id);
-    const affected = new Set(ids);
-    const same = (name, predicate) => assert.deepEqual(actual[name].filter(predicate), after[name].filter(predicate),
-      `Rollback conflict in ${name}`);
-    same("state", () => true);
-    same("records", row => affected.has(row.target_id));
-    if (kind === "offer") {
-      same("quotes", row => affected.has(row.id));
-      same("items", row => affected.has(row.quote_id));
-      await tx.query("delete from public.team_quote_items where workspace_id=$1 and quote_id=any($2::uuid[])", [workspace, ids]);
-      await tx.query("delete from public.team_quotes where workspace_id=$1 and id=any($2::uuid[])", [workspace, ids]);
-    } else {
-      same("contacts", row => affected.has(row.id));
-      await tx.query("delete from public.team_contacts where workspace_id=$1 and id=any($2::uuid[])", [workspace, ids]);
-    }
-    await tx.query("delete from team_private.kobidestek_import_records where workspace_id=$1 and target_id=any($2::uuid[])", [workspace, ids]);
-    if (before.state.length) {
-      const [previous] = before.state;
-      await tx.query(`update team_private.kobidestek_import_state set revision=$2,source_snapshot=$3,projection=$4
-        where workspace_id=$1`, [workspace, previous.revision, JSON.stringify(previous.source_snapshot), JSON.stringify(previous.projection)]);
-    } else {
-      await tx.query("delete from team_private.kobidestek_import_state where workspace_id=$1", [workspace]);
-    }
-  });
 }
 
 test("customer then quote cutover: restore backups and reverse stages independently", db, async t => {
