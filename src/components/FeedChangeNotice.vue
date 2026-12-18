@@ -189,19 +189,19 @@ function uzunluk(f: { old: string; new: string }) {
    aşağıdaki kartlardan yapar; buradaki iki iş bakmak ve bayrağı düşürmek. */
 .diff {
   margin-top: 8px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border: 1px solid var(--c-border-soft);
   border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 .diff-info {
   display: flex;
   align-items: center;
-  gap: 7px;
-  font-size: 11.5px;
+  gap: 8px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.5;
   color: var(--c-soft);
 }
@@ -209,22 +209,22 @@ function uzunluk(f: { old: string; new: string }) {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 6px;
+  gap: 12px;
+  margin-bottom: 8px;
 }
 .field-name {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-text);
 }
 .field-len {
-  font-size: 11px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-faint);
 }
 .pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 12px;
 }
 /* Dar pencerede yan yana iki metin okunmuyor; alt alta geçiyor. */
 @media (max-width: 1100px) {
@@ -233,8 +233,8 @@ function uzunluk(f: { old: string; new: string }) {
   }
 }
 .side-label {
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: var(--bl-font-size-xs);
+  font-weight: var(--bl-font-weight-semibold);
   text-transform: uppercase;
   letter-spacing: 0.03em;
   color: var(--c-faint);
@@ -246,18 +246,18 @@ function uzunluk(f: { old: string; new: string }) {
 .side-text {
   max-height: 150px;
   overflow-y: auto;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border: 1px solid var(--c-border-soft);
   border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.5;
   color: var(--c-mid);
   white-space: pre-wrap;
   word-break: break-word;
 }
 .img-row + .img-row {
-  margin-top: 10px;
+  margin-top: 12px;
 }
 .thumbs {
   display: flex;

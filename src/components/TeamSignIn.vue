@@ -89,7 +89,7 @@ async function login(event: SubmitEvent) {
 }
 .welcome-form {
   display: grid;
-  gap: 14px;
+  gap: 16px;
 }
 .welcome-form bl-input { width: 100%; }
 .welcome-submit {
@@ -98,7 +98,7 @@ async function login(event: SubmitEvent) {
 }
 .welcome-status, .welcome-error {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--bl-font-size-m);
   line-height: 1.5;
 }
 .welcome-status {

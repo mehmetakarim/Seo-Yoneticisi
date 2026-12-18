@@ -94,8 +94,8 @@ function thumbState(url: string): { icon: string; color: string; text: string; s
 .thumbs {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  padding: 14px 16px;
+  gap: 12px;
+  padding: 16px 16px;
 }
 .thumb {
   position: relative;
@@ -118,7 +118,7 @@ function thumbState(url: string): { icon: string; color: string; text: string; s
 }
 .thumb.empty {
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   color: var(--c-faint);
   border-style: dashed;
 }
@@ -140,10 +140,10 @@ function thumbState(url: string): { icon: string; color: string; text: string; s
   bottom: 0;
   left: 0;
   right: 0;
-  font-size: 9.5px;
-  font-weight: 560;
+  font-size: var(--bl-font-size-xs);
+  font-weight: var(--bl-font-weight-medium);
   text-align: center;
-  padding: 2px 3px;
+  padding: 2px 4px;
   color: #fff;
   background: rgba(0, 0, 0, 0.55);
   white-space: nowrap;

@@ -268,23 +268,23 @@ watch(
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 15px 16px;
+  padding: 16px 16px;
   background: var(--c-card);
   border-bottom: 1px solid var(--c-border-soft);
 }
 .head-l {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 12px;
 }
 .h-title {
-  font-size: 14.5px;
-  font-weight: 650;
+  font-size: var(--bl-font-size-m);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-text);
   letter-spacing: -0.01em;
 }
 .h-sub {
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
   margin-top: 1px;
 }
@@ -292,7 +292,7 @@ watch(
   padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 .seed-row {
   display: flex;
@@ -305,7 +305,7 @@ watch(
   border: 1px solid var(--c-border);
   border-radius: var(--bl-border-radius-l);
   background: var(--c-input);
-  font-size: 13px;
+  font-size: var(--bl-font-size-m);
   color: var(--c-text);
   outline: none;
 }
@@ -333,55 +333,55 @@ watch(
 .notes {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 .note {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
+  gap: 8px;
+  font-size: var(--bl-font-size-s);
   color: var(--warn-text);
   background: var(--warn-bg);
   border: 1px solid var(--warn-border);
   border-radius: var(--bl-border-radius-l);
-  padding: 7px 9px;
+  padding: 8px 8px;
 }
 .seed-diff {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px;
+  padding: 12px 12px;
   border: 1px solid var(--c-border-soft);
   border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
 }
 .sd-label {
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-mid);
-  font-weight: 560;
+  font-weight: var(--bl-font-weight-medium);
 }
 .chip {
-  font-size: 11.5px;
-  font-weight: 620;
-  padding: 3px 9px;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-semibold);
+  padding: 4px 8px;
   border-radius: var(--bl-border-radius-pill);
 }
 .sec-title {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 620;
+  gap: 8px;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-mid);
   margin-top: 2px;
 }
 .count {
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: var(--bl-font-size-xs);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-soft);
   background: var(--c-chip);
   border-radius: var(--bl-border-radius-pill);
-  padding: 1px 7px;
+  padding: 1px 8px;
 }
 .cands {
   list-style: none;
@@ -389,14 +389,14 @@ watch(
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 .cand {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 9px 11px;
+  gap: 12px;
+  padding: 8px 12px;
   border: 1px solid var(--c-border-soft);
   border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
@@ -410,26 +410,26 @@ watch(
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
 }
 .c-kw {
-  font-size: 13px;
+  font-size: var(--bl-font-size-m);
   color: var(--c-text);
-  font-weight: 520;
+  font-weight: var(--bl-font-weight-medium);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .c-q {
   flex: none;
-  font-size: 9.5px;
-  font-weight: 640;
+  font-size: var(--bl-font-size-xs);
+  font-weight: var(--bl-font-weight-semibold);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--c-soft);
   background: var(--c-chip);
   border-radius: var(--bl-border-radius-s);
-  padding: 1px 5px;
+  padding: 1px 4px;
 }
 .c-metrics {
   flex: none;
@@ -440,14 +440,14 @@ watch(
 .c-vol {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  font-size: 11.5px;
+  gap: 4px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
   font-variant-numeric: tabular-nums;
 }
 .c-pos {
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-mid);
   font-variant-numeric: tabular-nums;
 }
@@ -457,18 +457,18 @@ watch(
 .c-diff {
   min-width: 26px;
   text-align: center;
-  font-size: 11px;
-  font-weight: 640;
-  padding: 2px 6px;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-semibold);
+  padding: 2px 8px;
   border-radius: var(--bl-border-radius-m);
   font-variant-numeric: tabular-nums;
 }
 .trend-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }.domain-strip {
-  padding: 11px 12px;
+  padding: 12px 12px;
   border: 1px solid var(--c-border-soft);
   border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
@@ -476,15 +476,15 @@ watch(
 .ds-title {
   display: flex;
   align-items: center;
-  gap: 5px;
-  font-size: 11.5px;
-  font-weight: 560;
+  gap: 4px;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-medium);
   color: var(--c-soft);
-  margin-bottom: 9px;
+  margin-bottom: 8px;
 }
 .ds-metrics {
   display: flex;
-  gap: 18px;
+  gap: 20px;
 }
 .ds-m {
   display: flex;
@@ -492,25 +492,25 @@ watch(
   gap: 1px;
 }
 .ds-m b {
-  font-size: 14px;
-  font-weight: 660;
+  font-size: var(--bl-font-size-m);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-text);
   font-variant-numeric: tabular-nums;
 }
 .ds-m i {
-  font-size: 10.5px;
+  font-size: var(--bl-font-size-xs);
   font-style: normal;
   color: var(--c-faint);
 }
 .empty {
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
   text-align: center;
   padding: 20px 12px;
 }
 .intro {
   text-align: center;
-  padding: 26px 14px 12px;
+  padding: 24px 16px 12px;
 }
 .intro-icon {
   width: 52px;
@@ -521,16 +521,16 @@ watch(
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 0 auto 14px;
+  margin: 0 auto 16px;
 }
 .intro-t {
-  font-size: 14px;
-  font-weight: 620;
+  font-size: var(--bl-font-size-m);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-text);
-  margin: 0 0 6px;
+  margin: 0 0 8px;
 }
 .intro-s {
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.55;
   color: var(--c-soft);
   margin: 0;
@@ -538,8 +538,8 @@ watch(
 .note-hint {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11px;
+  gap: 8px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-faint);
   margin: 4px 0 0;
 }

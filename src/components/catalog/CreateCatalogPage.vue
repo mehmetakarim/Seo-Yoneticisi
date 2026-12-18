@@ -112,10 +112,10 @@ async function submit() {
 }
 .catalog-form label {
   display: grid;
-  gap: 5px;
+  gap: 4px;
   color: var(--c-mid);
-  font-size: 13px;
-  font-weight: 560;
+  font-size: var(--bl-font-size-m);
+  font-weight: var(--bl-font-weight-medium);
 }.catalog-form .publish {
   display: flex;
   align-items: center;

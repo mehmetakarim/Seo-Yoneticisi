@@ -191,21 +191,21 @@ function genDetails() {
 <style scoped>
 .shared-html-preview { display: block; width: 100%; min-height: 270px; border: 0; }
 .hist-line {
-  margin-top: 10px;
-  font-size: 11.5px;
+  margin-top: 12px;
+  font-size: var(--bl-font-size-s);
 }
 
 .info-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 9px;
+  margin-bottom: 8px;
 }
 .info {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 11.5px;
+  gap: 8px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
 }
 .preview {
@@ -215,7 +215,7 @@ function genDetails() {
   min-height: 190px;
   max-height: 320px;
   overflow-y: auto;
-  padding: 16px 18px;
+  padding: 16px 20px;
   color: var(--c-text);
 }
 .preview-empty {
@@ -226,7 +226,7 @@ function genDetails() {
   justify-content: center;
   color: var(--c-faint);
   gap: 8px;
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
   text-align: center;
 }
 .preview-empty b {
@@ -236,10 +236,10 @@ function genDetails() {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
-  margin-top: 14px;
+  margin-top: 16px;
 }
 .metric {
-  padding: 11px 13px;
+  padding: 12px 12px;
   border: 1px solid var(--c-border-soft);
   border-radius: var(--bl-border-radius-l);
   background: var(--c-input);
@@ -248,25 +248,25 @@ function genDetails() {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
 }
 .metric-min {
-  font-size: 11px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-faint);
 }
 .metric-val {
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  margin: 5px 0 8px;
+  gap: 8px;
+  margin: 4px 0 8px;
 }
 .big {
-  font-size: 20px;
-  font-weight: 680;
+  font-size: var(--bl-font-size-xl);
+  font-weight: var(--bl-font-weight-bold);
 }
 .unit {
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-faint);
 }
 .track {
@@ -305,9 +305,9 @@ function genDetails() {
 .empty-check {
   display: flex;
   align-items: center;
-  gap: 7px;
-  margin-top: 11px;
-  font-size: 11.5px;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: var(--bl-font-size-s);
 }
 /* Yalnızca tooltip çıpası (data-tip) — konumlandırma [data-tip]'ten gelir. */
 .gen-wrap {
@@ -326,10 +326,10 @@ function genDetails() {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 12px;
   border-radius: var(--bl-border-radius-l);
-  font-size: 12.5px;
-  font-weight: 560;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-medium);
   color: var(--c-mid);
 }
 </style>

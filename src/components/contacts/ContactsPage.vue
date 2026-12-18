@@ -79,7 +79,7 @@ defineExpose({ focusSearch });
   color: var(--c-mid);
   background: var(--c-panel);
   border-bottom: 1px solid var(--c-border);
-  font-size: 12px;
+  font-size: var(--bl-font-size-s);
 }
 .split {
   flex: 1;

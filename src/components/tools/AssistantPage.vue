@@ -308,7 +308,7 @@ watch(
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 14px 22px 18px;
+  padding: 16px 24px 20px;
 }
 .ctx {
   display: flex;
@@ -320,7 +320,7 @@ watch(
   border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
   border: 1px solid var(--c-border-soft);
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
 }
 .model-tag {
@@ -328,8 +328,8 @@ watch(
   border-radius: var(--bl-border-radius-pill);
   background: var(--c-chip);
   color: var(--c-soft);
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: var(--bl-font-size-xs);
+  font-weight: var(--bl-font-weight-semibold);
 }
 
 /* Geçmiş sohbet listesi */
@@ -345,8 +345,8 @@ watch(
 .h-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
+  gap: 12px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--c-border-soft);
   cursor: pointer;
 }
@@ -365,8 +365,8 @@ watch(
   min-width: 0;
 }
 .h-title {
-  font-size: 12.5px;
-  font-weight: 560;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-medium);
   color: var(--c-text);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -374,14 +374,14 @@ watch(
 }
 .h-meta {
   margin-top: 2px;
-  font-size: 10.5px;
+  font-size: var(--bl-font-size-xs);
   color: var(--c-faint);
 }
 .h-del { flex: none; }
 .h-foot {
   padding: 8px 12px;
   border-top: 1px solid var(--c-border-soft);
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
 }
 .link.danger {
   color: var(--badge-eksik-c);
@@ -402,21 +402,21 @@ watch(
 }
 .i-title {
   margin: 12px 0 0;
-  font-size: 15px;
-  font-weight: 620;
+  font-size: var(--bl-font-size-l);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-text);
 }
 .i-sub {
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   max-width: 480px;
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.6;
   color: var(--c-soft);
 }
 .sugg {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
   margin-top: 20px;
   width: 100%;
   max-width: 480px;
@@ -425,14 +425,14 @@ watch(
 
 .msg {
   display: flex;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 .msg.from-user {
   justify-content: flex-end;
 }
 .bubble {
   max-width: 78%;
-  padding: 10px 13px;
+  padding: 12px 12px;
   border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
   border: 1px solid var(--c-border-soft);
@@ -451,8 +451,8 @@ watch(
 .think {
   display: flex;
   align-items: center;
-  gap: 5px;
-  font-size: 12px;
+  gap: 4px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
 }
 .think .d {
@@ -486,12 +486,12 @@ watch(
 .src-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 .composer {
   display: flex;
   align-items: flex-end;
-  gap: 9px;
+  gap: 8px;
   margin-top: 8px;
 }
 /* ⚠️ `position: static` BİLİNÇLİ: menü `.dock`a çapalansın diye. Buraya `relative`
@@ -532,29 +532,29 @@ watch(
   left: 0;
   z-index: 30;
   width: 268px;
-  padding: 6px;
+  padding: 8px;
   border: 1px solid var(--c-border);
   border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.13);
 }
 .m-head {
-  padding: 6px 8px 8px;
-  font-size: 11px;
-  font-weight: 600;
+  padding: 8px 8px 8px;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-faint);
 }
 .m-row {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   width: 100%;
-  padding: 7px 8px;
+  padding: 8px 8px;
   border: none;
   border-radius: var(--bl-border-radius-l);
   background: transparent;
   color: var(--c-text);
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
   font-family: inherit;
   cursor: pointer;
   text-align: left;
@@ -589,7 +589,7 @@ watch(
   padding: 8px 8px 4px;
   margin-top: 4px;
   border-top: 1px solid var(--c-border-soft);
-  font-size: 10.5px;
+  font-size: var(--bl-font-size-xs);
   line-height: 1.5;
   color: var(--c-faint);
 }
@@ -597,12 +597,12 @@ watch(
   flex: 1;
   min-height: 40px;
   max-height: 140px;
-  padding: 10px 12px;
+  padding: 12px 12px;
   border: 1px solid var(--c-border);
   border-radius: var(--bl-border-radius-l);
   background: var(--c-input);
   color: var(--c-text);
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
   font-family: inherit;
   line-height: 1.5;
   resize: vertical;
@@ -617,6 +617,6 @@ watch(
 .link {
   color: var(--accent);
   cursor: pointer;
-  font-weight: 560;
+  font-weight: var(--bl-font-weight-medium);
 }
 </style>

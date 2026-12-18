@@ -386,24 +386,24 @@ async function finish(goto: "products" | "overview") {
 <style scoped>
 .lead {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--bl-font-size-m);
   line-height: 1.6;
   color: var(--c-text);
 }
 .lead.sm {
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
 }
 .bullets {
   margin: 0;
-  padding-left: 18px;
-  font-size: 12.5px;
+  padding-left: 20px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.7;
   color: var(--c-mid);
 }
 .lbl {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-mid);
 }
 .row {
@@ -412,7 +412,7 @@ async function finish(goto: "products" | "overview") {
   align-items: center;
 }.hint {
   margin: 0;
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.55;
   color: var(--c-soft);
 }
@@ -420,36 +420,36 @@ async function finish(goto: "products" | "overview") {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border-radius: var(--bl-border-radius-l);
-  font-size: 12px;
+  font-size: var(--bl-font-size-s);
   color: var(--green);
   background: var(--ok-soft-bg);
 }
 .skip {
   align-self: flex-start;
-  font-size: 12px;
+  font-size: var(--bl-font-size-s);
 }
 
 /* İsteğe bağlı adımın blokları */
 .opt {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 11px 12px;
+  gap: 8px;
+  padding: 12px 12px;
   border: 1px solid var(--c-border-soft);
   border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
 }
 .opt-h {
-  font-size: 12px;
-  font-weight: 620;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-text);
 }
 .tag {
-  margin-left: 6px;
-  font-size: 10.5px;
-  font-weight: 500;
+  margin-left: 8px;
+  font-size: var(--bl-font-size-xs);
+  font-weight: var(--bl-font-weight-medium);
   color: var(--c-faint);
 }
 
@@ -469,7 +469,7 @@ async function finish(goto: "products" | "overview") {
 .link {
   color: var(--accent);
   cursor: pointer;
-  font-weight: 560;
-  font-size: 12.5px;
+  font-weight: var(--bl-font-weight-medium);
+  font-size: var(--bl-font-size-s);
 }
 </style>

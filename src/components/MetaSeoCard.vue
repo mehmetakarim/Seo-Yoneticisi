@@ -162,32 +162,32 @@ async function copy(field: string, text: string) {
 <style scoped>
 .hist-line {
   margin-top: 12px;
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
 }
 .link {
   color: var(--accent);
   cursor: pointer;
-  font-weight: 560;
+  font-weight: var(--bl-font-weight-medium);
 }
 
 .field-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 7px;
+  margin-bottom: 8px;
 }
 .field-head.mt {
   margin-top: 16px;
 }
 .field-label {
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-mid);
 }.meter {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 9px;
+  margin-top: 8px;
 }
 .track {
   flex: 1;
@@ -202,33 +202,33 @@ async function copy(field: string, text: string) {
   transition: width 0.2s ease, background 0.2s ease;
 }
 .len {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-semibold);
 }
 .range {
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-faint);
 }
 .checks {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px 16px;
-  margin-top: 9px;
+  gap: 8px 16px;
+  margin-top: 8px;
 }
 .check {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
+  gap: 8px;
+  font-size: var(--bl-font-size-s);
 }
 .search-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 9px;
+  margin-top: 8px;
 }
 .hint {
-  font-size: 11px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-faint);
 }
 </style>

@@ -164,14 +164,14 @@ function kapat() {
 
 <style scoped>
 .bilgi {
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-mid);
   margin: 0 0 12px;
 }
 .es {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 8px 14px;
+  gap: 8px 16px;
   margin-bottom: 16px;
 }
 .es-sat {
@@ -182,18 +182,18 @@ function kapat() {
 .es-ad {
   flex: none;
   width: 78px;
-  font-size: 12px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-faint);
-  font-weight: 560;
+  font-weight: var(--bl-font-weight-medium);
 }
 .zor {
   color: var(--warn-text);
   margin-left: 2px;
 }.on-bas {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-text);
-  margin-bottom: 7px;
+  margin-bottom: 8px;
 }
 .tablo { overflow-x: auto; }
 .bosluk {
@@ -206,15 +206,15 @@ function kapat() {
 .sonuc {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 13px 14px;
+  gap: 12px;
+  padding: 12px 16px;
   border-radius: var(--bl-border-radius-l);
   background: var(--badge-uygun-bg);
   color: var(--badge-uygun-c);
-  font-size: 13px;
+  font-size: var(--bl-font-size-m);
 }
 .sonuc-alt {
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   opacity: 0.8;
   margin-top: 2px;
 }

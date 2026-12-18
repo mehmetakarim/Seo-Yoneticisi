@@ -332,16 +332,16 @@ const referenceLabel = (kind: string, reference: string) =>
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 .queue-status {
-  margin: 0 0 14px;
-  padding: 10px 14px;
+  margin: 0 0 16px;
+  padding: 12px 16px;
   border: 1px solid var(--c-border);
   border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
   color: var(--c-mid);
-  font-size: 13px;
+  font-size: var(--bl-font-size-m);
 }
 .queue-conflict {
   justify-content: space-between;
@@ -352,23 +352,23 @@ const referenceLabel = (kind: string, reference: string) =>
   display: grid;
   overflow-wrap: anywhere;
   gap: 4px;
-  font-size: 13px;
+  font-size: var(--bl-font-size-m);
 }
 .conflict-copy span { color: var(--c-soft); }
 .page {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 18px 24px 28px;
+  padding: 20px 24px 32px;
 }
 
 /* ---- üst şerit ---- */
 .strip {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px 18px;
-  margin-bottom: 14px;
+  gap: 16px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
   border: 1px solid var(--c-border-soft);
   border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
@@ -380,21 +380,21 @@ const referenceLabel = (kind: string, reference: string) =>
 .metrics {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 12px;
 }
 .metric {
   display: flex;
   align-items: baseline;
-  gap: 5px;
+  gap: 4px;
 }
 .m-val {
-  font-size: 19px;
-  font-weight: 640;
+  font-size: var(--bl-font-size-xl);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-text);
   font-variant-numeric: tabular-nums;
 }
 .m-lab {
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
 }
 .m-sep {
@@ -409,7 +409,7 @@ const referenceLabel = (kind: string, reference: string) =>
   margin-left: auto;
 }
 .p-lab {
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
   font-variant-numeric: tabular-nums;
 }
@@ -430,7 +430,7 @@ const referenceLabel = (kind: string, reference: string) =>
 }
 .meta {
   margin-top: 4px;
-  font-size: 11px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-faint);
 }
 .s-btns {
@@ -450,7 +450,7 @@ const referenceLabel = (kind: string, reference: string) =>
   display: flex;
   align-items: flex-start;
   gap: 16px;
-  padding: 14px 18px;
+  padding: 16px 20px;
   border-bottom: 1px solid var(--c-border-soft);
   transition: background 0.16s cubic-bezier(0.32, 0.72, 0, 1);
 }
@@ -467,14 +467,14 @@ const referenceLabel = (kind: string, reference: string) =>
 .i-head {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
 }
 .badge {
   flex: none;
   padding: 2px 8px;
   border-radius: var(--bl-border-radius-pill);
-  font-size: 10.5px;
-  font-weight: 620;
+  font-size: var(--bl-font-size-xs);
+  font-weight: var(--bl-font-weight-semibold);
   white-space: nowrap;
 }
 .b-eksik { background: var(--badge-eksik-bg); color: var(--badge-eksik-c); }
@@ -487,8 +487,8 @@ const referenceLabel = (kind: string, reference: string) =>
 .i-title {
   flex: 1;
   min-width: 0;
-  font-size: 14px;
-  font-weight: 620;
+  font-size: var(--bl-font-size-m);
+  font-weight: var(--bl-font-weight-semibold);
   letter-spacing: -0.01em;
   line-height: 1.3;
   color: var(--c-text);
@@ -497,17 +497,17 @@ const referenceLabel = (kind: string, reference: string) =>
   white-space: nowrap;
 }
 .i-why {
-  margin-top: 5px;
-  font-size: 12px;
+  margin-top: 4px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.45;
   color: var(--c-soft);
 }
 .i-also {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  margin-top: 3px;
-  font-size: 11.5px;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.4;
   color: var(--c-faint);
 }
@@ -517,20 +517,20 @@ const referenceLabel = (kind: string, reference: string) =>
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 .mark {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   height: 30px;
   padding: 0 12px;
   border: 1px solid var(--c-border);
   border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
   color: var(--c-mid);
-  font-size: 12.5px;
-  font-weight: 560;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-medium);
   cursor: pointer;
   font-family: inherit;
 }
@@ -555,7 +555,7 @@ const referenceLabel = (kind: string, reference: string) =>
   opacity: 1;
 }
 .geri {
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
 }
 
 /* ---- skor bloğu ---- */
@@ -565,22 +565,22 @@ const referenceLabel = (kind: string, reference: string) =>
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
+  gap: 8px;
 }
 .sc-top {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 8px;
 }
 .sc-val {
-  font-size: 17px;
-  font-weight: 660;
+  font-size: var(--bl-font-size-l);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-text);
   font-variant-numeric: tabular-nums;
   cursor: help;
 }
 .sc-min {
-  font-size: 11px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-faint);
   font-variant-numeric: tabular-nums;
   cursor: help;
@@ -588,7 +588,7 @@ const referenceLabel = (kind: string, reference: string) =>
 /* Ölçülmüş süre biraz daha belirgin: tahminle aynı görünmemeli. */
 .sc-min.olculdu {
   color: var(--c-soft);
-  font-weight: 560;
+  font-weight: var(--bl-font-weight-medium);
 }
 .sc-bar {
   display: block;
@@ -629,12 +629,12 @@ const referenceLabel = (kind: string, reference: string) =>
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  margin-top: 14px;
-  padding: 10px 13px;
+  margin-top: 16px;
+  padding: 12px 12px;
   border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
   border: 1px solid var(--c-border-soft);
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.55;
   color: var(--c-soft);
 }
@@ -643,26 +643,26 @@ const referenceLabel = (kind: string, reference: string) =>
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: 56px 20px 24px;
+  padding: 64px 20px 24px;
   color: var(--c-faint);
 }
 .e-title {
   margin: 12px 0 0;
-  font-size: 14.5px;
-  font-weight: 600;
+  font-size: var(--bl-font-size-m);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-text);
 }
 .e-sub {
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   max-width: 440px;
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.6;
   color: var(--c-soft);
 }
 .link {
   color: var(--accent);
   cursor: pointer;
-  font-weight: 560;
+  font-weight: var(--bl-font-weight-medium);
 }
 /* Bilgi taşıyan ama tıklanmayan metin: noktalı alt çizgi ipucu olduğunu söylüyor. */
 .olcum {
@@ -673,13 +673,13 @@ const referenceLabel = (kind: string, reference: string) =>
 /* ---- skor modali ---- */
 .mp {
   margin: 0 0 12px;
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.6;
   color: var(--c-mid);
 }
 .mp.faint {
   margin-bottom: 0;
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-faint);
 }
 .tbl {
@@ -692,16 +692,16 @@ const referenceLabel = (kind: string, reference: string) =>
   display: grid;
   /* Sabit izler: her satır kendi grid'i, içeriğe bağlı iz hizayı bozar (bkz. SeoTable). */
   grid-template-columns: 118px 84px 1fr;
-  gap: 10px;
+  gap: 12px;
   padding: 8px 12px;
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   border-bottom: 1px solid var(--c-border-soft);
 }
 .t-row:last-child {
   border-bottom: 0;
 }
 .t-k {
-  font-weight: 600;
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-text);
 }
 .t-a {

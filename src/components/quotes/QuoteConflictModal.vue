@@ -169,14 +169,14 @@ const remoteMessages = {
   gap: 8px;
   margin: 0;
   color: var(--c-mid);
-  font-size: 13px;
+  font-size: var(--bl-font-size-m);
   line-height: 1.5;
 }
 .review-error { color: var(--badge-eksik-c); }
-.retry-fields { margin: 0; min-width: 0; padding: 10px; border: 1px solid var(--c-border); border-radius: var(--bl-border-radius-l); }
-.retry-fields legend { padding: 0 4px; color: var(--c-text); font-size: 13px; font-weight: 600; }
-.retry-fields p { margin: 0 0 6px; color: var(--c-mid); font-size: 13px; line-height: 1.5; }
-.retry-fields label { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding-inline-end: 14px; font-size: 13px; }
+.retry-fields { margin: 0; min-width: 0; padding: 12px; border: 1px solid var(--c-border); border-radius: var(--bl-border-radius-l); }
+.retry-fields legend { padding: 0 4px; color: var(--c-text); font-size: var(--bl-font-size-m); font-weight: var(--bl-font-weight-semibold); }
+.retry-fields p { margin: 0 0 8px; color: var(--c-mid); font-size: var(--bl-font-size-m); line-height: 1.5; }
+.retry-fields label { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding-inline-end: 16px; font-size: var(--bl-font-size-m); }
 .retry-fields input { accent-color: var(--accent); }
 .review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>

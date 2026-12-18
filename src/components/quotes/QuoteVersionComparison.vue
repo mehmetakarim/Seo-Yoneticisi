@@ -80,14 +80,14 @@ const sides = computed(() => {
 </template>
 
 <style scoped>
-.line-details { padding: 9px 10px; border: 1px solid var(--c-border); border-radius: var(--bl-border-radius-l); color: var(--c-text); font-size: 13px; }
+.line-details { padding: 8px 12px; border: 1px solid var(--c-border); border-radius: var(--bl-border-radius-l); color: var(--c-text); font-size: var(--bl-font-size-m); }
 .line-details summary { cursor: pointer; }
 .line-details summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--bl-border-radius-xs); }
 .line-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px 16px; }
-.line-sides h3 { margin: 10px 0 3px; font-size: 12px; }
+.line-sides h3 { margin: 12px 0 4px; font-size: var(--bl-font-size-s); }
 .line-sides ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.line-sides li { padding: 5px 0; border-top: 1px solid var(--c-border-soft); overflow-wrap: anywhere; }
+.line-sides li { padding: 4px 0; border-top: 1px solid var(--c-border-soft); overflow-wrap: anywhere; }
 .line-sides li strong { display: block; }
-.line-sides li span { color: var(--c-mid); font-size: 12px; }
-@media (max-width: 520px) { .comparison :is(th, td) { padding: 6px; } }
+.line-sides li span { color: var(--c-mid); font-size: var(--bl-font-size-s); }
+@media (max-width: 520px) { .comparison :is(th, td) { padding: 8px; } }
 </style>

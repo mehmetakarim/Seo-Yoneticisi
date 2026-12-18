@@ -276,22 +276,22 @@ function removeRow(gi: number, ri: number) {
 .lbl {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  font-weight: 580;
+  gap: 8px;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-mid);
-  margin-bottom: 7px;
+  margin-bottom: 8px;
 }.info-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
 }
 .info {
   display: flex;
   align-items: center;
-  gap: 7px;
-  font-size: 11.5px;
+  gap: 8px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
 }
 /* Yalnızca yerel fark; gerisi styles.css'teki `.warn` temelinden gelir. */
@@ -310,11 +310,11 @@ function removeRow(gi: number, ri: number) {
   animation: popIn 0.22s ease both;
 }
 .grp-title {
-  font-size: 11.5px;
-  font-weight: 660;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-mid);
   background: var(--c-chip);
-  padding: 7px 12px;
+  padding: 8px 12px;
   position: sticky;
   top: 0;
 }
@@ -329,7 +329,7 @@ function removeRow(gi: number, ri: number) {
   border-bottom: 0;
 }
 .cell {
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.5;
   outline: none;
   border-radius: var(--bl-border-radius-m);
@@ -343,7 +343,7 @@ function removeRow(gi: number, ri: number) {
   width: 35%;
   flex: none;
   color: var(--c-mid);
-  font-weight: 550;
+  font-weight: var(--bl-font-weight-medium);
 }
 .val {
   flex: 1;
@@ -353,7 +353,7 @@ function removeRow(gi: number, ri: number) {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
   flex-wrap: wrap;
 }
@@ -363,7 +363,7 @@ function removeRow(gi: number, ri: number) {
 .link {
   color: var(--accent);
   cursor: pointer;
-  font-weight: 560;
+  font-weight: var(--bl-font-weight-medium);
 }
 .link:hover {
   text-decoration: underline;

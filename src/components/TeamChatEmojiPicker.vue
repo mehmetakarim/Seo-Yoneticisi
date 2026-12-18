@@ -45,8 +45,8 @@ function navigate(event: KeyboardEvent) {
   left: -34px;
   display: grid;
   grid-template-columns: repeat(6, 34px);
-  gap: 3px;
-  padding: 7px;
+  gap: 4px;
+  padding: 8px;
   border: 1px solid var(--c-border);
   border-radius: var(--bl-border-radius-l);
   background: var(--c-card);

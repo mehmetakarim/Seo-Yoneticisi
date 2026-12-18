@@ -298,13 +298,13 @@ const durumCipleri = computed(() => [
 
 <style scoped>
 .note {
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-mid);
   line-height: 1.6;
   margin: 0 0 12px;
 }
 .nav-bolum {
-  margin-top: 18px;
+  margin-top: 20px;
   border-top: 1px solid var(--c-border);
   padding-top: 12px;
 }
@@ -314,14 +314,14 @@ const durumCipleri = computed(() => [
 .nav-sat {
   display: grid;
   grid-template-columns: 160px 170px 1fr;
-  gap: 10px;
-  padding: 6px 0;
+  gap: 12px;
+  padding: 8px 0;
   border-bottom: 1px solid var(--c-border);
-  font-size: 12px;
+  font-size: var(--bl-font-size-s);
   align-items: baseline;
 }
 .nav-sorgu {
-  font-weight: 560;
+  font-weight: var(--bl-font-weight-medium);
 }
 .nav-say {
   color: var(--c-faint);
@@ -329,7 +329,7 @@ const durumCipleri = computed(() => [
 }
 .nav-neden {
   color: var(--c-faint);
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.5;
 }
 </style>

@@ -271,11 +271,11 @@ async function saveAttachment() {
   color: var(--c-mid);
 }
 .image-frame img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
-.file-line { display: flex; align-items: center; gap: 7px; padding: 7px 8px; }
+.file-line { display: flex; align-items: center; gap: 8px; padding: 8px 8px; }
 .file-line :is(svg, bl-icon) { flex: none; color: var(--c-mid); }
 .file-details { display: grid; flex: 1; min-width: 0; }
-.file-details strong { overflow: hidden; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.file-details small { color: var(--c-mid); font-size: 10.5px; }
+.file-details strong { overflow: hidden; font-size: var(--bl-font-size-s); font-weight: var(--bl-font-weight-semibold); text-overflow: ellipsis; white-space: nowrap; }
+.file-details small { color: var(--c-mid); font-size: var(--bl-font-size-xs); }
 .attachment-viewer {
   display: flex;
   flex-direction: column;
@@ -299,11 +299,11 @@ async function saveAttachment() {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 12px;
   padding: 12px;
   color: var(--c-mid);
   text-align: center;
-  font-size: 13px;
+  font-size: var(--bl-font-size-m);
 }
 .preview-state p { margin: 0; }
 .save-file { margin-inline-start: auto; }

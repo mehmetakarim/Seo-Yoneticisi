@@ -47,16 +47,16 @@ defineProps<{
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 14px;
-  padding: 13px 16px;
+  gap: 16px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--c-border-soft);
 }
 .sec-text {
   min-width: 0;
 }
 .sec-title {
-  font-size: 13.5px;
-  font-weight: 640;
+  font-size: var(--bl-font-size-m);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-text);
 }
 .sec-sum {
@@ -65,12 +65,12 @@ defineProps<{
   border-radius: var(--bl-border-radius-pill);
   background: var(--warn-bg);
   color: var(--warn-text);
-  font-size: 11px;
-  font-weight: 640;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 .sec-note {
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
   margin-top: 2px;
   line-height: 1.5;

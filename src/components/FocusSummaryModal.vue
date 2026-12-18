@@ -88,8 +88,8 @@ const neden = computed(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 9px 12px;
-  font-size: 12.5px;
+  padding: 8px 12px;
+  font-size: var(--bl-font-size-s);
   border-bottom: 1px solid var(--c-border-soft);
 }
 .satir:last-child {
@@ -99,30 +99,30 @@ const neden = computed(() => {
   color: var(--c-soft);
 }
 .v {
-  font-weight: 620;
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-text);
   font-variant-numeric: tabular-nums;
 }
 .kovalar {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   margin-top: 12px;
 }
 .kova {
-  padding: 3px 9px;
+  padding: 4px 8px;
   border-radius: var(--bl-border-radius-pill);
   background: var(--c-chip);
   color: var(--c-soft);
-  font-size: 11px;
+  font-size: var(--bl-font-size-s);
 }
 .kova b {
   color: var(--c-mid);
   font-variant-numeric: tabular-nums;
 }
 .not {
-  margin: 14px 0 0;
-  font-size: 11.5px;
+  margin: 16px 0 0;
+  font-size: var(--bl-font-size-s);
   line-height: 1.55;
   color: var(--c-faint);
 }

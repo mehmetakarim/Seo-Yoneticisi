@@ -109,6 +109,6 @@ onBeforeUnmount(() => {
   place-items: center;
   margin: 0;
   color: #ddd;
-  font-size: 13px;
+  font-size: var(--bl-font-size-m);
 }
 </style>

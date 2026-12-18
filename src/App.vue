@@ -620,16 +620,16 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 22px;
+  padding: 0 24px;
 }
 .pg-title {
-  font-size: 18px;
-  font-weight: 640;
+  font-size: var(--bl-font-size-xl);
+  font-weight: var(--bl-font-weight-semibold);
   letter-spacing: -0.02em;
   color: var(--c-text);
 }
 .pg-sub {
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
   margin-top: 1px;
 }
@@ -664,15 +664,15 @@ onUnmounted(() => {
   position: absolute;
   inset: -5px -5px auto auto;
   min-width: 17px;
-  padding: 0 3px;
+  padding: 0 4px;
   height: 17px;
   line-height: 15px;
   border: 1px solid var(--c-bg);
   border-radius: var(--bl-border-radius-pill);
   color: var(--bl-color-neutral-full);
   background: var(--bl-color-primary);
-  font-size: 10px;
-  font-weight: 650;
+  font-size: var(--bl-font-size-xs);
+  font-weight: var(--bl-font-weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 .sync-info {
@@ -682,7 +682,7 @@ onUnmounted(() => {
   gap: 4px;
 }
 .last {
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
 }
 .progress {
@@ -704,7 +704,7 @@ onUnmounted(() => {
   transition: width 0.35s cubic-bezier(0.32, 0.72, 0, 1);
 }
 .ptext {
-  font-size: 11px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-faint);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -729,10 +729,10 @@ onUnmounted(() => {
   align-items: center;
 }
 .toast {
-  padding: 10px 16px;
+  padding: 12px 16px;
   border-radius: var(--bl-border-radius-l);
-  font-size: 12.5px;
-  font-weight: 560;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-medium);
   color: var(--bl-color-neutral-full);
   background: var(--bl-color-neutral-darker);
   box-shadow: 0 4px 16px var(--heavy-shadow);

@@ -68,16 +68,16 @@ function bitti(sorunsuz: boolean) {
   border: 1px solid var(--c-border);
   border-radius: var(--bl-border-radius-l);
   box-shadow: var(--heavy-shadow);
-  padding: 12px 14px;
+  padding: 12px 16px;
 }
 .bas {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-mid);
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 .hp-fade-enter-active,
 .hp-fade-leave-active {

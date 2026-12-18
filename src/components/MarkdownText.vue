@@ -85,7 +85,7 @@ const blocks = computed<Block[]>(() => {
 
 <style scoped>
 .md {
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.62;
 }
 .md p {
@@ -98,7 +98,7 @@ const blocks = computed<Block[]>(() => {
 .li {
   display: flex;
   gap: 8px;
-  margin: 0 0 5px;
+  margin: 0 0 4px;
 }
 /* Madde işareti bir düğüm — metin içeriğinden gelmiyor, dolayısıyla modelin
    ürettiği metnin görünümü etkilemesi mümkün değil. */
@@ -111,12 +111,12 @@ const blocks = computed<Block[]>(() => {
   background: var(--c-soft);
 }
 .md b {
-  font-weight: 640;
+  font-weight: var(--bl-font-weight-semibold);
 }
 .md code {
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 11.5px;
-  padding: 1px 5px;
+  font-size: var(--bl-font-size-s);
+  padding: 1px 4px;
   border-radius: var(--bl-border-radius-m);
   background: var(--c-chip);
   color: var(--c-text);

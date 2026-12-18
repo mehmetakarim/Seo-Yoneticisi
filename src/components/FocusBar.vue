@@ -110,12 +110,12 @@ async function ertele() {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   height: 44px;
-  padding: 0 22px;
+  padding: 0 24px;
   border-bottom: 1px solid var(--c-border);
   background: var(--c-list);
-  font-size: 12px;
+  font-size: var(--bl-font-size-s);
 }
 /* Süre dolunca renk değil, YALNIZCA vurgu değişiyor — uyarı kırmızısı bu ekranın dili değil. */
 .bar.bitti .sn {
@@ -124,18 +124,18 @@ async function ertele() {
 .sayac {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   color: var(--c-mid);
   flex: none;
 }
 .sn {
-  font-size: 13px;
-  font-weight: 620;
+  font-size: var(--bl-font-size-m);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-text);
   font-variant-numeric: tabular-nums;
 }
 .etiket {
-  font-size: 11px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-faint);
 }
 .ayrac {
@@ -148,8 +148,8 @@ async function ertele() {
   flex: none;
   padding: 2px 8px;
   border-radius: var(--bl-border-radius-pill);
-  font-size: 10.5px;
-  font-weight: 620;
+  font-size: var(--bl-font-size-xs);
+  font-weight: var(--bl-font-weight-semibold);
   white-space: nowrap;
 }
 .b-eksik { background: var(--badge-eksik-bg); color: var(--badge-eksik-c); }
@@ -162,42 +162,42 @@ async function ertele() {
 .baslik {
   flex: 1;
   min-width: 0;
-  font-weight: 560;
+  font-weight: var(--bl-font-weight-medium);
   color: var(--c-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .baslik.bos {
-  font-weight: 400;
+  font-weight: var(--bl-font-weight-regular);
   color: var(--c-soft);
 }
 .gecen {
   flex: none;
-  font-size: 11px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-faint);
   font-variant-numeric: tabular-nums;
 }
 .eylem {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex: none;
 }
 .sag {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex: none;
   margin-left: auto;
 }
 .ilerleme {
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
   font-variant-numeric: tabular-nums;
 }
 .mola {
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--badge-uygun-c);
 }
 </style>

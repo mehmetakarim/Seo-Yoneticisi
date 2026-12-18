@@ -28,7 +28,7 @@ const initials = computed(() => props.name.trim().split(/\s+/).slice(0, 2)
   background: var(--accent-tint);
   color: var(--badge-bekliyor-c);
   font-size: var(--team-avatar-font, 12px);
-  font-weight: 650;
+  font-weight: var(--bl-font-weight-semibold);
 }
 .team-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
 </style>

@@ -89,16 +89,16 @@ onMounted(async () => {
   min-height: 0;
   min-width: 0;
   overflow-y: auto;
-  padding: 18px clamp(12px, 2vw, 28px) 28px;
+  padding: 20px clamp(12px, 2vw, 32px) 32px;
 }
 .report-toolbar, .report-source {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 7px 12px;
+  gap: 8px 12px;
 }
-.report-toolbar { justify-content: space-between; margin-bottom: 14px; }
-.report-source { font-size: 12px; color: var(--c-mid); }.report-controls {
+.report-toolbar { justify-content: space-between; margin-bottom: 16px; }
+.report-source { font-size: var(--bl-font-size-s); color: var(--c-mid); }.report-controls {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -118,9 +118,9 @@ onMounted(async () => {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 10px 12px;
-  margin-bottom: 14px;
-  font-size: 12px;
+  padding: 12px 12px;
+  margin-bottom: 16px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.5;
   color: var(--warn-text);
   background: var(--warn-bg);
@@ -130,9 +130,9 @@ onMounted(async () => {
 .clean {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 16px 18px;
-  font-size: 12.5px;
+  gap: 8px;
+  padding: 16px 20px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-mid);
   background: var(--ok-soft-bg);
   border-radius: var(--bl-border-radius-l);
@@ -141,16 +141,16 @@ onMounted(async () => {
 .clean.big {
   flex-direction: column;
   justify-content: center;
-  gap: 6px;
-  padding: 64px 26px;
+  gap: 8px;
+  padding: 64px 24px;
   background: transparent;
   color: var(--c-soft);
   text-align: center;
 }
 .c-title {
-  margin: 6px 0 0;
-  font-size: 14px;
-  font-weight: 620;
+  margin: 8px 0 0;
+  font-size: var(--bl-font-size-m);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-text);
 }
 .c-sub {

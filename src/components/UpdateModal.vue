@@ -89,16 +89,16 @@ const noteLines = computed<NoteLine[]>(() => {
 .notes {
   max-height: 200px;
   overflow-y: auto;
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.6;
   color: var(--c-text);
   background: var(--c-list);
   border: 1px solid var(--c-border-soft);
   border-radius: var(--bl-border-radius-l);
-  padding: 11px 13px;
+  padding: 12px 12px;
 }
 .notes p {
-  margin: 0 0 5px;
+  margin: 0 0 4px;
 }
 .notes p:last-child {
   margin-bottom: 0;
@@ -106,7 +106,7 @@ const noteLines = computed<NoteLine[]>(() => {
 /* Madde işareti ::before ile — metin içeriğinden gelmiyor, dolayısıyla
    uzaktan gelen notun görünümü etkilemesi mümkün değil. */
 .notes p.bullet {
-  padding-left: 15px;
+  padding-left: 16px;
   position: relative;
 }
 .notes p.bullet::before {
@@ -125,7 +125,7 @@ const noteLines = computed<NoteLine[]>(() => {
 .dl {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 .bar {
   height: 6px;
@@ -148,7 +148,7 @@ const noteLines = computed<NoteLine[]>(() => {
   100% { margin-left: 100%; }
 }
 .dl-text {
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
   font-variant-numeric: tabular-nums;
 }

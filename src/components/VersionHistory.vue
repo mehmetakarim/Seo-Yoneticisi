@@ -70,16 +70,16 @@ const fmtDate = (s: string) => s.replace("T", " ").slice(0, 16);
 .hist-head {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11px;
+  gap: 8px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
   background: var(--c-chip);
-  padding: 7px 12px;
+  padding: 8px 12px;
 }
 .hist-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--c-border-soft);
 }
@@ -87,7 +87,7 @@ const fmtDate = (s: string) => s.replace("T", " ").slice(0, 16);
   border-bottom: 0;
 }
 .hist-at {
-  font-size: 12px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-text);
   font-variant-numeric: tabular-nums;
   flex: none;
@@ -97,7 +97,7 @@ const fmtDate = (s: string) => s.replace("T", " ").slice(0, 16);
 .hist-meta {
   flex: 1;
   min-width: 0;
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
   /* uzun başlıklar satırı taşırmasın */
   overflow: hidden;
@@ -106,7 +106,7 @@ const fmtDate = (s: string) => s.replace("T", " ").slice(0, 16);
 }
 .hist-model {
   flex: none;
-  font-size: 10.5px;
+  font-size: var(--bl-font-size-xs);
   color: var(--c-faint);
   font-variant-numeric: tabular-nums;
 }

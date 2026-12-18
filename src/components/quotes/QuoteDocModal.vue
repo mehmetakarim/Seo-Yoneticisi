@@ -124,7 +124,7 @@ async function pdfAc() {
   padding: 40px;
   text-align: center;
   color: var(--c-faint);
-  font-size: 13px;
+  font-size: var(--bl-font-size-m);
 }
 /* Belge kendi (açık) rengini taşıyor: müşteriye gidecek hâli neyse önizleme de o.
    Koyu temada da beyaz kâğıt görünüyor — kasıtlı.
@@ -136,7 +136,7 @@ async function pdfAc() {
   background: #fff;
   border: 1px solid var(--c-border);
   border-radius: var(--bl-border-radius-l);
-  padding: 22px;
+  padding: 24px;
   display: flex;
   justify-content: center;
 }

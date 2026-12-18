@@ -243,16 +243,16 @@ const remoteMessage = computed(() => {
   gap: 8px;
   margin: 0;
   color: var(--c-mid);
-  font-size: 13px;
+  font-size: var(--bl-font-size-m);
   line-height: 1.5;
 }
 .failure { color: var(--badge-eksik-c); }
-.operation-list { border: 1px solid var(--c-border); border-radius: var(--bl-border-radius-l); font-size: 13px; }
-.operation-list h3 { margin: 0; padding: 9px 10px; background: var(--c-hover); font-size: 13px; border-radius: 8px 8px 0 0; }
+.operation-list { border: 1px solid var(--c-border); border-radius: var(--bl-border-radius-l); font-size: var(--bl-font-size-m); }
+.operation-list h3 { margin: 0; padding: 8px 12px; background: var(--c-hover); font-size: var(--bl-font-size-m); border-radius: 8px 8px 0 0; }
 .operation-list ol { margin: 0; padding: 0; list-style: none; }
-.operation-list li { padding: 8px 10px; border-top: 1px solid var(--c-border); overflow-wrap: anywhere; }
-.operation-title { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; }
-.operation-title span { color: var(--c-mid); font-size: 12px; }
+.operation-list li { padding: 8px 12px; border-top: 1px solid var(--c-border); overflow-wrap: anywhere; }
+.operation-title { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.operation-title span { color: var(--c-mid); font-size: var(--bl-font-size-s); }
 .operation-list p { margin: 4px 0 0; color: var(--c-mid); white-space: pre-wrap; }
-.history-select { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; color: var(--c-mid); font-size: 13px; }.review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.history-select { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; color: var(--c-mid); font-size: var(--bl-font-size-m); }.review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>

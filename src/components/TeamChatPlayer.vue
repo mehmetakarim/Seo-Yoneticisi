@@ -477,9 +477,9 @@ onBeforeUnmount(() => {
 .chat-video-bar {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   min-height: 40px;
-  padding: 4px 5px;
+  padding: 4px 4px;
   border-bottom: 1px solid var(--c-border);
 }
 .chat-video--native {
@@ -513,12 +513,12 @@ onBeforeUnmount(() => {
   flex: 1;
   align-items: center;
   align-self: stretch;
-  gap: 7px;
+  gap: 8px;
   min-width: 0;
-  padding: 0 6px;
+  padding: 0 8px;
   border-radius: var(--bl-border-radius-m);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--bl-font-size-m);
+  font-weight: var(--bl-font-weight-semibold);
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -575,11 +575,11 @@ onBeforeUnmount(() => {
 .chat-video-resize--ne { top: 0; right: 0; cursor: nesw-resize; --corner-rotation: -90deg; }
 .chat-video-resize--sw { bottom: 0; left: 0; cursor: nesw-resize; --corner-rotation: 90deg; }
 .chat-video-resize--se { bottom: 0; right: 0; cursor: nwse-resize; --corner-rotation: 0deg; }
-.chat-video-placeholder { display: grid; place-items: center; color: #ddd; font-size: 13px; }
+.chat-video-placeholder { display: grid; place-items: center; color: #ddd; font-size: var(--bl-font-size-m); }
 .chat-video-error {
   margin: 0;
-  padding: 7px 11px;
-  font-size: 12px;
+  padding: 8px 12px;
+  font-size: var(--bl-font-size-s);
   color: var(--warn-text);
 }
 .chat-player-enter-active, .chat-player-leave-active {

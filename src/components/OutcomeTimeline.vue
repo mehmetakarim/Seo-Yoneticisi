@@ -106,8 +106,8 @@ function tarih(s: string) {
 .info {
   display: flex;
   align-items: center;
-  gap: 7px;
-  font-size: 11.5px;
+  gap: 8px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.5;
   color: var(--c-soft);
 }
@@ -120,8 +120,8 @@ function tarih(s: string) {
 }
 .ev {
   display: flex;
-  gap: 10px;
-  padding: 7px 0;
+  gap: 12px;
+  padding: 8px 0;
   position: relative;
 }
 /* Olaylar arası çizgi — sonuncuda çizilmiyor. */
@@ -138,7 +138,7 @@ function tarih(s: string) {
   width: 8px;
   height: 8px;
   flex: none;
-  margin-top: 5px;
+  margin-top: 4px;
   border-radius: 50%;
   background: var(--c-border);
   z-index: 1;
@@ -152,7 +152,7 @@ function tarih(s: string) {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 .ev-top {
@@ -162,11 +162,11 @@ function tarih(s: string) {
   min-width: 0;
 }
 .ev-label {
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-text);
 }
 .ev-at {
-  font-size: 10.5px;
+  font-size: var(--bl-font-size-xs);
   color: var(--c-faint);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -174,11 +174,11 @@ function tarih(s: string) {
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   padding: 2px 8px;
   border-radius: var(--bl-border-radius-pill);
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: var(--bl-font-size-xs);
+  font-weight: var(--bl-font-weight-semibold);
   white-space: nowrap;
 }
 .bdot {

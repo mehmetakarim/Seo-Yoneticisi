@@ -181,7 +181,7 @@ function actionLabel(action: string) {
   border-radius: var(--bl-border-radius-xs);
   background: var(--c-border);
   overflow: hidden;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 .dolgu {
   height: 100%;
@@ -191,32 +191,32 @@ function actionLabel(action: string) {
 .sat {
   display: grid;
   grid-template-columns: 18px 1fr auto auto;
-  gap: 10px;
+  gap: 12px;
   align-items: center;
-  padding: 7px 0;
+  padding: 8px 0;
   border-bottom: 1px solid var(--c-border);
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
 }
 .sat:last-child {
   border-bottom: 0;
 }
 .ad {
-  font-weight: 560;
+  font-weight: var(--bl-font-weight-medium);
 }
 .det {
   color: var(--c-faint);
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   text-align: right;
 }
 .bekle .ad {
-  font-weight: 400;
+  font-weight: var(--bl-font-weight-regular);
   color: var(--c-faint);
 }
 .compact .sat {
   grid-template-columns: 18px minmax(0, 1fr) auto;
-  gap: 3px 8px;
-  padding: 7px 0;
-  font-size: 12px;
+  gap: 4px 8px;
+  padding: 8px 0;
+  font-size: var(--bl-font-size-s);
 }
 .compact .det {
   grid-column: 2 / -1;

@@ -198,24 +198,24 @@ const formatDay = (value: string) => dayLabel.format(new Date(`${value}T00:00:00
 .query-note {
   margin: 0;
   color: var(--c-mid);
-  font-size: 12px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.55;
 }
 .query-form, .query-tracking {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-}.query-error, .tracking-on { display: flex; align-items: center; gap: 6px; }
+  gap: 12px;
+}.query-error, .tracking-on { display: flex; align-items: center; gap: 8px; }
 .query-error { color: var(--red); }
 .query-results { display: grid; gap: 12px; color: var(--c-text); }
 .query-tracking { justify-content: space-between; align-items: center; }
 .tracking-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.query-tracking time { font-weight: 650; color: var(--c-text); }
-.tracking-on { color: var(--green); font-size: 12px; font-weight: 650; }
+.query-tracking time { font-weight: var(--bl-font-weight-semibold); color: var(--c-text); }
+.tracking-on { color: var(--green); font-size: var(--bl-font-size-s); font-weight: var(--bl-font-weight-semibold); }
 .query-periods {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 .query-period {
   display: grid;
@@ -225,19 +225,19 @@ const formatDay = (value: string) => dayLabel.format(new Date(`${value}T00:00:00
   border: 1px solid var(--c-border);
   border-radius: var(--bl-border-radius-l);
   background: var(--c-panel);
-  gap: 10px;
-  font-size: 12px;
+  gap: 12px;
+  font-size: var(--bl-font-size-s);
 }
-.period-heading, .sample-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
-.period-heading h3 { margin: 0; font-size: 14px; }
+.period-heading, .sample-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.period-heading h3 { margin: 0; font-size: var(--bl-font-size-m); }
 .period-heading span, .query-period > span { color: var(--c-mid); }
 .coverage, .daily-observations { list-style: none; padding: 0; margin: 0; }
-.coverage { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
+.coverage { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
 .coverage li {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 5px 6px;
+  padding: 4px 8px;
   border-radius: var(--bl-border-radius-m);
   background: var(--c-card);
   color: var(--c-mid);
@@ -249,11 +249,11 @@ const formatDay = (value: string) => dayLabel.format(new Date(`${value}T00:00:00
 .missing i { background: var(--red); }
 .pending i { background: var(--accent); }
 .daily-details { border-top: 1px solid var(--c-border); }
-.daily-details summary { padding-top: 8px; font-weight: 650; cursor: pointer; }
-.daily-observations { display: grid; gap: 7px; margin-top: 9px; }
-.daily-observations li + li { border-top: 1px solid var(--c-border); padding-top: 7px; }
-.sample-state { display: flex; gap: 5px; align-items: center; }
-.daily-observations small { color: var(--c-mid); font-size: 11px; }
+.daily-details summary { padding-top: 8px; font-weight: var(--bl-font-weight-semibold); cursor: pointer; }
+.daily-observations { display: grid; gap: 8px; margin-top: 8px; }
+.daily-observations li + li { border-top: 1px solid var(--c-border); padding-top: 8px; }
+.sample-state { display: flex; gap: 4px; align-items: center; }
+.daily-observations small { color: var(--c-mid); font-size: var(--bl-font-size-s); }
 .query-period dl {
   display: grid;
   grid-template-columns: 1fr auto;

@@ -49,8 +49,8 @@ function ac(id: ContactId) {
 
 <style scoped>
 .pk {
-  margin-bottom: 14px;
-  padding: 12px 14px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
   border: 1px solid var(--c-border);
   border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
@@ -58,13 +58,13 @@ function ac(id: ContactId) {
 .pk-bas {
   display: flex;
   align-items: center;
-  gap: 7px;
-  font-size: 13px;
+  gap: 8px;
+  font-size: var(--bl-font-size-m);
   color: var(--c-text);
 }
 .pk-liste {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 9px;
+  gap: 8px;
+  margin-top: 8px;
 }</style>

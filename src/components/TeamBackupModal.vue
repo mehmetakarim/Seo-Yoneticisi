@@ -181,11 +181,11 @@ async function transfer() {
 </template>
 
 <style scoped>
-.backup-note, .backup-error { font-size: 13px; line-height: 1.55; margin: 0 0 12px; color: var(--c-mid); }
+.backup-note, .backup-error { font-size: var(--bl-font-size-m); line-height: 1.55; margin: 0 0 12px; color: var(--c-mid); }
 .backup-error { color: var(--red); }
-.source { display: grid; gap: 8px; margin-bottom: 12px; font-size: 13px; }.source-picker, .counts > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.source { display: grid; gap: 8px; margin-bottom: 12px; font-size: var(--bl-font-size-m); }.source-picker, .counts > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .source-picker { flex-wrap: wrap; overflow-wrap: anywhere; }
-.counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 14px; font-size: 13px; }
-.counts > div { border-bottom: 1px solid var(--c-border); padding-bottom: 5px; }
-.counts dd { margin: 0; font-weight: 600; }
+.counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 16px; font-size: var(--bl-font-size-m); }
+.counts > div { border-bottom: 1px solid var(--c-border); padding-bottom: 4px; }
+.counts dd { margin: 0; font-weight: var(--bl-font-weight-semibold); }
 </style>

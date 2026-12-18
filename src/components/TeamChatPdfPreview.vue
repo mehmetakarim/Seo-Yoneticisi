@@ -148,11 +148,11 @@ watch([pdf, pageNumber, stageWidth, paper], async ([doc, number, width, mount], 
   align-items: center;
   justify-content: center;
   gap: 12px;
-  padding: 3px 8px;
+  padding: 4px 8px;
   border-bottom: 1px solid var(--c-border);
   background: var(--c-card);
   color: var(--c-soft);
-  font-size: 12px;
+  font-size: var(--bl-font-size-s);
   font-variant-numeric: tabular-nums;
 }
 .pdf-stage {
@@ -163,7 +163,7 @@ watch([pdf, pageNumber, stageWidth, paper], async ([doc, number, width, mount], 
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable both-edges;
-  padding: 14px;
+  padding: 16px;
 }
 .pdf-stage:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pdf-paper { display: flex; justify-content: center; }
@@ -174,7 +174,7 @@ watch([pdf, pageNumber, stageWidth, paper], async ([doc, number, width, mount], 
   display: grid;
   place-items: center;
   margin: 0;
-  padding: 18px;
+  padding: 20px;
   color: var(--c-soft);
   text-align: center;
 }

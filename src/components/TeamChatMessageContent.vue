@@ -155,7 +155,7 @@ async function followLink(event: MouseEvent, link: ChatLink) {
   display: block;
   width: 100%;
   min-width: 0;
-  margin-top: 7px;
+  margin-top: 8px;
   border: 1px solid var(--c-border);
   border-radius: var(--bl-border-radius-l);
   background: var(--c-input);
@@ -196,7 +196,7 @@ async function followLink(event: MouseEvent, link: ChatLink) {
   align-content: center;
   min-width: 0;
   gap: 1px;
-  padding: 5px 7px;
+  padding: 4px 8px;
 }
 .preview-info > span,
 .preview-info > strong {
@@ -207,11 +207,11 @@ async function followLink(event: MouseEvent, link: ChatLink) {
 }
 .website-host, .website-description {
   color: var(--c-mid);
-  font-size: 10.5px;
+  font-size: var(--bl-font-size-xs);
 }
 .website-title {
-  font-size: 12px;
-  font-weight: 650;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-semibold);
 }
 .product-preview {
   display: grid;
@@ -221,7 +221,7 @@ async function followLink(event: MouseEvent, link: ChatLink) {
   max-width: 100%;
   min-height: 54px;
   margin: 0;
-  padding: 3px 9px 3px 3px;
+  padding: 4px 8px 4px 4px;
 }
 .product-preview:disabled {
   cursor: default;
@@ -249,13 +249,13 @@ async function followLink(event: MouseEvent, link: ChatLink) {
   gap: 2px;
 }
 .product-name {
-  font-size: 12px;
-  font-weight: 650;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-semibold);
 }
 .product-sku {
   color: var(--c-mid);
-  font-size: 10.5px;
-  font-weight: 500;
+  font-size: var(--bl-font-size-xs);
+  font-weight: var(--bl-font-weight-medium);
 }
 .product-arrow {
   color: var(--accent);
@@ -284,17 +284,17 @@ async function followLink(event: MouseEvent, link: ChatLink) {
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.77);
   color: #fff;
-  font-size: 14px;
+  font-size: var(--bl-font-size-m);
 }
 .video-source {
   position: absolute;
   left: 7px;
   bottom: 7px;
-  padding: 2px 6px;
+  padding: 2px 8px;
   border-radius: var(--bl-border-radius-s);
   background: rgba(0, 0, 0, 0.77);
   color: #fff;
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: var(--bl-font-size-xs);
+  font-weight: var(--bl-font-weight-semibold);
 }
 </style>

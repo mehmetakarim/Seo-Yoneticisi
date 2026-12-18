@@ -76,13 +76,13 @@ defineProps<{
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 13px 16px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--c-border-soft);
 }
 .head-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0; /* uzun başlık sağdaki rozetleri sıkıştırmasın */
 }
 /* Model rozeti + durum rozeti yan yana. Durum rozeti en sağda kalır (yeri
@@ -101,23 +101,23 @@ defineProps<{
   border-radius: var(--bl-border-radius-l);
 }
 .head-title {
-  font-size: 13.5px;
-  font-weight: 640;
+  font-size: var(--bl-font-size-m);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-text);
 }
 .head-sub {
-  font-size: 11px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
   margin-top: 1px;
 }
 .status {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
+  gap: 8px;
+  padding: 4px 8px;
   border-radius: var(--bl-border-radius-pill);
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-semibold);
   white-space: nowrap;
   flex: none;
 }
@@ -141,8 +141,8 @@ defineProps<{
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
-  padding: 14px 16px;
+  gap: 12px;
+  padding: 16px 16px;
   border-top: 1px solid var(--c-border-soft);
   background: var(--c-input);
 }

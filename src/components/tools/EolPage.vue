@@ -305,7 +305,7 @@ function eylem(p: { id: string; key: string }) {
   flex: 1 1 230px;
   margin: 0;
   max-width: 640px;
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.5;
   color: var(--c-soft);
 }/* "Halef yok" NÖTR renkte: başarısızlık değil, geçerli bir cevap. *//* Sayfa düzeyi eylem (satır eylemi DEĞİL) — bu yüzden işlem sütununda değil, başlıkta.
@@ -319,11 +319,11 @@ function eylem(p: { id: string; key: string }) {
 }.pick-hint {
   margin-top: 8px;
   color: var(--c-soft);
-  font-size: 11px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.45;
 }
 .pick-list {
-  margin-top: 10px;
+  margin-top: 12px;
   max-height: 260px;
   overflow-y: auto;
   border: 1px solid var(--c-border-soft);
@@ -333,7 +333,7 @@ function eylem(p: { id: string; key: string }) {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 8px 11px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--c-border-soft);
   cursor: pointer;
   transition: background 0.12s cubic-bezier(0.32, 0.72, 0, 1);
@@ -346,12 +346,12 @@ function eylem(p: { id: string; key: string }) {
 }
 .pi-name {
   color: var(--c-text);
-  font-size: 12px;
-  font-weight: 560;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-medium);
 }
 .pi-slug {
   color: var(--c-soft);
-  font-size: 11px;
+  font-size: var(--bl-font-size-s);
   overflow-wrap: anywhere;
 }
 
@@ -363,9 +363,9 @@ function eylem(p: { id: string; key: string }) {
 }
 .d-row {
   display: flex;
-  gap: 10px;
-  padding: 9px 12px;
-  font-size: 12px;
+  gap: 12px;
+  padding: 8px 12px;
+  font-size: var(--bl-font-size-s);
   border-bottom: 1px solid var(--c-border-soft);
 }
 .d-row:last-child {
@@ -389,11 +389,11 @@ function eylem(p: { id: string; key: string }) {
 }
 .chg {
   margin-left: 8px;
-  font-size: 11px;
+  font-size: var(--bl-font-size-s);
 }
 .link {
   color: var(--accent);
   cursor: pointer;
-  font-weight: 560;
+  font-weight: var(--bl-font-weight-medium);
 }
 </style>

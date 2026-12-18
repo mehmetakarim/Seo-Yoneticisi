@@ -105,7 +105,7 @@ const connection = computed(() => {
   border-right: 1px solid var(--c-border);
   display: flex;
   flex-direction: column;
-  padding: 15px 14px 20px;
+  padding: 16px 16px 20px;
 }
 .nav {
   display: flex;
@@ -115,7 +115,7 @@ const connection = computed(() => {
   min-height: 0;
 }
 .nav-group + .nav-group {
-  margin-top: 6px;
+  margin-top: 8px;
 }
 /* Gezinme: Baklava bl-button (tertiary). Satır boyunca uzanır ve sola yaslanır. */
 .nav-cap, .nav-item {
@@ -129,11 +129,11 @@ const connection = computed(() => {
 .theme-switch { margin-top: var(--bl-size-m); padding: 0 var(--bl-size-2xs); font: var(--bl-font-body-text-3); color: var(--bl-color-neutral-dark); }
 .sync-status {
   margin-top: auto;
-  padding: 12px 10px 4px;
+  padding: 12px 12px 4px;
   border-top: 1px solid var(--c-border);
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
 }
 .dot {
   width: 8px;
@@ -153,12 +153,12 @@ const connection = computed(() => {
   background: var(--accent);
 }
 .s1 {
-  font-size: 12px;
-  font-weight: 560;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-medium);
   color: var(--c-mid);
 }
 .s2 {
-  font-size: 11px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
   margin-top: 1px;
 }

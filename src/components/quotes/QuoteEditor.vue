@@ -797,14 +797,14 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
   margin-bottom: 12px;
 }
 h2 {
-  font-size: 17px;
-  font-weight: 640;
+  font-size: var(--bl-font-size-l);
+  font-weight: var(--bl-font-weight-semibold);
   letter-spacing: -0.015em;
   margin: 0;
   color: var(--c-text);
 }
 .h-alt {
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-faint);
   margin-top: 2px;
 }
@@ -819,13 +819,13 @@ h2 {
 .takip {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 12px;
+  padding: 12px 12px;
   margin-bottom: 12px;
   border: 1px solid var(--accent);
   border-radius: var(--bl-border-radius-l);
   background: var(--accent-tint);
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-text);
 }
 .takip span {
@@ -841,7 +841,7 @@ h2 {
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 12px;
-  padding: 9px 12px;
+  padding: 8px 12px;
   border: 1px solid var(--c-border);
   border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
@@ -850,12 +850,12 @@ h2 {
 .neden {
   width: 100%;
   margin-bottom: 12px;
-  padding: 7px 10px;
+  padding: 8px 12px;
   border: 1px solid var(--c-border);
   border-radius: var(--bl-border-radius-l);
   background: var(--c-input);
   color: var(--c-text);
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
   outline: none;
 }
 .grid {
@@ -867,23 +867,23 @@ h2 {
 label,
 .tam {
   display: block;
-  font-size: 11.5px;
-  font-weight: 560;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-medium);
   color: var(--c-faint);
 }
 .tam {
-  margin-top: 14px;
+  margin-top: 16px;
 }
 input {
   display: block;
   width: 100%;
-  margin-top: 5px;
-  padding: 7px 9px;
+  margin-top: 4px;
+  padding: 8px 8px;
   border: 1px solid var(--c-border);
   border-radius: var(--bl-border-radius-l);
   background: var(--c-input);
   color: var(--c-text);
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
   font-family: inherit;
   outline: none;
 }
@@ -891,7 +891,7 @@ input {
   overflow-x: auto;
   border: 1px solid var(--c-border);
   border-radius: var(--bl-border-radius-l);
-  margin-top: 14px;
+  margin-top: 16px;
 }
 /* 🔴 `table-layout: fixed` ZORUNLU (saha hatası, 2026-08-11).
    Otomatik yerleşimde pencere genişledikçe fazla alan sayısal sütunlara da dağılıyor;
@@ -907,10 +907,10 @@ input {
    (sakin, az çizgi) yabancıydılar. Değer yazılarak giriliyor. *//* Sabit yerleşimde hücre uzayamıyor; uzun ürün adı üç noktayla kesiliyor. *//* ⚠️ Sabit piksel genişlik YOK: giriş hücreyi dolduruyor ve metni sağa yaslı. Sabit
    kalsaydı geniş hücrede sola yapışır, hiza yine bozulurdu. */.tut {
   font-variant-numeric: tabular-nums;
-  font-weight: 560;
+  font-weight: var(--bl-font-weight-medium);
 }
 .elle {
-  font-size: 10px;
+  font-size: var(--bl-font-size-xs);
   color: var(--c-faint);
   border: 1px solid var(--c-border);
   border-radius: var(--bl-border-radius-m);
@@ -919,7 +919,7 @@ input {
 }
 .marj {
   font-variant-numeric: tabular-nums;
-  font-weight: 560;
+  font-weight: var(--bl-font-weight-medium);
   color: var(--c-mid);
 }
 .marj.low {
@@ -951,7 +951,7 @@ input {
 .bos {
   text-align: center;
   color: var(--c-faint);
-  padding: 18px;
+  padding: 20px;
 }
 .ekle {
   display: grid;
@@ -975,7 +975,7 @@ input {
   border: 1px solid var(--c-border);
   border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
 }
 .kur-ekle .hint {
   margin: 0;
@@ -1006,8 +1006,8 @@ input {
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  padding: 5px 0;
-  font-size: 12.5px;
+  padding: 4px 0;
+  font-size: var(--bl-font-size-s);
   color: var(--c-mid);
 }
 .t-sat b {
@@ -1016,25 +1016,25 @@ input {
 }
 .t-sat.kdv {
   color: var(--c-faint);
-  font-size: 12px;
+  font-size: var(--bl-font-size-s);
 }
 .t-sat.genel {
   border-top: 1px solid var(--c-border);
   margin-top: 4px;
   padding-top: 8px;
-  font-size: 14px;
-  font-weight: 620;
+  font-size: var(--bl-font-size-m);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-text);
 }
 .marj-sat {
   border-top: 1px dashed var(--c-border);
-  margin-top: 6px;
+  margin-top: 8px;
   padding-top: 8px;
   color: var(--c-faint);
 }
 .marj-sat i {
   font-style: normal;
-  font-size: 11px;
+  font-size: var(--bl-font-size-s);
 }
 .marj-sat.low b {
   color: var(--warn-text);
@@ -1043,7 +1043,7 @@ input {
   color: var(--badge-eksik-c);
 }
 .alt {
-  margin-top: 22px;
+  margin-top: 24px;
 }
 .sil-teklif {
   color: var(--badge-eksik-c);
@@ -1054,9 +1054,9 @@ input {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 12px;
   color: var(--c-faint);
-  font-size: 13px;
+  font-size: var(--bl-font-size-m);
 }
 .customer-picker { position: relative; min-width: 0; }
 .customer-picker > label { display: block; margin-bottom: 4px; }
@@ -1067,7 +1067,7 @@ input {
   max-height: 17rem; overflow: auto; padding: 4px;
   border: 1px solid var(--c-border); border-radius: var(--bl-border-radius-l); background: var(--c-card);
 }
-.customer-results [role="option"], .customer-results p { padding: 7px 9px; margin: 0; }
+.customer-results [role="option"], .customer-results p { padding: 8px 8px; margin: 0; }
 .customer-results [role="option"] { cursor: pointer; border-radius: var(--bl-border-radius-m); }
 .customer-results [role="option"]:hover, .customer-results .active { background: var(--c-hover); }
 .customer-results small { display: block; color: var(--c-mid); }

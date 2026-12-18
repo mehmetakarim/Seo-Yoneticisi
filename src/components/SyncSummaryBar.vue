@@ -40,28 +40,28 @@ const chips = computed(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 22px;
+  padding: 8px 24px;
   background: var(--c-list);
   border-bottom: 1px solid var(--c-border-soft);
-  font-size: 12px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
   animation: popIn 0.25s ease;
   flex-wrap: wrap;
 }
 .lead {
   color: var(--c-mid);
-  font-weight: 560;
+  font-weight: var(--bl-font-weight-medium);
   margin-right: 2px;
 }
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 9px;
+  gap: 4px;
+  padding: 2px 8px;
   background: var(--c-chip);
   border-radius: var(--bl-border-radius-pill);
 }
 .chip b {
-  font-weight: 640;
+  font-weight: var(--bl-font-weight-semibold);
 }
 </style>

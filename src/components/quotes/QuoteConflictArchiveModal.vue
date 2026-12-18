@@ -94,7 +94,7 @@ function savedAt(value: string | null) {
 }
 .quote-archive :deep(.modal.scroll::-webkit-scrollbar-thumb:hover) {
   background-color: rgba(140, 140, 150, 0.55);
-}.archive-info { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--c-mid); font-size: 13px; }
+}.archive-info { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--c-mid); font-size: var(--bl-font-size-m); }
 .archive-info :is(svg, bl-icon) { flex: none; }
-.archive-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; color: var(--c-mid); font-size: 13px; }.archive-date { margin: 0; color: var(--c-mid); font-size: 12px; }
+.archive-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; color: var(--c-mid); font-size: var(--bl-font-size-m); }.archive-date { margin: 0; color: var(--c-mid); font-size: var(--bl-font-size-s); }
 </style>

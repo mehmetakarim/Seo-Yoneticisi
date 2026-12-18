@@ -63,7 +63,24 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--bl-color-prima
   --tip-bg: var(--bl-color-neutral-darker);  --tip-text: var(--bg);
 }
 
-:root[data-theme="dark"] {
+/* Koyu tema: Baklava'nın lacivert tonları yerine sıcak nötr koyu tonlar (kullanıcı tercihi,
+   Claude Code koyu teması referans alındı). Ana renk Baklava turuncusu olarak kalır. */
+:root[data-theme="dark"],
+.dark-theme {
+  --bl-color-neutral-none: #ffffff;
+  --bl-color-neutral-darkest: #faf9f5;
+  --bl-color-neutral-darker: #c2c0b6;
+  --bl-color-neutral-dark: #9c9a92;
+  --bl-color-neutral-light: #7b7974;
+  --bl-color-neutral-lighter: #3d3d3a;
+  --bl-color-neutral-lightest: #1f1e1d;
+  --bl-color-neutral-full: #262624;
+  --bl-color-primary-contrast: #3a2a1e;
+  --bl-color-success-contrast: #1f2b23;
+  --bl-color-danger-contrast: #35211f;
+  --bl-color-warning-contrast: #33291a;
+  --bl-color-info-contrast: #1f2733;
+  --bl-color-tertiary-background: #30302e;
   --heavy-shadow: rgba(0, 0, 0, 0.45);
 }
 
@@ -95,8 +112,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--bl-color-prima
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 10px;
-  font-size: 11.5px;
+  padding: 8px 12px;
+  font-size: var(--bl-font-size-s);
   color: var(--warn-text);
   background: var(--warn-bg);
   border: 1px solid var(--warn-border);
@@ -114,13 +131,13 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--bl-color-prima
  *
  * Blok akış + satır içi ikon: `<b>` cümlenin içinde kalıyor, satır normal sarılıyor. */
 .hint {
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.55;
   color: var(--c-faint);
 }
 .hint > :is(svg, bl-icon) {
   vertical-align: -2px;
-  margin-right: 6px;
+  margin-right: 8px;
 }
 
 /* Analiz tablosu buradaydı. Faz B'de `tools/SeoTable.vue` bileşenine taşındı: global kural
@@ -143,13 +160,13 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--bl-color-prima
 }
 .om-scroll::-webkit-scrollbar-thumb:hover { background: rgba(140,140,150,0.55); background-clip: padding-box; }
 
-.seo-html-preview { font-size: 13px; line-height: 1.6; }
-.seo-html-preview h2, .seo-html-preview h3 { font-size: 14.5px; font-weight: 660; margin: 0 0 8px; letter-spacing: -0.01em; }
-.seo-html-preview h3 { font-size: 13.5px; margin-top: 14px; }
-.seo-html-preview p { margin: 0 0 10px; }
-.seo-html-preview ul { margin: 0 0 10px; padding-left: 20px; }
+.seo-html-preview { font-size: var(--bl-font-size-m); line-height: 1.6; }
+.seo-html-preview h2, .seo-html-preview h3 { font-size: var(--bl-font-size-m); font-weight: var(--bl-font-weight-semibold); margin: 0 0 8px; letter-spacing: -0.01em; }
+.seo-html-preview h3 { font-size: var(--bl-font-size-m); margin-top: 16px; }
+.seo-html-preview p { margin: 0 0 12px; }
+.seo-html-preview ul { margin: 0 0 12px; padding-left: 20px; }
 .seo-html-preview li { margin-bottom: 4px; }
-.seo-html-preview strong { font-weight: 640; }
+.seo-html-preview strong { font-weight: var(--bl-font-weight-semibold); }
 .seo-html-preview img { max-width: 100%; height: auto; border-radius: var(--bl-border-radius-m); }
 .seo-html-preview section { margin-bottom: 12px; }
 
@@ -201,11 +218,11 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--bl-color-prima
   left: 0;
   width: max-content;
   max-width: 232px;
-  padding: 6px 9px;
+  padding: 8px 8px;
   border-radius: var(--bl-border-radius-s);
   background: var(--tip-bg);
   color: var(--tip-text);
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.4;
   letter-spacing: -0.01em;
   text-align: left;
@@ -288,19 +305,19 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--bl-color-prima
 .model-tag {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
+  gap: 4px;
+  padding: 4px 8px;
   border-radius: var(--bl-border-radius-pill);
   background: var(--soft-neutral-bg);
   color: var(--c-soft);
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-semibold);
   letter-spacing: -0.005em;
   white-space: nowrap;
 }
 .model-tag b {
   color: var(--c-mid);
-  font-weight: 600;
+  font-weight: var(--bl-font-weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 /* Son çare modeli (Gemma) — farklı aile, üslup sapabilir. Dikkat çeksin. */
@@ -346,12 +363,12 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--bl-color-prima
   cursor: not-allowed;
 }
 .chip-count {
-  font-size: 10.5px;
-  padding: 0 5px;
+  font-size: var(--bl-font-size-xs);
+  padding: 0 4px;
   border-radius: var(--bl-border-radius-pill);
   background: var(--c-chip);
   color: var(--c-soft);
-  font-weight: 600;
+  font-weight: var(--bl-font-weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 .chip.on .chip-count {
@@ -392,8 +409,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--bl-color-prima
    geçiyor (teknik tablo, sihirbaz, teklif satırı…) ve global bir kural onlara sızardı.
    --------------------------------------------------------------------------- */
 .list-panel .row-name {
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: var(--bl-font-size-m);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-text);
   white-space: nowrap;
   overflow: hidden;
@@ -403,7 +420,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--bl-color-prima
 /* İkinci satır: SKU, firma, slug — hepsi aynı rolde (ana adı tanımlayan kimlik). */
 .list-panel .row-sub,
 .list-panel .row-sku {
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-faint);
   margin-top: 2px;
   white-space: nowrap;
@@ -415,10 +432,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--bl-color-prima
 /* ⚠️ Dolgu 44px (60 değil): panel 300–392px genişliğinde ve üstünde arama + süzgeç şeridi
    var; 60px boş satırı görünür alanın dışına itiyordu. */
 .list-panel .empty {
-  padding: 44px 24px;
+  padding: 48px 24px;
   text-align: center;
   color: var(--c-faint);
-  font-size: 13px;
+  font-size: var(--bl-font-size-m);
 }
 
 /* ---------------------------------------------------------------------------

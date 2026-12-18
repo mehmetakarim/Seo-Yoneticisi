@@ -94,7 +94,7 @@ const changedCount = computed(() => rows.value.filter(changed).length);
 
 <style scoped>
 .empty {
-  font-size: 12.5px;
+  font-size: var(--bl-font-size-s);
   color: var(--c-soft);
   text-align: center;
   padding: 20px;
@@ -103,7 +103,7 @@ const changedCount = computed(() => rows.value.filter(changed).length);
   border: 1px solid var(--c-border-soft);
   border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
-  padding: 10px 12px;
+  padding: 12px 12px;
   animation: popIn 0.22s ease both;
 }
 .field.same {
@@ -116,16 +116,16 @@ const changedCount = computed(() => rows.value.filter(changed).length);
   margin-bottom: 8px;
 }
 .f-label {
-  font-size: 12px;
-  font-weight: 620;
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-semibold);
   color: var(--c-mid);
 }
 .f-tag {
-  font-size: 10px;
+  font-size: var(--bl-font-size-xs);
   color: var(--c-faint);
   background: var(--c-chip);
   border-radius: var(--bl-border-radius-pill);
-  padding: 1px 7px;
+  padding: 1px 8px;
 }
 .f-cols {
   display: flex;
@@ -137,18 +137,18 @@ const changedCount = computed(() => rows.value.filter(changed).length);
   min-width: 0;
 }
 .c-title {
-  font-size: 10.5px;
+  font-size: var(--bl-font-size-xs);
   color: var(--c-faint);
-  margin-bottom: 3px;
+  margin-bottom: 4px;
 }
 .c-val {
-  font-size: 11.5px;
+  font-size: var(--bl-font-size-s);
   line-height: 1.5;
   color: var(--c-text);
   background: var(--c-input);
   border: 1px solid var(--c-border-soft);
   border-radius: var(--bl-border-radius-m);
-  padding: 7px 9px;
+  padding: 8px 8px;
   overflow-wrap: anywhere;
   max-height: 110px;
   overflow-y: auto;
