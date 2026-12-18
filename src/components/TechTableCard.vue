@@ -98,7 +98,7 @@ function selectedProductGuard() {
 function onSource(e: Event) {
   const detail = store.detail;
   if (!detail || detail.sku !== store.selectedSku) return;
-  const text = (e.target as HTMLTextAreaElement).value;
+  const text = (e as CustomEvent<string>).detail;
   source.value = text;
   if (pendingSource && pendingSource.detail !== detail) void flushSource();
   pendingSource = { detail, text };
@@ -201,14 +201,7 @@ function removeRow(gi: number, ri: number) {
           <Icon name="fileText" :size="13" />
           Üreticinin resmi teknik özellik metnini yapıştırın
         </label>
-        <textarea
-          class="fx src"
-          :value="source"
-          :disabled="locked"
-          @input="onSource"
-          rows="7"
-          placeholder="Örn. üreticinin ürün sayfasındaki teknik özellik bölümünü kopyalayıp buraya yapıştırın…"
-        ></textarea>
+        <bl-textarea :value="source" :disabled="locked" rows="7" expand max-rows="16" placeholder="Örn. üreticinin ürün sayfasındaki teknik özellik bölümünü kopyalayıp buraya yapıştırın…" @bl-input="onSource" />
       </div>
 
       <!-- Doğrulanamayan satır uyarısı -->

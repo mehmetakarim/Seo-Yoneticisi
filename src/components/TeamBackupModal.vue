@@ -142,7 +142,7 @@ async function transfer() {
           <p v-if="workspaceName && !canImport" class="backup-note">Bu çalışma alanına aktarmak için düzenleme yetkisi gerekiyor.</p>
           <div v-if="canImport && !result" class="source">
             <label for="team-backup-source">Kaynak adı</label>
-            <input id="team-backup-source" v-model="sourceName" class="fx" maxlength="80" placeholder="Ör. Ofis bilgisayarı" :disabled="busy" @input="clearPreview" />
+            <bl-input id="team-backup-source" :value="sourceName" maxlength="80" placeholder="Ör. Ofis bilgisayarı" :disabled="busy" @bl-input="sourceName = $event.detail; clearPreview()" />
             <div class="source-picker">
               <span>{{ fileName }}</span>
               <bl-button variant="secondary" kind="neutral" :disabled="busy" @bl-click="chooseFile">SQLite yedeği seç</bl-button>

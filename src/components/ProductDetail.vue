@@ -181,7 +181,7 @@ function onTitle(v: string) { title.value = v; scheduleDraftSave(); }
 function onDesc(v: string) { desc.value = v; scheduleDraftSave(); }
 function onSearch(v: string) { searchKw.value = v; scheduleDraftSave(); }
 function onKeyword(e: Event) {
-  keyword.value = (e.target as HTMLInputElement).value;
+  keyword.value = (e as CustomEvent<string>).detail;
   scheduleKeywordSave();
 }
 
@@ -258,13 +258,7 @@ async function shareSelectedProduct(target: ChatProductRecipient) {
             <Icon name="tag" :size="14" :stroke-width="1.9" />
             Hedef Kelime
           </label>
-          <input
-            class="fx kw-input"
-            :value="keyword"
-            :disabled="productActionsLocked"
-            @input="onKeyword"
-            placeholder="ör. bluetooth kulaklık"
-          />
+          <bl-input class="kw-input" :value="keyword" :disabled="productActionsLocked" placeholder="ör. bluetooth kulaklık" @bl-input="onKeyword" />
           <bl-button v-if="!detail.catalog_only" variant="secondary" kind="neutral" icon="search" title="Gerçek SEO verisiyle araştır" @bl-click="showResearch = true">SEO Araştır</bl-button>
           <bl-button v-if="!detail.catalog_only || detail.seo_revision != null" ref="comparisonButton" variant="secondary" kind="neutral" icon="graphic" aria-haspopup="dialog" title="7 günlük GSC sorgu karşılaştırmasını aç" @bl-click="showComparison = true">Sorgu Karşılaştır</bl-button>
           <template v-if="store.productIdeasoftAvailable">
@@ -522,19 +516,7 @@ h1 {
   align-items: center;
   gap: 6px;
 }
-.kw-input {
-  flex: 1;
-  min-width: 130px;
-  max-width: 260px;
-  height: 32px;
-  padding: 0 11px;
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  background: var(--c-card);
-  font-size: 13px;
-  color: var(--c-text);
-  outline: none;
-}
+.kw-input { flex: 1; min-width: 130px; max-width: 260px; }
 .no-sel {
   height: 100%;
   display: flex;

@@ -119,16 +119,7 @@ const formatDay = (value: string) => dayLabel.format(new Date(`${value}T00:00:00
       >
         <p class="query-note intro">Son mağaza işleminin öncesini ve sonrasını karşılaştırır. İşlem günü hariç tutulur.</p>
         <form class="query-form" :aria-busy="busy === 'compare'" @submit.prevent="compareQuery()">
-          <input
-            ref="queryInput"
-            v-model="query"
-            class="fx"
-            aria-label="Karşılaştırılacak arama sorgusu"
-            placeholder="Karşılaştırılacak arama sorgusu"
-            maxlength="1024"
-            :readonly="!!busy"
-            @input="clearResult"
-          />
+          <bl-input ref="queryInput" :value="query" aria-label="Karşılaştırılacak arama sorgusu" placeholder="Karşılaştırılacak arama sorgusu" maxlength="1024" :readonly="!!busy" @bl-input="query = $event.detail; clearResult()" />
           <bl-button icon="graphic" type="submit" :disabled="!!busy || !query.trim()" :loading="busy === 'compare'">{{ busy === 'compare' ? "Ölçüm alınıyor…" : "Karşılaştır" }}</bl-button>
         </form>
         <p v-if="queryError" class="query-note query-error" role="alert"><Icon name="alert" :size="15" aria-hidden="true" />{{ queryError }}</p>

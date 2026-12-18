@@ -105,19 +105,11 @@ function kapat() {
       <div class="es">
         <div v-for="(f, i) in on.fields" :key="f[0]" class="es-sat">
           <span class="es-ad">{{ f[1] }}<b v-if="i === 0" class="zor">*</b></span>
-          <select
-            class="fx"
-            :value="esleme[i] ?? ''"
-            @change="
-              esleme[i] =
-                ($event.target as HTMLSelectElement).value === ''
-                  ? null
-                  : Number(($event.target as HTMLSelectElement).value)
-            "
-          >
-            <option value="">— aktarma —</option>
-            <option v-for="(h, hi) in on.headers" :key="hi" :value="hi">{{ h }}</option>
-          </select>
+          <bl-select :value="esleme[i] ?? '__none'"
+            @bl-select="esleme[i] = $event.detail?.value === '__none' ? null : Number($event.detail?.value)">
+            <bl-select-option value="__none">— aktarma —</bl-select-option>
+            <bl-select-option v-for="(h, hi) in on.headers" :key="hi" :value="hi">{{ h }}</bl-select-option>
+          </bl-select>
         </div>
       </div>
 
