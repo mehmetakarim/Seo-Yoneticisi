@@ -13,6 +13,11 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.23.2
+
+- **Sohbette iletildi ve okundu işaretleri.** Gönderdiğiniz mesajın yanında tek tik gönderildiğini, çift gri tik karşı tarafa ulaştığını, çift mavi tik okunduğunu gösterir.
+- İşaretin üzerine geldiğinizde mesajın ne zaman iletildiği ve okunduğu görünür.
+
 ## v0.23.1
 
 - **Ekip yönetimi.** Yöneticiler Sistem → Ekip ekranından ekibe üye ekleyebilir, yetkileri (Yönetici, Düzenleyici, Görüntüleyici) değiştirebilir ve üyeyi ekipten çıkarabilir.
