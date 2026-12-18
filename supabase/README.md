@@ -132,7 +132,7 @@ Kurulum:
 3. `functions/team-ideasoft` işlevini güncel `handler.ts` ile yeniden yayımlayın (yenileme adımı burada).
 4. Mağaza adresi `TEAM_IDEASOFT_<ÇALIŞMA_ALANI_UUID>` secret'ındaki `origin` alanından okunur; önceden tanımlı olmalıdır.
 
-Göç ya da işlev kurulmadıysa `team-ideasoft` eskisi gibi elle girilen token'la çalışır. Elle token güncelleme yedek yol olarak durur. Bu cihazdaki **Access Token** alanı yalnızca cihazın kendi doğrudan işlemleri içindir; ortak bağlantı onu kullanmaz.
+Uygulamada elle token alanı artık yok: Ayarlar ve kurulum sihirbazı yalnızca bu bağlantıyı gösterir. Ekip çalışma alanında IdeaSoft'a giden bütün işlemler (ürün, sayfa, envanter ve EOL katalog eşleştirmesi — `catalog` işlemi) ortak bağlantıdan geçer. Sunucudaki `rotate_token` işlemi API düzeyinde durur ama arayüzden çağrılmaz.
 
 `tests/teamIdeasoftOauthDb.test.mjs` (PGlite ve Vault taklidiyle) saklama, tek kullanımlık state ve yenileme hakkını; `functions/team-ideasoft-oauth/handler.test.ts` başlatma ve geri dönüşü; `functions/team-ideasoft/handler.test.ts` yenileme adımını sınar. Gerçek IdeaSoft mağazasıyla uçtan uca deneme yapılmadı.
 

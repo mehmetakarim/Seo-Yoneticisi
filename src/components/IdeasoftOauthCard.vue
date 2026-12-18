@@ -108,8 +108,8 @@ async function start() {
   <section v-if="role === 'owner' || role === 'editor'" class="oauth">
     <header class="oauth-head">
       <div>
-        <strong>Otomatik token yenileme</strong>
-        <p class="oauth-hint">IdeaSoft’a bir kez yetki verin; ortak bağlantının token’ı her gün elle girilmeden yenilensin.</p>
+        <strong>Mağaza bağlantısı</strong>
+        <p class="oauth-hint">Yönetici IdeaSoft’a bir kez yetki verir; bağlantı token’ı sunucuda saklanır ve kendiliğinden yenilenir.</p>
       </div>
       <bl-badge v-if="state === 'connected'" class="tone-tamamlandi" icon="check">Açık</bl-badge>
       <bl-badge v-else-if="state === 'reauth'" class="tone-eksik" icon="warning">Yeniden yetki gerekli</bl-badge>
@@ -171,7 +171,7 @@ async function start() {
 </template>
 
 <style scoped>
-.oauth { display: grid; gap: var(--bl-size-s); padding: var(--bl-size-m); border-top: 1px solid var(--c-border-soft); }
+.oauth { display: grid; gap: var(--bl-size-s); padding: var(--bl-size-m);  }
 .oauth-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--bl-size-s); }
 .oauth-head strong { font-size: var(--bl-font-size-m); font-weight: var(--bl-font-weight-semibold); }
 .oauth-head p { margin: var(--bl-size-3xs) 0 0; }

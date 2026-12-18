@@ -481,9 +481,36 @@ pub async fn sync_ideasoft_catalog(
     }
 
     let items = ideasoft::fetch_catalog(&domain, &token, 50_000, |_done, _total| {}).await?;
-    let now = now_str();
-
     let mut conn = state.conn.lock().unwrap();
+    save_ideasoft_catalog(&mut conn, &items)
+}
+
+/// Ortak IdeaSoft bağlantısından (Supabase işlevi) sayfa sayfa çekilen kataloğu kaydeder.
+/// Ekip çalışma alanında token cihazda tutulmadığı için istekleri arayüz yapar, yazmayı bu komut.
+#[tauri::command]
+pub fn store_ideasoft_catalog(
+    state: State<'_, AppState>,
+    items: Vec<ideasoft::CatalogItem>,
+) -> Result<CatalogSyncResult, String> {
+    if items.len() > 50_000 {
+        return Err("Katalog beklenenden büyük.".into());
+    }
+    let items: Vec<ideasoft::CatalogItem> = items
+        .into_iter()
+        .map(|mut it| {
+            it.slug = it.slug.trim().to_lowercase();
+            it
+        })
+        .collect();
+    let mut conn = state.conn.lock().unwrap();
+    save_ideasoft_catalog(&mut conn, &items)
+}
+
+fn save_ideasoft_catalog(
+    conn: &mut rusqlite::Connection,
+    items: &[ideasoft::CatalogItem],
+) -> Result<CatalogSyncResult, String> {
+    let now = now_str();
     let tx = conn
         .transaction()
         .map_err(|e| format!("İşlem başlatılamadı: {e}"))?;
@@ -498,7 +525,7 @@ pub async fn sync_ideasoft_catalog(
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             )
             .map_err(|e| format!("Katalog yazılamadı: {e}"))?;
-        for it in &items {
+        for it in items {
             if it.slug.is_empty() {
                 continue;
             }

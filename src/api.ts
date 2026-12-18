@@ -120,6 +120,8 @@ export const api = {
     return result;
   },
   syncIdeasoftCatalog: () => invoke<CatalogSyncResult>("sync_ideasoft_catalog"),
+  storeIdeasoftCatalog: (items: { id: number; slug: string; name: string; status: number; stock: number; canonical: string }[]) =>
+    invoke<CatalogSyncResult>("store_ideasoft_catalog", { items }),
   /** ⚠️ Yalnızca SATIŞTAKİ (feed) ürünlerde arar — bkz. search_live_products. */
   searchLiveProducts: (term: string) =>
     invoke<CatalogMatch[]>("search_live_products", { term }),

@@ -49,6 +49,13 @@ function target(input: Input): string {
         return `${resources[input.kind]}?limit=100&page=${input.page}`;
       }
       break;
+    case "catalog":
+      // EOL eşleştirmesi için tüm ürün kataloğunun hafif özeti; sayfa başına 100 ürün.
+      if (positiveId(input.page) && input.page <= 2000 &&
+          Object.keys(input).every((key) => ["workspace", "operation", "page"].includes(key))) {
+        return `products?limit=100&page=${input.page}`;
+      }
+      break;
     case "page_create":
       if (pageKind(input.kind)) return resources[input.kind];
       break;
@@ -818,6 +825,15 @@ export async function handleIdeasoft(req: Request, env: Env, request: typeof fet
     }
     if (!Array.isArray(data) || !data.every(object)) return reply({ error: "invalid_ideasoft_response" }, 502);
     if (input.operation === "health") return reply({ configured: true, connected: true });
+    if (input.operation === "catalog") {
+      if (data.length > 100) return reply({ error: "invalid_ideasoft_response" }, 502);
+      return reply({ configured: true, has_more: data.length === 100, items: data.map((row) => ({
+        id: positiveId(row.id) ? row.id : 0, slug: string(row, "slug").toLowerCase(), name: string(row, "name"),
+        status: Number.isSafeInteger(row.status) ? row.status : 0,
+        stock: typeof row.stockAmount === "number" && Number.isFinite(row.stockAmount) ? row.stockAmount : 0,
+        canonical: string(row, "canonicalUrl"),
+      })) });
+    }
     if (input.operation === "resolve") {
       const row = data.find((row) => normalizedSku(string(row, "sku")) === normalizedSku(input.sku!));
       return reply({ configured: true, product: row ? product(row) : null });

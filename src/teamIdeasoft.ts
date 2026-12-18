@@ -13,7 +13,7 @@ const messages: Record<string, string> = {
   ideasoft_rotation_origin_mismatch: "Cihazdaki mağaza adresi ortak IdeaSoft mağazasıyla eşleşmiyor.",
   ideasoft_rotation_conflict: "Ortak token aynı anda değiştirilmiş olabilir. Bağlantıyı yeniden test edin.",
   ideasoft_token_store_unavailable: "Ortak token deposuna ulaşılamadı. Bağlantıyı yeniden test edin.",
-  ideasoft_credentials_rejected: "Ortak IdeaSoft anahtarı geçersiz veya süresi dolmuş. Sunucudaki bağlantı anahtarı yenilenmeli.",
+  ideasoft_credentials_rejected: "IdeaSoft bağlantısı reddedildi. Yönetici Ayarlar → IdeaSoft bölümünden yeniden yetki vermeli.",
   ideasoft_rate_limited: "IdeaSoft hız sınırına ulaşıldı. Bir süre sonra yeniden deneyin.",
   ideasoft_not_found: "İstenen kayıt IdeaSoft’ta bulunamadı.",
   ideasoft_preview_stale: "Önizleme güncelliğini yitirdi. Açıp farkları yeniden inceleyin.",
@@ -78,8 +78,8 @@ async function callIdeasoft<T>(operation: { operation: string } & Record<string,
       if (response.status === 400 && body?.error === "invalid_request" && operation.operation === "product_preview") {
         throw new IdeasoftCallError("Ortak IdeaSoft önizlemesi pilotta henüz etkinleşmedi veya içerik sınırı aşıldı.", 400);
       }
-      if (response.status === 400 && body?.error === "invalid_request" && operation.operation === "rotate_token") {
-        throw new IdeasoftCallError("Mağaza adresini ve token’ı kontrol edin. Ortak güncelleme pilotta henüz etkin değilse onu Supabase Secrets’tan yenileyin.", 400);
+      if (response.status === 400 && body?.error === "invalid_request" && operation.operation === "catalog") {
+        throw new IdeasoftCallError("Katalog eşleştirmesi için ortak IdeaSoft işlevinin güncel sürümü gerekli.", 400);
       }
       if (pageWrite && response.status === 400 && body?.error === "invalid_request") {
         throw new IdeasoftCallError("Kayıt bilgilerini kontrol edin. Bu işlem için ortak IdeaSoft işlevinin güncel sürümü gerekli.", 400);
@@ -101,29 +101,25 @@ export async function testTeamIdeasoft(): Promise<string> {
   return "Supabase üzerinden IdeaSoft mağaza erişimi doğrulandı.";
 }
 
-export async function canRotateTeamIdeasoftToken(): Promise<boolean> {
-  const client = teamClient.value;
-  const workspace = teamWorkspace.value;
-  const user = teamUser.value;
-  const key = scope();
-  if (!client || !workspace || !user || !teamSession.value || teamAccessIssue.value) {
-    throw new Error("Ortak token için ekip oturumunu ve bağlantıyı kontrol edin.");
-  }
-  const result = await client.from("workspace_members").select("role")
-    .eq("workspace_id", workspace).eq("user_id", user).maybeSingle().retry(false);
-  if (key !== scope() || teamAccessIssue.value || !teamSession.value) throw new Error("Çalışma alanı veya oturum değişti.");
-  if (result.error || !result.data) throw new Error("Ortak token güncelleme yetkisi doğrulanamadı.");
-  return result.data.role === "owner";
-}
+export type IdeasoftCatalogItem = { id: number; slug: string; name: string; status: number; stock: number; canonical: string };
 
-export async function rotateTeamIdeasoftToken(origin: string, token: string, replaceValid: boolean): Promise<boolean> {
-  const result = await callIdeasoft<{ connected?: boolean; rotated?: boolean }>({
-    operation: "rotate_token", origin: origin.trim(), token: token.trim(), replace_valid: replaceValid,
-  });
-  if (result.connected !== true || typeof result.rotated !== "boolean") {
-    throw new Error("Ortak token güncellemesi doğrulanamadı.");
+/**
+ * Tüm ürün kataloğunun hafif özetini ortak bağlantıdan sayfa sayfa okur (EOL eşleştirmesi için).
+ * IdeaSoft'un gözlemlenen hız sınırı 40 istek/dk olduğundan sayfalar arasında beklenir; büyük
+ * katalogda birkaç dakika sürer.
+ */
+export async function fetchTeamIdeasoftCatalog(): Promise<IdeasoftCatalogItem[]> {
+  const key = scope();
+  const items: IdeasoftCatalogItem[] = [];
+  for (let page = 1; page <= 500; page++) {
+    const result = await callIdeasoft<{ items: IdeasoftCatalogItem[]; has_more: boolean }>({ operation: "catalog", page });
+    if (scope() !== key) throw new Error("Çalışma alanı veya oturum değişti.");
+    if (!Array.isArray(result.items)) throw new Error("Ortak IdeaSoft kataloğu okunamadı.");
+    items.push(...result.items);
+    if (!result.has_more) break;
+    await new Promise((resolve) => setTimeout(resolve, 1600));
   }
-  return result.rotated;
+  return items;
 }
 
 export async function fetchTeamIdeasoftInventory() {

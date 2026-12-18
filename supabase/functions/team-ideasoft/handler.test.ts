@@ -721,3 +721,24 @@ test("fresh, absent or uninstalled OAuth adds one claim call and no token exchan
   await rotation.run({ operation: "rotate_token", origin: configuredOrigin, token: "manual-token", replace_valid: true });
   assert.equal(rotation.oauthCalls.length, 0);
 });
+
+test("catalog pages return only the light product summary used for EOL matching", async () => {
+  const rows = [
+    { id: 7, slug: "Urun-Bir", name: "Ürün Bir", status: 1, stockAmount: 3, canonicalUrl: "https://example.com/urun-bir", price1: 99, sku: "SKU-1" },
+    { id: 8, slug: "urun-iki", name: "Ürün İki", status: 0 },
+  ];
+  const f = fixture({ remoteBody: rows });
+  const result = await (await f.run({ operation: "catalog", page: 3 })).json();
+  assert.deepEqual(result, { configured: true, has_more: false, items: [
+    { id: 7, slug: "urun-bir", name: "Ürün Bir", status: 1, stock: 3, canonical: "https://example.com/urun-bir" },
+    { id: 8, slug: "urun-iki", name: "Ürün İki", status: 0, stock: 0, canonical: "" },
+  ] });
+  assert.equal(f.calls.at(-1)?.url, `${configuredOrigin}/admin-api/products?limit=100&page=3`);
+  const full = fixture({ remoteBody: Array.from({ length: 100 }, (_, index) => ({ id: index + 1, slug: `p-${index}`, name: "P" })) });
+  assert.equal((await (await full.run({ operation: "catalog", page: 1 })).json()).has_more, true);
+  for (const body of [{ operation: "catalog" }, { operation: "catalog", page: 0 }, { operation: "catalog", page: 2001 },
+    { operation: "catalog", page: 1, kind: "blog" }]) {
+    assert.equal((await fixture().run(body)).status, 400);
+  }
+  assert.equal((await fixture({ role: "viewer" }).run({ operation: "catalog", page: 1 })).status, 403);
+});

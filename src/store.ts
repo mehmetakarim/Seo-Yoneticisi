@@ -8,7 +8,7 @@ import { getTeamProduct, listTeamProducts, prepareTeamCatalogLine, publishLatest
 import { flushTeamGscSnapshots, seedTeamGscHistory, teamGscAnalysis, teamGscMode, teamMeasurementScope, teamOutcomeInputs } from "./teamGsc";
 import { listTeamStorePages } from "./teamStorePages";
 import { buildIdeasoftProductPayload, fetchTeamIdeasoftProduct, ideasoftProductMatches, previewTeamIdeasoftProduct, pushTeamIdeasoftProduct,
-  verifyTeamIdeasoftProduct } from "./teamIdeasoft";
+  verifyTeamIdeasoftProduct, fetchTeamIdeasoftCatalog } from "./teamIdeasoft";
 import { confirmedStoreParts, productStoreProofScope, productStoreStamp, readStoreProof, storeSeoParts, writeStoreProof } from "./productIdeasoftProof";
 import { flushGscReports, loadGscReport, queueGscReport } from "./teamGscReport";
 import {
@@ -956,7 +956,10 @@ export const useStore = defineStore("app", {
       if (this.catalogBusy) return;
       this.catalogBusy = true;
       try {
-        const r = await api.syncIdeasoftCatalog();
+        // Ekip çalışma alanında IdeaSoft token'ı cihazda tutulmaz; katalog ortak bağlantıdan okunur.
+        const r = teamWorkspace.value || teamUser.value
+          ? await api.storeIdeasoftCatalog(await fetchTeamIdeasoftCatalog())
+          : await api.syncIdeasoftCatalog();
         this.toast(`${r.fetched} ürün alındı · ${r.matched_eol} sayfa eşleşti`, "ok");
       } catch (e) {
         this.toast(String(e), "error");

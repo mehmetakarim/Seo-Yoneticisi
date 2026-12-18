@@ -182,6 +182,7 @@ pub fn run() {
             commands::get_opportunity_cache,
             commands::suggest_eol_successor,
             commands::sync_ideasoft_catalog,
+            commands::store_ideasoft_catalog,
             commands::sync_store_pages,
             commands::local_health,
             commands::remote_health,

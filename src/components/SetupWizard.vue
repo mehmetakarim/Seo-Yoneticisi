@@ -37,8 +37,6 @@ const geminiError = ref("");
 const geminiSkipped = ref(false);
 
 // --- Adım 3: isteğe bağlı ---
-const ideasoftDomain = ref("");
-const ideasoftToken = ref("");
 const capsolverKey = ref("");
 const gscSiteUrl = ref("");
 const gscEmail = ref("");
@@ -127,8 +125,6 @@ async function persist() {
     capsolverKey.value.trim() || cur?.capsolver_api_key || "",
     cur?.seo_country || "tr",
     gscSiteUrl.value.trim() || cur?.gsc_site_url || "",
-    ideasoftDomain.value.trim() || cur?.ideasoft_domain || "",
-    ideasoftToken.value.trim() || cur?.ideasoft_token || "",
   );
   store.settings = await api.getSettings();
 }
@@ -137,20 +133,6 @@ async function persist() {
  * ⚠️ `test_ideasoft` ve `test_gsc_credentials` DB'den okuyor (feed/Gemini testleri parametre
  * alıyordu) → önce kaydetmek gerekiyor. Kullanıcıya da bunun kaydedildiği söyleniyor.
  */
-async function testIdeasoft() {
-  optBusy.value = "ideasoft";
-  optHint.value = "";
-  optOk.value = false;
-  try {
-    await persist();
-    optHint.value = await api.testIdeasoft();
-    optOk.value = true;
-  } catch (e) {
-    optHint.value = String(e);
-  } finally {
-    optBusy.value = "";
-  }
-}
 
 async function pickGscJson() {
   optBusy.value = "gsc";
@@ -194,8 +176,6 @@ async function next() {
     // Ayarlar'dan tekrar çalıştırıldıysa mevcut değerlerle başla.
     feedUrl.value = store.settings?.feed_url ?? "";
     geminiKey.value = store.settings?.gemini_api_key ?? "";
-    ideasoftDomain.value = store.settings?.ideasoft_domain ?? "";
-    ideasoftToken.value = store.settings?.ideasoft_token ?? "";
     gscSiteUrl.value = store.settings?.gsc_site_url ?? "";
     capsolverKey.value = store.settings?.capsolver_api_key ?? "";
     step.value = 1;
@@ -299,13 +279,7 @@ async function finish(goto: "products" | "overview") {
 
       <div class="opt">
         <div class="opt-h">IdeaSoft <span class="tag">üretilen içeriği mağazaya gönderir</span></div>
-        <div class="row">
-          <bl-input :value="ideasoftDomain" placeholder="magazaniz.myideasoft.com" @bl-input="ideasoftDomain = $event.detail" />
-        </div>
-        <div class="row">
-          <bl-input :value="ideasoftToken" type="password" placeholder="Admin API token" @bl-input="ideasoftToken = $event.detail" />
-          <bl-button variant="secondary" kind="neutral" icon="check" :disabled="!!optBusy" @bl-click="testIdeasoft()" :loading="optBusy === 'ideasoft'">Test</bl-button>
-        </div>
+        <p class="lead sm">Mağaza bağlantısını yönetici Ayarlar → Mağaza ve katalog bölümünden bir kez kurar; token girmeniz gerekmez.</p>
       </div>
 
       <div class="opt">

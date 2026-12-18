@@ -8,7 +8,7 @@ import IdeasoftOauthCard from "./IdeasoftOauthCard.vue";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { api } from "../api";
 import { syncTeamStoreInventory } from "../teamStorePages";
-import { canRotateTeamIdeasoftToken, rotateTeamIdeasoftToken, testTeamIdeasoft } from "../teamIdeasoft";
+import { testTeamIdeasoft } from "../teamIdeasoft";
 import { configureTeamGemini, previewTeamGeminiMeta, teamGeminiRole, testTeamGemini } from "../teamGemini";
 import { teamAccessIssue, teamProject, teamReachable, teamSession, teamUser, teamWorkspace } from "../teamConnection";
 import { teamTodayMode, teamTodayScope } from "../teamToday";
@@ -250,14 +250,6 @@ const geminiKey = ref("");
 const capsolverKey = ref("");
 const seoCountry = ref("tr");
 const gscSiteUrl = ref("");
-const ideasoftDomain = ref("");
-const ideasoftToken = ref("");
-const isHint = ref("");
-const isOk = ref(false);
-const isBusy = ref(false);
-const editedIdeaToken = ref(false);
-watch([ideasoftDomain, ideasoftToken], () => { isHint.value = ""; });
-watch(sharedIntegrationScope, () => { editedIdeaToken.value = false; });
 const gscEmail = ref("");
 const xmlHint = ref("");
 const xmlOk = ref(false);
@@ -283,10 +275,7 @@ function loadSettingsFields() {
   capsolverKey.value = store.settings.capsolver_api_key;
   seoCountry.value = store.settings.seo_country || "tr";
   gscSiteUrl.value = store.settings.gsc_site_url;
-  ideasoftDomain.value = store.settings.ideasoft_domain;
-  ideasoftToken.value = store.settings.ideasoft_token;
   gscEmail.value = store.settings.gsc_client_email;
-  editedIdeaToken.value = false;
 }
 
 async function loadWorkflow() {
@@ -633,58 +622,6 @@ async function openGuideLink(url?: string) {
   }
 }
 
-async function testIdeasoft() {
-  if (isBusy.value || sharedIdeasoftBusy.value) return;
-  const domain = ideasoftDomain.value;
-  const token = ideasoftToken.value;
-  const scope = sharedIntegrationScope.value;
-  const workspace = teamWorkspace.value;
-  const allowedToReplace = editedIdeaToken.value;
-  const current = () => domain === ideasoftDomain.value && token === ideasoftToken.value && scope === sharedIntegrationScope.value;
-  isBusy.value = true;
-  isHint.value = "";
-  isOk.value = false;
-  try {
-    const result = await api.testAndSaveIdeasoftConnection(domain, token);
-    if (!current()) return;
-    if (store.settings) {
-      store.settings.ideasoft_domain = domain.trim();
-      store.settings.ideasoft_token = token.trim();
-      store.settings.ideasoft_active = true;
-    }
-    isHint.value = result;
-    isOk.value = true;
-    if (!workspace) return;
-    const canRotate = await canRotateTeamIdeasoftToken();
-    if (!current()) return;
-    if (!canRotate) {
-      isHint.value = "Cihaz bağlantısı doğrulandı. Ortak token’ı çalışma alanı sahibi güncelleyebilir.";
-      return;
-    }
-    const rotated = await rotateTeamIdeasoftToken(domain, token, allowedToReplace);
-    if (!current()) return;
-    editedIdeaToken.value = false;
-    sharedIdeasoftOk.value = true;
-    sharedIdeasoftHint.value = rotated ? "Ortak IdeaSoft token’ı güncellendi." : "Ortak IdeaSoft bağlantısı doğrulandı.";
-    isHint.value = rotated ? "Cihaz bağlantısı doğrulandı ve ortak token güncellendi." : "Cihaz ve ortak IdeaSoft bağlantıları doğrulandı.";
-    void healthPanel.value?.kontrolEt();
-  } catch (e) {
-    if (current()) {
-      const message = e instanceof Error ? e.message : String(e);
-      if (isOk.value) {
-        sharedIdeasoftOk.value = false;
-        sharedIdeasoftHint.value = message;
-        isHint.value = "Cihaz bağlantısı doğrulandı. " + message;
-        isOk.value = false;
-      } else {
-        isHint.value = message;
-      }
-    }
-  } finally {
-    isBusy.value = false;
-  }
-}
-
 async function testCapsolver() {
   try {
     const msg = await api.testCapsolverKey(capsolverKey.value);
@@ -771,7 +708,7 @@ async function restoreBackup() {
     if (store.rows.length) await store.select(store.rows[0].sku);
     store.settings = await api.getSettings();
     loadSettingsFields();
-    xmlHint.value = keyHint.value = capHint.value = gscHint.value = isHint.value = "";
+    xmlHint.value = keyHint.value = capHint.value = gscHint.value = "";
     await Promise.all([zincirleriYukle(), kullanimiYukle(), loadWorkflow()]);
     store.lastSync = await api.getLastSync();
     store.toast("Yedek geri yüklendi", "ok");
@@ -813,33 +750,13 @@ async function restoreBackup() {
                   <h3 class="ch-title">IdeaSoft</h3>
                   <p class="ch-sub">Ürün, kategori, marka ve blog kayıtlarına erişim.</p>
                 </div>
-                <span v-if="store.settings?.ideasoft_active" class="settings-pill">
-                  <Icon name="check" :size="13" aria-hidden="true" /> Cihazda kayıtlı
-                </span>
               </header>
-              <form class="card-body" @submit.prevent="testIdeasoft">
-                <div class="settings-fields">
-                  <div>
-                    <label class="lbl" for="local-ideasoft-origin">Mağaza adresi</label>
-                    <bl-input :value="ideasoftDomain" id="local-ideasoft-origin" :disabled="isBusy" placeholder="https://magazaniz.myideasoft.com" @bl-input="ideasoftDomain = $event.detail" />
-                  </div>
-                  <div>
-                    <label class="lbl" for="local-ideasoft-token">Access Token</label>
-                    <bl-input id="local-ideasoft-token" type="password" :disabled="isBusy" autocomplete="off" spellcheck="false" placeholder="IdeaSoft panelindeki token" :value="ideasoftToken" @bl-input="ideasoftToken = $event.detail; editedIdeaToken = true" />
-                  </div>
-                </div>
-                <div class="settings-actions">
-                  <p v-if="teamWorkspace" class="zhint">Çalışma alanı sahibi aynı mağaza için yeni token’ı kaydettiğinde ekip bağlantısı da güncellenir.</p>
-                  <bl-button icon="check" type="submit" :disabled="isBusy || sharedIdeasoftBusy" :loading="isBusy">{{ isBusy ? "Doğrulanıyor…" : "Bağlantıyı doğrula ve kaydet" }}</bl-button>
-                </div>
-                <p v-if="isHint" class="fhint" role="status" :class="{ success: isOk, error: !isOk }">{{ isHint }}</p>
-              </form>
               <IdeasoftOauthCard v-if="teamWorkspace" :role="sharedGeminiRole" @connected="checkSharedIdeasoft" />
               <details v-if="teamWorkspace" class="settings-disclosure inside-card">
                 <summary><Icon name="link" :size="16" /> <span>Ortak bağlantı araçları</span><Icon class="disclosure-arrow" name="arrowRight" :size="15" /></summary>
                 <div class="disclosure-content">
                   <div class="css-row">
-                    <bl-button variant="secondary" kind="neutral" :disabled="sharedIdeasoftBusy || isBusy" @bl-click="checkSharedIdeasoft">{{ sharedIdeasoftBusy ? "Kontrol ediliyor…" : "Ortak bağlantıyı test et" }}</bl-button>
+                    <bl-button variant="secondary" kind="neutral" :disabled="sharedIdeasoftBusy" @bl-click="checkSharedIdeasoft">{{ sharedIdeasoftBusy ? "Kontrol ediliyor…" : "Ortak bağlantıyı test et" }}</bl-button>
                     <bl-button v-if="ideaSecretsUrl" variant="secondary" kind="neutral" icon="external_link" @bl-click="openIdeaSecrets">Supabase Secrets</bl-button>
                   </div>
                   <p v-if="sharedIdeasoftHint" class="fhint" role="status" :class="{ success: sharedIdeasoftOk, error: !sharedIdeasoftOk }">{{ sharedIdeasoftHint }}</p>
