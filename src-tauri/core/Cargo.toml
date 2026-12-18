@@ -1,6 +1,6 @@
 [package]
 name = "seo-core"
-version = "0.23.2"
+version = "0.23.3"
 description = "SEO Yöneticisi çekirdeği — feed, veritabanı, Gemini, SEO araştırma, IdeaSoft"
 edition = "2021"
 

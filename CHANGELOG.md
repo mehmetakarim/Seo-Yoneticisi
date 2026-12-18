@@ -13,6 +13,12 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.23.3
+
+- **IdeaSoft token'ı artık kendiliğinden yenilenebilir.** Yönetici Ayarlar → Mağaza → IdeaSoft altındaki Otomatik token yenileme bölümünden bir kez yetki verir; ortak bağlantının token'ını her gün elle girmek gerekmez.
+- Bağlantının durumu aynı bölümde görünür. IdeaSoft izni geri alınırsa yeniden yetki vermeniz istenir.
+- Token'ı elle girme yolu yedek olarak duruyor.
+
 ## v0.23.2
 
 - **Sohbette iletildi ve okundu işaretleri.** Gönderdiğiniz mesajın yanında tek tik gönderildiğini, çift gri tik karşı tarafa ulaştığını, çift mavi tik okunduğunu gösterir.
