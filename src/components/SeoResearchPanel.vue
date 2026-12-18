@@ -101,7 +101,7 @@ watch(
         <div class="body">
           <!-- Tohum + Araştır -->
           <div class="seed-row">
-            <bl-input :value="seed" class="seed" placeholder="ör. all in one bilgisayar" @keydown.enter="runResearch" @bl-input="seed = $event.detail" />
+            <bl-input :value="seed" placeholder="ör. all in one bilgisayar" @keydown.enter="runResearch" @bl-input="seed = $event.detail" />
             <bl-button icon="ai" :disabled="store.researching" @bl-click="runResearch" :loading="store.researching">{{ store.researching ? "Araştırılıyor…" : "Araştır" }}</bl-button>
           </div>
 

@@ -824,7 +824,7 @@ async function restoreBackup() {
                 <div class="settings-fields">
                   <div>
                     <label class="lbl" for="local-ideasoft-origin">Mağaza adresi</label>
-                    <bl-input :value="ideasoftDomain" id="local-ideasoft-origin" class="inp" :disabled="isBusy" placeholder="https://magazaniz.myideasoft.com" @bl-input="ideasoftDomain = $event.detail" />
+                    <bl-input :value="ideasoftDomain" id="local-ideasoft-origin" :disabled="isBusy" placeholder="https://magazaniz.myideasoft.com" @bl-input="ideasoftDomain = $event.detail" />
                   </div>
                   <div>
                     <label class="lbl" for="local-ideasoft-token">Access Token</label>
@@ -938,7 +938,7 @@ async function restoreBackup() {
                 <div class="follow-up-field">
                   <label class="lbl" for="research-country">Araştırma ülkesi</label>
                   <div class="input-row">
-                    <bl-input id="research-country" class="country" maxlength="2" placeholder="tr" @bl-change="persist" :value="seoCountry" @bl-input="seoCountry = $event.detail" />
+                    <bl-input style="width: 86px" id="research-country" maxlength="2" placeholder="tr" @bl-change="persist" :value="seoCountry" @bl-input="seoCountry = $event.detail" />
                     <span class="country-hint">İki harfli ülke kodu, ör. tr</span>
                   </div>
                 </div>
@@ -959,7 +959,7 @@ async function restoreBackup() {
                 <form v-if="sharedGeminiRole === 'owner'" @submit.prevent="checkSharedGemini('save')">
                   <label class="lbl" for="shared-gemini-key">Yeni Gemini API anahtarı</label>
                   <div class="input-row">
-                    <bl-input :value="sharedGeminiKey" id="shared-gemini-key" class="inp" type="password" autocomplete="off" spellcheck="false" maxlength="1024" :disabled="!sharedGeminiReady || !!sharedGeminiBusy" required @bl-input="sharedGeminiKey = $event.detail" />
+                    <bl-input :value="sharedGeminiKey" id="shared-gemini-key" type="password" autocomplete="off" spellcheck="false" maxlength="1024" :disabled="!sharedGeminiReady || !!sharedGeminiBusy" required @bl-input="sharedGeminiKey = $event.detail" />
                     <bl-button type="submit" :disabled="!sharedGeminiReady || !!sharedGeminiBusy || !sharedGeminiKey.trim()">{{ sharedGeminiBusy === "save" ? "Doğrulanıyor…" : "Doğrula ve ekibe kaydet" }}</bl-button>
                   </div>
                 </form>
@@ -1082,21 +1082,21 @@ async function restoreBackup() {
                     <div class="workflow-quote-fields">
                       <div>
                         <label class="lbl" for="quote-seller">Belgedeki firma adı</label>
-                        <bl-input :value="teklifSatici" id="quote-seller" class="inp" placeholder="Örn. Kurumsal IT" @bl-input="teklifSatici = $event.detail" />
+                        <bl-input :value="teklifSatici" id="quote-seller" placeholder="Örn. Kurumsal IT" @bl-input="teklifSatici = $event.detail" />
                       </div>
                       <div>
                         <label class="lbl" for="quote-validity">Geçerlilik (gün)</label>
-                        <bl-input :value="teklifGun" id="quote-validity" class="inp" type="number" min="1" max="365" required @bl-input="teklifGun = Number($event.detail)" />
+                        <bl-input :value="teklifGun" id="quote-validity" type="number" min="1" max="365" required @bl-input="teklifGun = Number($event.detail)" />
                       </div>
                       <div>
                         <label class="lbl" for="quote-tax">Elle girilen KDV (%)</label>
-                        <bl-input :value="teklifKdv" id="quote-tax" class="inp" type="number" min="0" max="100" required aria-describedby="quote-tax-note" @bl-input="teklifKdv = Number($event.detail)" />
+                        <bl-input :value="teklifKdv" id="quote-tax" type="number" min="0" max="100" required aria-describedby="quote-tax-note" @bl-input="teklifKdv = Number($event.detail)" />
                       </div>
                     </div>
                     <p id="quote-tax-note" class="zhint">Katalog kalemleri ürünün kendi KDV oranını kullanır.</p>
                     <div>
                       <label class="lbl" for="quote-footer">Belge alt notu</label>
-                      <bl-textarea :value="teklifDipnot" id="quote-footer" class="inp om-scroll workflow-note" rows="4" placeholder="Ödeme koşulu, teslim süresi, garanti…" @bl-input="teklifDipnot = $event.detail" />
+                      <bl-textarea :value="teklifDipnot" id="quote-footer" rows="4" placeholder="Ödeme koşulu, teslim süresi, garanti…" @bl-input="teklifDipnot = $event.detail" />
                     </div>
                   </div>
                 </article>
@@ -1118,11 +1118,11 @@ async function restoreBackup() {
                       <div class="workflow-focus-fields">
                         <div>
                           <label class="lbl" for="focus-duration">Çalışma (dk.)</label>
-                          <bl-input :value="seansDk" id="focus-duration" class="inp" type="number" min="5" max="90" required @bl-input="seansDk = Number($event.detail)" />
+                          <bl-input :value="seansDk" id="focus-duration" type="number" min="5" max="90" required @bl-input="seansDk = Number($event.detail)" />
                         </div>
                         <div>
                           <label class="lbl" for="break-duration">Mola (dk.)</label>
-                          <bl-input :value="molaDk" id="break-duration" class="inp" type="number" min="1" max="30" required @bl-input="molaDk = Number($event.detail)" />
+                          <bl-input :value="molaDk" id="break-duration" type="number" min="1" max="30" required @bl-input="molaDk = Number($event.detail)" />
                         </div>
                       </div>
                       <details class="workflow-measurements">
@@ -1148,7 +1148,7 @@ async function restoreBackup() {
                       <div v-if="reminderEnabled" class="workflow-reminder-fields">
                         <div>
                           <label class="lbl" for="contact-inactivity">Temassız geçen gün</label>
-                          <bl-input :value="sessizGun" id="contact-inactivity" class="inp" type="number" min="1" max="365" required @bl-input="sessizGun = Number($event.detail)" />
+                          <bl-input :value="sessizGun" id="contact-inactivity" type="number" min="1" max="365" required @bl-input="sessizGun = Number($event.detail)" />
                         </div>
                         <p v-if="sessizlik.suggestion !== null" class="zhint">
                           {{ sessizlik.sample_contacts }} kişinin temas geçmişine göre
@@ -1179,7 +1179,7 @@ async function restoreBackup() {
                   <span class="settings-row-icon"><Icon name="download" :size="17" /></span>
                   <div class="settings-row-text"><strong>Yedek al</strong><span>Son yedek · {{ lastBackup() }}</span></div>
                   <form class="row-actions" @submit.prevent="doExport(backupFormat)">
-                    <bl-select :value="backupFormat" class="format-select" title="Yedek dosyası türü" @bl-select="backupFormat = $event.detail?.value ?? backupFormat">
+                    <bl-select style="width: 160px" :value="backupFormat" title="Yedek dosyası türü" @bl-select="backupFormat = $event.detail?.value ?? backupFormat">
                       <bl-select-option value="db">SQLite (.db)</bl-select-option>
                       <bl-select-option value="json">JSON (.json)</bl-select-option>
                     </bl-select>

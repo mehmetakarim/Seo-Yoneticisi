@@ -556,4 +556,6 @@ bl-badge.tone-uygun { --bl-badge-bg-color: var(--badge-uygun-bg); --bl-badge-col
 bl-badge.tone-tamamlandi { --bl-badge-bg-color: var(--badge-tamamlandi-bg); --bl-badge-color: var(--badge-tamamlandi-c); }
 
 /* Baklava form alanları varsayılan olarak içeriği kadar yer tutar; formlarda satırı doldurur. */
-bl-input, bl-textarea, bl-select { display: block; min-width: 0; }
+bl-input, bl-textarea, bl-select { display: block; width: 100%; min-width: 0; box-sizing: border-box; }
+/* Esnek satırlarda alan daralır, düğme kendi genişliğini korur. */
+bl-button { flex: none; }

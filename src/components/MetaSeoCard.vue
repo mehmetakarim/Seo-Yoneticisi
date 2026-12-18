@@ -84,7 +84,7 @@ async function copy(field: string, text: string) {
         <div class="field-label">Sayfa Başlığı</div>
         <bl-button variant="tertiary" kind="neutral" size="small" :icon="copied.title ? 'check' : 'copy'" @bl-click="copy('title', title)">{{ copied.title ? "Kopyalandı" : "Kopyala" }}</bl-button>
       </div>
-      <bl-input class="input" :value="title" :disabled="locked" @bl-input="emit('update:title', $event.detail)" placeholder="Sayfa başlığını yazın veya Gemini ile üretin" />
+      <bl-input :value="title" :disabled="locked" @bl-input="emit('update:title', $event.detail)" placeholder="Sayfa başlığını yazın veya Gemini ile üretin" />
       <div class="meter">
         <div class="track">
           <div class="fill" :style="{ width: barPct(tLen, 60), background: lenColor(tLen, 20, 60) }"></div>
@@ -104,7 +104,7 @@ async function copy(field: string, text: string) {
         <div class="field-label">Meta Açıklama</div>
         <bl-button variant="tertiary" kind="neutral" size="small" :icon="copied.desc ? 'check' : 'copy'" @bl-click="copy('desc', desc)">{{ copied.desc ? "Kopyalandı" : "Kopyala" }}</bl-button>
       </div>
-      <bl-textarea class="textarea" rows="3" :value="desc" :disabled="locked" @bl-input="emit('update:desc', $event.detail)" placeholder="Meta açıklamayı yazın veya Gemini ile üretin" />
+      <bl-textarea rows="3" :value="desc" :disabled="locked" @bl-input="emit('update:desc', $event.detail)" placeholder="Meta açıklamayı yazın veya Gemini ile üretin" />
       <div class="meter">
         <div class="track">
           <div class="fill" :style="{ width: barPct(dLen, 155), background: lenColor(dLen, 50, 155) }"></div>
@@ -124,7 +124,7 @@ async function copy(field: string, text: string) {
         <div class="field-label">Site İçi Arama Kelimeleri</div>
         <bl-button variant="tertiary" kind="neutral" size="small" :icon="copied.search ? 'check' : 'copy'" @bl-click="copy('search', searchKw)">{{ copied.search ? "Kopyalandı" : "Kopyala" }}</bl-button>
       </div>
-      <bl-textarea class="textarea small" rows="2" :value="searchKw" :disabled="locked" @bl-input="emit('update:searchKw', $event.detail)" placeholder="virgülle ayırın · ör. kulaklık, kablosuz kulaklık, gürültü önleyici" />
+      <bl-textarea rows="2" :value="searchKw" :disabled="locked" @bl-input="emit('update:searchKw', $event.detail)" placeholder="virgülle ayırın · ör. kulaklık, kablosuz kulaklık, gürültü önleyici" />
       <div class="search-foot">
         <span class="check" :style="{ color: searchOk ? 'var(--c-mid)' : 'var(--red)' }">
           <Icon :name="searchOk ? 'check' : 'x'" :size="13" :stroke-width="2.6" :style="{ color: searchOk ? 'var(--green)' : 'var(--red)' }" />

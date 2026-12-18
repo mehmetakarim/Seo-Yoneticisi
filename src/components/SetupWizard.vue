@@ -254,7 +254,7 @@ async function finish(goto: "products" | "overview") {
     <template v-else-if="step === 1">
       <label class="lbl">Ürün XML feed adresi</label>
       <div class="row">
-        <bl-input :value="feedUrl" class="inp" type="text" placeholder="https://magazaniz.com/output/..." @keyup.enter="testFeed()" @bl-input="feedUrl = $event.detail" />
+        <bl-input :value="feedUrl" type="text" placeholder="https://magazaniz.com/output/..." @keyup.enter="testFeed()" @bl-input="feedUrl = $event.detail" />
         <bl-button variant="secondary" kind="neutral" icon="check" :disabled="feedBusy" @bl-click="testFeed()" :loading="feedBusy">Test et</bl-button>
       </div>
       <p class="hint">
@@ -273,7 +273,7 @@ async function finish(goto: "products" | "overview") {
     <template v-else-if="step === 2">
       <label class="lbl">Gemini API anahtarı</label>
       <div class="row">
-        <bl-input :value="geminiKey" class="inp" type="password" placeholder="AIza…" @keyup.enter="testGemini()" @bl-input="geminiKey = $event.detail" />
+        <bl-input :value="geminiKey" type="password" placeholder="AIza…" @keyup.enter="testGemini()" @bl-input="geminiKey = $event.detail" />
         <bl-button variant="secondary" kind="neutral" icon="check" :disabled="geminiBusy" @bl-click="testGemini()" :loading="geminiBusy">Test et</bl-button>
       </div>
       <p class="hint">
@@ -300,10 +300,10 @@ async function finish(goto: "products" | "overview") {
       <div class="opt">
         <div class="opt-h">IdeaSoft <span class="tag">üretilen içeriği mağazaya gönderir</span></div>
         <div class="row">
-          <bl-input :value="ideasoftDomain" class="inp" placeholder="magazaniz.myideasoft.com" @bl-input="ideasoftDomain = $event.detail" />
+          <bl-input :value="ideasoftDomain" placeholder="magazaniz.myideasoft.com" @bl-input="ideasoftDomain = $event.detail" />
         </div>
         <div class="row">
-          <bl-input :value="ideasoftToken" class="inp" type="password" placeholder="Admin API token" @bl-input="ideasoftToken = $event.detail" />
+          <bl-input :value="ideasoftToken" type="password" placeholder="Admin API token" @bl-input="ideasoftToken = $event.detail" />
           <bl-button variant="secondary" kind="neutral" icon="check" :disabled="!!optBusy" @bl-click="testIdeasoft()" :loading="optBusy === 'ideasoft'">Test</bl-button>
         </div>
       </div>
@@ -311,7 +311,7 @@ async function finish(goto: "products" | "overview") {
       <div class="opt">
         <div class="opt-h">Search Console <span class="tag">fırsat analizleri için</span></div>
         <div class="row">
-          <bl-input :value="gscSiteUrl" class="inp" placeholder="sc-domain:magazaniz.com" @bl-input="gscSiteUrl = $event.detail" />
+          <bl-input :value="gscSiteUrl" placeholder="sc-domain:magazaniz.com" @bl-input="gscSiteUrl = $event.detail" />
           <bl-button variant="secondary" kind="neutral" icon="upload" :disabled="!!optBusy" @bl-click="pickGscJson()" :loading="optBusy === 'gsc'">JSON seç</bl-button>
         </div>
       </div>
@@ -319,7 +319,7 @@ async function finish(goto: "products" | "overview") {
       <div class="opt">
         <div class="opt-h">CapSolver <span class="tag">anahtar kelime araştırması</span></div>
         <div class="row">
-          <bl-input :value="capsolverKey" class="inp" type="password" placeholder="CAP-…" @bl-input="capsolverKey = $event.detail" />
+          <bl-input :value="capsolverKey" type="password" placeholder="CAP-…" @bl-input="capsolverKey = $event.detail" />
         </div>
       </div>
 

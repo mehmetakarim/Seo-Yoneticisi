@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, provide, ref, watch, type Component } from "vue";
 import { isTauri } from "@tauri-apps/api/core";
-import { crmReadPending, useStore } from "./store";
+import { useStore } from "./store";
 import { markTeamDisconnected, probeTeamConnection, resetTeamConnectionStatus, resolveTeamWorkspace, restoreTeamSession, teamAccessIssue, teamClient, teamConnectionRetry, teamProject, teamReachable, teamRestoring, teamSession, teamUser, teamWorkspace } from "./teamConnection";
 import { contactSync, flushTeamContacts, teamContacts } from "./teamContacts";
 import { flushTeamQuotes, resetTeamQuoteIndicators, teamQuoteQueue, teamQuotes } from "./teamQuotes";
@@ -260,16 +260,16 @@ watch(
   { immediate: true },
 );
 
+/**
+ * Yalnızca ekranda gösterilecek veri henüz yokken görünür. Uygulama yerel veritabanından
+ * çalışır; arka plandaki eşitleme sessizdir ve ekranı oynatmaz.
+ */
 const screenLoading = computed(() => {
-  if (store.page === "today" && store.todayBusy) return store.today ? "İş kuyruğu güncelleniyor…" : "İş kuyruğu yükleniyor…";
-  if (store.page === "products" && store.productDetailLoading) return "Ürün ayrıntıları yükleniyor…";
-  if (store.page === "products" && (store.loading || store.catalogBusy)) return "Ürün kataloğu yükleniyor…";
-  if (store.page === "contacts" && store.contactsBusy) return "Kişiler yükleniyor…";
-  if (store.page === "quotes" && store.quotesBusy) return "Teklifler yükleniyor…";
-  if (crmReadPending(store.page)) return store.page === "contacts" ? "Kişiler eşitleniyor…" : "Teklifler eşitleniyor…";
-  if (KIND_BY_PAGE[store.page] && store.storePagesBusy) {
-    return store.storePages.length ? "Mağaza kayıtları eşitleniyor…" : "Mağaza kayıtları yükleniyor…";
-  }
+  if (store.page === "today" && store.todayBusy && !store.today) return "İş kuyruğu yükleniyor…";
+  if (store.page === "products" && (store.loading || store.catalogBusy) && !store.allRows.length) return "Ürün kataloğu yükleniyor…";
+  if (store.page === "contacts" && store.contactsBusy && !store.contacts.length) return "Kişiler yükleniyor…";
+  if (store.page === "quotes" && store.quotesBusy && !store.quotes.length) return "Teklifler yükleniyor…";
+  if (KIND_BY_PAGE[store.page] && store.storePagesBusy && !store.storePages.length) return "Mağaza kayıtları yükleniyor…";
   if (TOOL_PAGES.includes(store.page) && (store.opportunityBusy || store.opportunityLoading)) {
     return store.opportunityBusy ? "Search Console analizi hazırlanıyor…" : "SEO raporu yükleniyor…";
   }
@@ -354,8 +354,8 @@ watch([teamGscMode, teamMeasurementScope], () => {
 
 let checkingConnection = false;
 let checkAgain = false;
-let nextCatalogCheck = 0;
-let nextCrmCheck = 0;
+/** Son tam eşitlemenin zamanı; pencere öne gelince yeniden eşitlemeyi seyreltmek için. */
+let lastFullSync = 0;
 
 async function checkTeamConnection(force = false) {
   if (!startupReady.value || !teamUser.value) return;
@@ -385,10 +385,6 @@ async function checkTeamConnection(force = false) {
     const pendingSeo = teamSeoSync.value.pending;
     const queued = pendingContacts || teamQuoteQueue.value.pending || pendingSeo
       || (teamTodaySync.value.scope === teamTodayScope() && teamTodaySync.value.pending);
-    if (!force && wasReachable === true && !hadAccessIssue && !queued && store.page === "today" && !todayRealtimeAvailable) {
-      await store.loadToday(true, true);
-      return;
-    }
     if (force || wasReachable !== true || hadAccessIssue || queued) {
       // A queued quote can refer to a customer that must be sent first.
       for (const flush of [flushTeamContacts, flushTeamQuotes, flushTeamProductSeo]) {
@@ -414,16 +410,8 @@ async function checkTeamConnection(force = false) {
           pageKind ? flushTeamStorePages().then(() => store.loadStorePages(pageKind)) : undefined,
         ]);
       }
-    } else if ((store.page === "contacts" || store.page === "quotes" || KIND_BY_PAGE[store.page])
-      && Date.now() >= nextCrmCheck) {
-      nextCrmCheck = Date.now() + 60_000;
-      const kind = KIND_BY_PAGE[store.page];
-      if (kind) await store.loadStorePages(kind);
-      else await refreshTeamScreen();
-    } else if (store.page === "products" && Date.now() >= nextCatalogCheck) {
-      nextCatalogCheck = Date.now() + 60_000;
-      await store.refreshOpenCatalog().catch(console.warn);
     }
+    if (force) lastFullSync = Date.now();
   } finally {
     checkingConnection = false;
     if (checkAgain) {
@@ -439,6 +427,25 @@ let syncTimer: number | undefined;
 function connected() {
   void checkTeamConnection(true);
 }
+/** Yerelde bekleyen, henüz sunucuya gönderilmemiş değişiklik var mı. */
+function hasQueuedChanges() {
+  return !!(contactSync.value.pending || teamQuoteQueue.value.pending || teamSeoSync.value.pending
+    || (teamTodaySync.value.scope === teamTodayScope() && teamTodaySync.value.pending));
+}
+/**
+ * Arka plan eşitlemesi yalnızca gerektiğinde çalışır: bağlantı koptuysa yeniden denemek ve
+ * yerelde bekleyen değişiklikleri göndermek için. Sunucuyu boşuna yoklamaz.
+ */
+function backgroundSync() {
+  if (!teamUser.value || !navigator.onLine) return;
+  if (teamReachable.value !== true) void checkTeamConnection(true);
+  else if (hasQueuedChanges()) void checkTeamConnection();
+}
+/** Pencere öne geldiğinde: bekleyen iş varsa ya da son eşitleme eskiyse yenile. */
+function focused() {
+  if (!teamUser.value || !navigator.onLine) return;
+  if (teamReachable.value !== true || hasQueuedChanges() || Date.now() - lastFullSync > 10 * 60_000) connected();
+}
 function disconnected() {
   markTeamDisconnected();
   if (workspaceOpen.value) void refreshTeamScreen();
@@ -451,10 +458,8 @@ onMounted(() => {
   });
   window.addEventListener("online", connected);
   window.addEventListener("offline", disconnected);
-  window.addEventListener("focus", connected);
-  syncTimer = window.setInterval(() => {
-    if (teamUser.value) void checkTeamConnection();
-  }, 12_000);
+  window.addEventListener("focus", focused);
+  syncTimer = window.setInterval(backgroundSync, 30_000);
   window.addEventListener("keydown", onKey);
   window.addEventListener("click", enableTeamSound, { capture: true, passive: true });
   window.addEventListener("keydown", enableTeamSound, { capture: true, passive: true });
@@ -462,7 +467,7 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener("online", connected);
   window.removeEventListener("offline", disconnected);
-  window.removeEventListener("focus", connected);
+  window.removeEventListener("focus", focused);
   window.clearInterval(syncTimer);
   window.removeEventListener("keydown", onKey);
   window.removeEventListener("click", enableTeamSound, true);
@@ -747,10 +752,14 @@ onUnmounted(() => {
 .team-message-toast { display: flex; align-items: center; gap: 8px; }
 .team-message-toast :is(svg, bl-icon) { flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) { .team-message-toast, .spin { animation: none; } }
+/* Akışın dışında durur: belirip kaybolurken ekranın geri kalanını kaydırmaz. */
 .workspace-loading {
-  flex: none; display: flex; align-items: center; gap: 8px;
-  padding: 6px 20px; border-bottom: 1px solid var(--c-border);
-  color: var(--c-mid); font-size: 12px;
+  position: absolute; z-index: 5; top: var(--bl-size-2xs); right: var(--bl-size-m);
+  display: flex; align-items: center; gap: var(--bl-size-2xs);
+  padding: var(--bl-size-3xs) var(--bl-size-xs);
+  border: 1px solid var(--bl-color-neutral-lighter); border-radius: var(--bl-border-radius-pill);
+  background: var(--bl-color-neutral-full); color: var(--bl-color-neutral-dark);
+  font: var(--bl-font-body-text-3); pointer-events: none;
 }
 .workspace-loading-spinner {
   width: 12px; height: 12px; border-radius: 50%;
@@ -759,4 +768,5 @@ onUnmounted(() => {
 }
 @keyframes workspace-loading-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .workspace-loading-spinner { animation: none; } }
+.workspace-content { position: relative; }
 </style>

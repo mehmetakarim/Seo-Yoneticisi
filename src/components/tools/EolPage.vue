@@ -214,7 +214,7 @@ function eylem(p: { id: string; key: string }) {
       @close="store.cancelCanonicalPicker()"
     >
       <div class="pick-row">
-        <bl-input :value="store.canonicalQuery" class="pick-in" type="text" placeholder="Ürün adı yazın (en az 3 harf)" @keyup.enter="store.searchCanonicalTarget()" @bl-input="store.canonicalQuery = $event.detail" />
+        <bl-input :value="store.canonicalQuery" type="text" placeholder="Ürün adı yazın (en az 3 harf)" @keyup.enter="store.searchCanonicalTarget()" @bl-input="store.canonicalQuery = $event.detail" />
         <bl-button variant="secondary" kind="neutral" size="small" icon="search" :disabled="store.canonicalSearching || store.canonicalQuery.trim().length < 3" @bl-click="store.searchCanonicalTarget()" :loading="store.canonicalSearching">{{ store.canonicalSearching ? "Aranıyor…" : "Ara" }}</bl-button>
       </div>
       <!-- 🔴 Arama YALNIZCA satıştaki (feed'deki) ürünlerde. İlk sürüm IdeaSoft'un tam
