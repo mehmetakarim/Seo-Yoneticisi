@@ -116,11 +116,13 @@ async function submit() {
   color: var(--c-mid);
   font-size: var(--bl-font-size-m);
   font-weight: var(--bl-font-weight-medium);
-}.catalog-form .publish {
+}
+.catalog-form .publish {
   display: flex;
   align-items: center;
   gap: 8px;
-}.create-error {
+}
+.create-error {
   color: var(--red);
   overflow-wrap: anywhere;
 }

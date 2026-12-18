@@ -803,7 +803,8 @@ h1 {
 .mevcut.uzun {
   max-height: 220px;
   overflow-y: auto;
-}.yok {
+}
+.yok {
   margin: 12px 0 0;
   font-size: var(--bl-font-size-s);
   line-height: 1.55;

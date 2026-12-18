@@ -509,19 +509,11 @@ onUnmounted(() => {
             <bl-button icon="change" :disabled="store.syncing" :aria-busy="store.syncing" @bl-click="store.sync()" :loading="store.syncing"><span>{{ catalogSyncLabel }}</span></bl-button>
             <span class="screen-reader-only" role="status" aria-atomic="true">{{ store.syncing ? catalogSyncLabel : "" }}</span>
           </template>
-          <button
-            ref="teamPanelButton"
-            class="team-panel-trigger"
-            type="button"
-            :aria-label="teamPanelLabel"
-            :title="teamPanelLabel"
-            aria-controls="team-chat-panel"
-            :aria-expanded="teamPanelOpen"
-            @click="setTeamPanelOpen(!teamPanelOpen)"
-          >
-            <Icon name="users" :size="18" aria-hidden="true" />
+          <span class="team-panel-trigger">
+            <bl-button ref="teamPanelButton" :variant="teamPanelOpen ? 'primary' : 'secondary'" kind="neutral" icon="people" :label="teamPanelLabel"
+              :title="teamPanelLabel" aria-controls="team-chat-panel" :aria-expanded="teamPanelOpen" @bl-click="setTeamPanelOpen(!teamPanelOpen)" />
             <span v-if="teamUnread" class="team-unread" aria-hidden="true">{{ teamUnread > 99 ? "99+" : teamUnread }}</span>
-          </button>
+          </span>
         </div>
       </header>
 
@@ -638,28 +630,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 16px;
 }
-.team-panel-trigger {
-  position: relative;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  padding: 0;
-  border: 1px solid var(--c-border);
-  border-radius: var(--bl-border-radius-l);
-  background: var(--c-bg);
-  color: var(--c-text);
-  cursor: pointer;
-}
-.team-panel-trigger:hover { background: var(--c-hover); }
-.team-panel-trigger[aria-expanded="true"] {
-  border-color: transparent;
-  background: var(--accent-tint);
-  color: var(--accent);
-}
-.team-panel-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.team-panel-trigger { position: relative; display: inline-flex; flex: none; }
 .team-unread {
   position: absolute;
   inset: -5px -5px auto auto;
@@ -708,7 +679,8 @@ onUnmounted(() => {
   color: var(--c-faint);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}.screen-reader-only {
+}
+.screen-reader-only {
   position: absolute;
   width: 1px;
   height: 1px;

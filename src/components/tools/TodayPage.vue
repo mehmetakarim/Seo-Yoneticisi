@@ -175,7 +175,7 @@ const referenceLabel = (kind: string, reference: string) =>
           <!-- Seans çubuğu kabukta yaşıyor; buradaki düğme yalnızca başlatıyor. -->
           <!-- ⚠️ Kilitlenecek iş yoksa düğme PASİF: basıldığında "Seans bitti · 0 iş"
                modali çıkıyordu ve bu bir hata gibi okunuyordu (saha hatası). -->
-          <bl-button v-if="items.length && !store.session?.session_id" icon="clock" :disabled="!store.sessionCanStart || !canSet || store.todayBusy || store.sessionBusy" :data-tip="store.sessionCanStart
+          <bl-button v-if="items.length && !store.session?.session_id" icon="clock" :disabled="!store.sessionCanStart || !canSet || store.todayBusy || store.sessionBusy" v-tip="store.sessionCanStart
               ? 'Kuyruktan tek iş kilitlenir, süre ölçülür. Oyunlaştırma yok.'
               : 'Bugünün işleri bitmiş — kilitlenecek iş kalmadı'" @bl-click="store.startSession()">Odak seansı başlat</bl-button>
           <bl-button variant="secondary" kind="neutral" icon="info" @bl-click="skorAcik = true">Skor nasıl hesaplanıyor?</bl-button>
@@ -204,7 +204,7 @@ const referenceLabel = (kind: string, reference: string) =>
             <div class="i-act">
               <bl-button size="small" icon="external_link" :disabled="it.done" @bl-click="store.openQueueItem(it.page, it.focus_id)">Aç</bl-button>
 
-              <bl-button v-if="!it.done && canSet" variant="secondary" kind="neutral" size="small" icon="check" :disabled="store.todayBusy" :data-tip="it.reference.kind === 'product' && it.bucket !== 'review'
+              <bl-button v-if="!it.done && canSet" variant="secondary" kind="neutral" size="small" icon="check" :disabled="store.todayBusy" v-tip="it.reference.kind === 'product' && it.bucket !== 'review'
                   ? 'Bu işi yaptım. Sonucunu ölçmeye başla — mağazada gerçekten bir değişiklik yaptıysanız işaretleyin.'
                   : 'Bu işi yaptım. Madde sonraki analize kadar kapalı kalır.'" @bl-click="store.completeQueueItem(it.reference.kind, it.reference.ref, it.reference.kind === 'product' && it.bucket !== 'review')">Yapıldı</bl-button>
               <template v-else-if="it.done">
@@ -222,21 +222,21 @@ const referenceLabel = (kind: string, reference: string) =>
               <!-- ⚠️ Ertele/gizle üstüne gelince beliriyor ama yeri BAŞTAN ayrılmış:
                    satır yüksekliği değişirse liste zıplar. -->
               <span v-if="!it.done && canSet" class="gec">
-                <bl-button variant="tertiary" kind="neutral" size="small" :disabled="store.todayBusy" data-tip="Yarın tekrar göster" @bl-click="store.dismissQueueItem(it.reference.kind, it.reference.ref, yarin())">Bugünlük ertele</bl-button>
-                <bl-button variant="tertiary" kind="neutral" size="small" :disabled="store.todayBusy" data-tip="Bu bir iş değil, bir daha gösterme. Veri silinmez, ürün kendi ekranında durur." @bl-click="store.dismissQueueItem(it.reference.kind, it.reference.ref, null)">Gizle</bl-button>
+                <bl-button variant="tertiary" kind="neutral" size="small" :disabled="store.todayBusy" v-tip="'Yarın tekrar göster'" @bl-click="store.dismissQueueItem(it.reference.kind, it.reference.ref, yarin())">Bugünlük ertele</bl-button>
+                <bl-button variant="tertiary" kind="neutral" size="small" :disabled="store.todayBusy" v-tip="'Bu bir iş değil, bir daha gösterme. Veri silinmez, ürün kendi ekranında durur.'" @bl-click="store.dismissQueueItem(it.reference.kind, it.reference.ref, null)">Gizle</bl-button>
               </span>
             </div>
           </div>
 
           <div class="i-score">
             <div class="sc-top">
-              <span class="sc-val" :data-tip="skorMetni(it)">{{ Math.round(it.score) }}</span>
+              <span class="sc-val" v-tip="skorMetni(it)">{{ Math.round(it.score) }}</span>
               <!-- ⚠️ "≈" yalnızca TAHMİNDE. Ölçülmüş süre kesin yazılıyor ve baloncuk
                    bunu söylüyor — kullanıcı neye güveneceğini bilmeli (Faz S). -->
               <span
                 class="sc-min"
                 :class="{ olculdu: it.minutes_measured }"
-                :data-tip="it.minutes_measured
+                v-tip="it.minutes_measured
                   ? 'Odak seanslarında ölçüldü (kova medyanı)'
                   : 'Tahmin — bu kovada henüz yeterli ölçüm yok'"
               >{{ it.minutes_measured ? "" : "≈" }}{{ it.minutes }} dk</span>

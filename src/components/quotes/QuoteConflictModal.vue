@@ -140,10 +140,8 @@ const remoteMessages = {
           <fieldset v-if="canReapply" class="retry-fields" :disabled="!!applying">
             <legend>Uygulanacak yerel alanlar</legend>
             <p>Seçtiğiniz alanlar ortak taslağa kaydedilir. Diğer alanların ortak sürümü korunur.</p>
-            <label v-for="field in changedFields" :key="field">
-              <input v-model="selected" type="checkbox" :value="field" />
-              {{ fieldLabels[field] }}
-            </label>
+            <bl-checkbox v-for="field in changedFields" :key="field" :checked="selected.includes(field)"
+              @bl-checkbox-change="selected = $event.detail ? [...selected.filter((item) => item !== field), field] : selected.filter((item) => item !== field)">{{ fieldLabels[field] }}</bl-checkbox>
           </fieldset>
           <p v-if="review.remote && !error" class="review-state">
             Ortak sürümü seçtiğinizde cihaz taslağı yerelde saklanır ve eşitleme kuyruğundan çıkarılır.

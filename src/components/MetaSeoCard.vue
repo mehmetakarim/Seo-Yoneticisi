@@ -183,7 +183,8 @@ async function copy(field: string, text: string) {
   font-size: var(--bl-font-size-s);
   font-weight: var(--bl-font-weight-semibold);
   color: var(--c-mid);
-}.meter {
+}
+.meter {
   display: flex;
   align-items: center;
   gap: 12px;

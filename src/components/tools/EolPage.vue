@@ -316,7 +316,8 @@ function eylem(p: { id: string; key: string }) {
   display: flex;
   gap: 8px;
   align-items: center;
-}.pick-hint {
+}
+.pick-hint {
   margin-top: 8px;
   color: var(--c-soft);
   font-size: var(--bl-font-size-s);

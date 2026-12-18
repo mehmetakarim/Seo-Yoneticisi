@@ -150,12 +150,17 @@ function openGscSettings() {
           <header class="overview-card-head">
             <h3 id="reports-title">İncelenecek raporlar</h3>
           </header>
-          <button v-for="item in reports" :key="item.page" type="button" class="report-line" @click="store.page = item.page">
+          <bl-table class="dense report-table">
+            <bl-table-body>
+              <bl-table-row v-for="item in reports" :key="item.page" class="report-row" @click="store.page = item.page">
+                <bl-table-cell><span class="report-line">
             <span class="report-icon"><Icon :name="item.icon" :size="16" aria-hidden="true" /></span>
             <span class="report-label"><strong>{{ item.title }}</strong><small>{{ item.next }}</small></span>
             <span class="report-signal"><strong>{{ item.signal }}</strong><small>{{ item.count === null ? "Analiz bekliyor" : number.format(item.count) + " sonuç" }}</small></span>
-            <Icon name="arrowRight" :size="15" class="report-arrow" aria-hidden="true" />
-          </button>
+            </span></bl-table-cell>
+              </bl-table-row>
+            </bl-table-body>
+          </bl-table>
         </section>
 
         <section class="overview-card" aria-labelledby="outcomes-title">
@@ -207,10 +212,8 @@ function openGscSettings() {
 .performance-note { padding: 8px 16px 8px; border-top: 1px solid var(--c-border-soft); }
 .overview-details { display: grid; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); align-items: start; gap: 16px; }
 .overview-details.outcomes-only { grid-template-columns: minmax(0, 1fr); }
-.report-line {
-  width: 100%; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto 15px; align-items: center; gap: 8px 12px;
-  padding: 8px 16px; border: none; border-bottom: 1px solid var(--c-border-soft); background: transparent; color: var(--c-text); text-align: left; cursor: pointer;
-}
+.report-row { cursor: pointer; }
+.report-line { display: flex; align-items: center; gap: var(--bl-size-xs); width: 100%; }
 .report-line:last-child { border-radius: 0 0 11px 11px; border-bottom: none; }
 .report-line:hover { background: var(--c-hover); }
 .report-icon { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--bl-border-radius-l); background: var(--accent-tint); color: var(--badge-bekliyor-c); }

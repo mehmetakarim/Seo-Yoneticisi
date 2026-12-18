@@ -205,7 +205,8 @@ const formatDay = (value: string) => dayLabel.format(new Date(`${value}T00:00:00
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-}.query-error, .tracking-on { display: flex; align-items: center; gap: 8px; }
+}
+.query-error, .tracking-on { display: flex; align-items: center; gap: 8px; }
 .query-error { color: var(--red); }
 .query-results { display: grid; gap: 12px; color: var(--c-text); }
 .query-tracking { justify-content: space-between; align-items: center; }

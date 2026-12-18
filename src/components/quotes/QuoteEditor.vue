@@ -596,14 +596,11 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
       <div class="customer-picker">
         <label for="quote-customer-search">Müşteri</label>
         <div class="customer-input">
-          <input id="quote-customer-search" class="fx" role="combobox" autocomplete="off"
-            aria-autocomplete="list" aria-controls="quote-customer-results"
-            :aria-expanded="customerOpen && !!customerSearch.trim()"
-            :aria-activedescendant="customerOpen && customerMatches[customerIndex] ? `quote-customer-${customerIndex}` : undefined"
+          <bl-input id="quote-customer-search" autocomplete="off" icon="search"
             :value="customerOpen ? customerSearch : customerLabel" :disabled="locked"
             placeholder="Ad veya firma ara"
             @focus="customerOpen = true" @blur="closeCustomerSearch"
-            @input="customerSearch = ($event.target as HTMLInputElement).value; customerIndex = 0; customerOpen = true"
+            @bl-input="customerSearch = $event.detail; customerIndex = 0; customerOpen = true"
             @keydown="navigateCustomers" />
           <bl-button v-if="f.contactId !== null && !locked" variant="secondary" kind="neutral" label="Müşteri seçimini kaldır" @bl-click="chooseCustomer(null)">×</bl-button>
         </div>
@@ -691,7 +688,7 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
         <bl-input label="Katalogdan ekle" label-fixed icon="search" :value="urunArama" :readonly="satirKilidi" aria-label="Teklife ürün eklemek için katalogda ara" :placeholder="central ? 'Ortak katalogda ürün ara' : 'Katalogdan ürün ara (en az 3 harf)'" @bl-input="urunAra($event.detail)" />
         <p v-if="urunAramaHatasi" class="hint" role="status">{{ urunAramaHatasi }}</p>
         <div v-if="urunSonuc.length" class="sonuc om-scroll">
-          <button v-for="m in urunSonuc" :key="m.sku" type="button" class="qe-option" :disabled="satirKilidi" @click="urunSec(m)">{{ m.name }}</button>
+          <bl-button v-for="m in urunSonuc" :key="m.sku" class="qe-option" variant="tertiary" kind="neutral" :disabled="satirKilidi" @bl-click="urunSec(m)">{{ m.name }}</bl-button>
         </div>
         <form v-if="urunSecimi" class="kur-ekle" @submit.prevent="katalogdanEkle">
           <strong>{{ urunSecimi.name }}</strong>
@@ -910,6 +907,8 @@ input {
   font-weight: var(--bl-font-weight-medium);
 }
 .elle {
+  flex: none;
+  white-space: nowrap;
   font-size: var(--bl-font-size-xs);
   color: var(--c-faint);
   border: 1px solid var(--c-border);
@@ -930,7 +929,8 @@ input {
 }
 .marj.yok {
   color: var(--c-faint);
-}.sil {
+}
+.sil {
   border: none;
   background: none;
   color: var(--c-faint);
@@ -997,7 +997,8 @@ input {
   border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-}.toplam {
+}
+.toplam {
   margin-top: 16px;
   margin-left: auto;
   max-width: 380px;
@@ -1092,18 +1093,11 @@ input {
 .qe-box .customer-picker { position: relative; min-width: 0; }
 .qe-box .customer-picker > label { display: block; margin-bottom: var(--bl-size-3xs); font: var(--bl-font-caption); color: var(--bl-color-neutral-dark); }
 .qe-box .customer-input { display: flex; gap: var(--bl-size-2xs); }
-/* Müşteri araması açılır liste yönettiği için yerel giriş; görünümü bl-input ile aynı. */
-.qe-box .customer-input input {
-  flex: 1; min-width: 0; height: var(--bl-size-2xl); padding: 0 var(--bl-size-xs);
-  border: 1px solid var(--bl-color-neutral-lighter); border-radius: var(--bl-border-radius-s);
-  background: var(--bl-color-neutral-full); color: var(--bl-color-neutral-darker);
-  font: var(--bl-font-body-text-2); outline: none; box-shadow: none;
-}
-.qe-box .customer-input input:focus { border-color: var(--bl-color-primary) !important; box-shadow: none; }
 .qe-box .tablo { margin: 0; border: 0; overflow-x: auto; }
 .qe-box .ekle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--bl-size-m); margin: 0; align-items: start; }
 .qe-box .ek-alan { display: flex; flex-direction: column; gap: var(--bl-size-2xs); min-width: 0; }
-.qe-box .sonuc { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; border: 1px solid var(--bl-color-neutral-lighter); border-radius: var(--bl-border-radius-m); }.qe-box .toplam { margin: 0 0 0 auto; }
+.qe-box .sonuc { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; border: 1px solid var(--bl-color-neutral-lighter); border-radius: var(--bl-border-radius-m); }
+.qe-box .toplam { margin: 0 0 0 auto; }
 .qe-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--bl-size-m); }
 @container quote-editor (max-width: 640px) {
   .qe-box .grid, .qe-box .ekle, .qe-pair { grid-template-columns: minmax(0, 1fr); }
@@ -1118,16 +1112,15 @@ input {
   background: var(--bl-color-neutral-full);
   box-shadow: 0 2px 10px 0 rgb(39 49 66 / 10%);
 }
-.qe-box .qe-option, .qe-box .customer-results [role="option"] {
+.qe-box .qe-option { --bl-button-display: block; --bl-button-justify: flex-start; }
+.qe-box .customer-results [role="option"] {
   display: flex; flex-direction: column; gap: var(--bl-size-4xs); width: 100%;
   padding: var(--bl-size-2xs) var(--bl-size-m); border: 0; border-radius: 0; background: transparent;
   font: var(--bl-font-body-text-2); color: var(--bl-color-neutral-darker); text-align: start; cursor: pointer;
 }
-.qe-box .qe-option:hover:not(:disabled), .qe-box .qe-option:focus-visible,
 .qe-box .customer-results [role="option"]:hover, .qe-box .customer-results [role="option"].active {
   background: var(--bl-color-neutral-lightest); outline: none;
 }
-.qe-box .qe-option:disabled { color: var(--bl-color-neutral-light); cursor: not-allowed; }
 .qe-box .customer-results b { font-weight: var(--bl-font-weight-medium); }
 .qe-box .customer-results small { font: var(--bl-font-body-text-3); color: var(--bl-color-neutral-dark); }
 .qe-box .customer-results p { margin: 0; padding: var(--bl-size-2xs) var(--bl-size-m); font: var(--bl-font-body-text-3); color: var(--bl-color-neutral-dark); }

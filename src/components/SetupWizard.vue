@@ -410,7 +410,8 @@ async function finish(goto: "products" | "overview") {
   display: flex;
   gap: 8px;
   align-items: center;
-}.hint {
+}
+.hint {
   margin: 0;
   font-size: var(--bl-font-size-s);
   line-height: 1.55;

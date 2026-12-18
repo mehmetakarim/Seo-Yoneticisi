@@ -227,7 +227,8 @@ watch([teamClient, activeUser, teamProject, teamReachable, teamAccessIssue, retr
 .profile-controls { display: grid; min-width: 0; gap: 4px; align-content: start; }
 .profile-controls strong { color: var(--c-text); font-size: var(--bl-font-size-m); font-weight: var(--bl-font-weight-semibold); }
 .profile-preview { color: var(--c-mid); font-size: var(--bl-font-size-s); }
-.profile-actions { display: flex; flex-wrap: wrap; gap: 8px; }.account-details { margin: 0; }
+.profile-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.account-details { margin: 0; }
 .account-details > div {
   display: grid;
   grid-template-columns: minmax(102px, 24%) minmax(0, 1fr);

@@ -88,8 +88,8 @@ async function ertele() {
         <bl-button variant="secondary" kind="neutral" size="small" icon="check" :disabled="!canSet || store.sessionBusy" @bl-click="store.resolveSessionItem('done')">Bitti</bl-button>
         <!-- ⚠️ "Atla" YALNIZCA bu seans için: iş kuyrukta kalır, kalıcı karar yazılmaz.
              Kalıcı kararlar (Gizle / Bugünlük ertele) Bugün ekranında ve burada erteleme. -->
-        <bl-button variant="secondary" kind="neutral" :disabled="store.sessionBusy" data-tip="Bu seansta atla — iş kuyrukta kalır" @bl-click="store.resolveSessionItem('skipped')">Atla</bl-button>
-        <bl-button variant="secondary" kind="neutral" :disabled="!canSet || store.sessionBusy" data-tip="Yarın tekrar göster" @bl-click="ertele()">Ertele</bl-button>
+        <bl-button variant="secondary" kind="neutral" :disabled="store.sessionBusy" v-tip="'Bu seansta atla — iş kuyrukta kalır'" @bl-click="store.resolveSessionItem('skipped')">Atla</bl-button>
+        <bl-button variant="secondary" kind="neutral" :disabled="!canSet || store.sessionBusy" v-tip="'Yarın tekrar göster'" @bl-click="ertele()">Ertele</bl-button>
       </div>
     </template>
     <span v-else class="baslik bos">Kuyrukta kilitlenecek iş kalmadı.</span>

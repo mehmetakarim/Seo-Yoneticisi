@@ -57,7 +57,7 @@ export interface TableRow {
    */
   subAction?: ActionKey;
   values?: Record<string, string | number | null | undefined>;
-  /** `tip` verilirse mevcut `[data-tip]` baloncuk sistemi kullanılır. */
+  /** `tip` verilirse rozetin üstünde Baklava ipucu gösterilir. */
   badges?: Record<string, { label: string; tone: string; tip?: string }>;
   changes?: Record<string, { from: string; to: string; tone?: "up" | "down" }>;
   actions?: TableAction[];

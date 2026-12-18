@@ -467,7 +467,8 @@ watch(
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}.domain-strip {
+}
+.domain-strip {
   padding: 12px 12px;
   border: 1px solid var(--c-border-soft);
   border-radius: var(--bl-border-radius-l);

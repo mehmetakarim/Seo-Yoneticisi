@@ -137,17 +137,11 @@ function price(value: number | null, currency: string) {
           </p>
           <div v-if="selected" class="history-layout" :class="{ 'with-versions': records.versions.length > 1 }">
             <nav v-if="records.versions.length > 1" class="version-list om-scroll" aria-label="Gönderim sürümleri">
-              <button
-                v-for="version in records.versions"
-                :key="version.version"
-                class="version-action"
-                type="button"
-                :aria-current="versionNumber === version.version ? 'true' : undefined"
-                @click="versionNumber = version.version"
-              >
+              <bl-button v-for="version in records.versions" :key="version.version" class="version-action" variant="tertiary"
+                :kind="versionNumber === version.version ? 'default' : 'neutral'" :aria-current="versionNumber === version.version ? 'true' : undefined" @bl-click="versionNumber = version.version">
                 <strong>Sürüm {{ version.version }}</strong>
                 <time v-if="timestamp(version.at)" :datetime="version.at">{{ timestamp(version.at) }}</time>
-              </button>
+              </bl-button>
             </nav>
             <article class="version-detail" :aria-label="`Sürüm ${selected.version}`">
               <div class="version-heading">
@@ -222,18 +216,7 @@ function price(value: number | null, currency: string) {
 .history-layout { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); align-items: start; }
 .history-layout.with-versions { grid-template-columns: minmax(132px, 1fr) minmax(0, 3fr); }
 .version-list { display: grid; gap: 4px; max-height: 52vh; overflow-y: auto; padding: 4px; }
-.version-action {
-  display: grid;
-  gap: 4px;
-  min-height: 50px;
-  padding: 8px 8px;
-  border: 1px solid transparent;
-  border-radius: var(--bl-border-radius-l);
-  background: var(--c-list);
-  color: var(--c-text);
-  text-align: left;
-  cursor: pointer;
-}
+.version-action { --bl-button-display: block; --bl-button-justify: flex-start; }
 .version-action:hover { background: var(--c-hover); }
 .version-action[aria-current="true"] { background: var(--accent-tint); border-color: var(--accent-tint); }
 .version-action strong { font-size: var(--bl-font-size-s); font-weight: var(--bl-font-weight-semibold); }

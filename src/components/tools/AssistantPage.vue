@@ -267,35 +267,21 @@ watch(
         <bl-button variant="secondary" kind="neutral" icon="plus" :class="{ on: menuOpen }" :disabled="!hasReport" title="Veri kaynağı ekle" @bl-click="menuOpen = !menuOpen"></bl-button>
         <div v-if="menuOpen" class="menu">
           <div class="m-head">Hangi verilerle konuşulsun?</div>
-          <button
-            v-for="m in menuItems"
-            :key="m.key"
-            class="m-row"
-            :class="{ on: m.on }"
-            :disabled="!m.ready"
-            :data-tip="m.ready ? m.hint : 'Bu ekranın verisi henüz yok'"
-            @click="store.toggleSource(m.key)"
-          >
-            <span class="m-box"><Icon v-if="m.on" name="check" :size="11" :stroke-width="3" /></span>
-            <span class="m-label">{{ m.label }}</span>
-            <span v-if="m.ready" class="chip-count">{{ m.total }}</span>
-          </button>
+          <bl-checkbox v-for="m in menuItems" :key="m.key" class="m-row" :checked="m.on" :disabled="!m.ready" v-tip="m.ready ? m.hint : 'Bu ekranın verisi henüz yok'"
+            @bl-checkbox-change="store.toggleSource(m.key)">
+            {{ m.label }}<span v-if="m.ready" class="chip-count">{{ m.total }}</span>
+          </bl-checkbox>
           <div class="m-foot">
             Seçili kaynak başına {{ perSource }} satır gönderilir; toplam bütçe
             {{ TOTAL_LINE_BUDGET }} satır.
           </div>
         </div>
       </div>
-      <textarea
-        v-model="draft"
-        class="input"
-        rows="1"
-        placeholder="Veriye dair bir şey sorun… (⌘↵ ile gönder)"
-        :disabled="!hasReport"
+      <bl-textarea :value="draft" class="input" rows="1" expand max-rows="6" placeholder="Veriye dair bir şey sorun… (⌘↵ ile gönder)" :disabled="!hasReport"
         @keydown.enter.exact.prevent="send()"
         @keydown.meta.enter.prevent="send()"
         @keydown.ctrl.enter.prevent="send()"
-      ></textarea>
+       @bl-input="draft = $event.detail" />
       <bl-button icon="ai" :disabled="!draft.trim() || store.chatBusy || !hasReport" @bl-click="send()" :loading="store.chatBusy">{{ store.chatBusy ? "Yanıtlanıyor…" : "Sor" }}</bl-button>
     </div>
     </div>
@@ -544,21 +530,7 @@ watch(
   font-weight: var(--bl-font-weight-semibold);
   color: var(--c-faint);
 }
-.m-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 8px 8px;
-  border: none;
-  border-radius: var(--bl-border-radius-l);
-  background: transparent;
-  color: var(--c-text);
-  font-size: var(--bl-font-size-s);
-  font-family: inherit;
-  cursor: pointer;
-  text-align: left;
-}
+.m-row { display: block; padding: var(--bl-size-3xs) var(--bl-size-xs); }
 .m-row:hover:not(:disabled) {
   background: var(--c-hover);
 }
@@ -593,20 +565,7 @@ watch(
   line-height: 1.5;
   color: var(--c-faint);
 }
-.input {
-  flex: 1;
-  min-height: 40px;
-  max-height: 140px;
-  padding: 12px 12px;
-  border: 1px solid var(--c-border);
-  border-radius: var(--bl-border-radius-l);
-  background: var(--c-input);
-  color: var(--c-text);
-  font-size: var(--bl-font-size-s);
-  font-family: inherit;
-  line-height: 1.5;
-  resize: vertical;
-}
+.input { flex: 1; min-width: 0; }
 .input:focus {
   outline: none;
   border-color: var(--accent);

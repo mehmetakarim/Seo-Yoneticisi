@@ -229,5 +229,6 @@ const remoteMessage = computed(() => {
 .review-state { display: flex; align-items: center; gap: 8px; }
 .failure { color: var(--badge-eksik-c); }
 .notice { padding: 8px 12px; border: 1px solid var(--c-border); border-radius: var(--bl-border-radius-l); background: var(--c-hover); }
-.history-select { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; color: var(--c-mid); font-size: var(--bl-font-size-m); }.review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.history-select { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; color: var(--c-mid); font-size: var(--bl-font-size-m); }
+.review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>

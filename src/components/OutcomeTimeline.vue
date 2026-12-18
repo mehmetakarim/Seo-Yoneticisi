@@ -86,8 +86,8 @@ function tarih(s: string) {
             </div>
             <span
               v-if="it.outcome_label"
-              class="badge tip-below"
-              :data-tip="it.outcome_tip"
+              class="badge"
+              v-tip.bottom="it.outcome_tip"
               :style="{
                 background: `var(--badge-${it.outcome_tone}-bg)`,
                 color: `var(--badge-${it.outcome_tone}-c)`,

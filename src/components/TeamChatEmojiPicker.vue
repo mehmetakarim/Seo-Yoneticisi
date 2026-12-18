@@ -24,16 +24,8 @@ function navigate(event: KeyboardEvent) {
 
 <template>
   <div class="emoji-popover" role="group" aria-label="Emojiler" @keydown="navigate">
-    <button
-      v-for="([emoji, label], index) in emojis"
-      :key="emoji"
-      type="button"
-      data-emoji-option
-      :tabindex="index === 0 ? 0 : -1"
-      :aria-label="label"
-      :title="label"
-      @click="emit('choose', emoji)"
-    >{{ emoji }}</button>
+    <bl-button v-for="([emoji, label]) in emojis" :key="emoji" class="emoji-option" size="small" variant="tertiary" kind="neutral" data-emoji-option
+      :label="label" :title="label" @bl-click="emit('choose', emoji)">{{ emoji }}</bl-button>
   </div>
 </template>
 
@@ -44,7 +36,7 @@ function navigate(event: KeyboardEvent) {
   bottom: calc(100% + 8px);
   left: -34px;
   display: grid;
-  grid-template-columns: repeat(6, 34px);
+  grid-template-columns: repeat(6, max-content);
   gap: 4px;
   padding: 8px;
   border: 1px solid var(--c-border);

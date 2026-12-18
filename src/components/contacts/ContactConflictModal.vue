@@ -254,5 +254,6 @@ const remoteMessage = computed(() => {
 .operation-title { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
 .operation-title span { color: var(--c-mid); font-size: var(--bl-font-size-s); }
 .operation-list p { margin: 4px 0 0; color: var(--c-mid); white-space: pre-wrap; }
-.history-select { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; color: var(--c-mid); font-size: var(--bl-font-size-m); }.review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.history-select { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; color: var(--c-mid); font-size: var(--bl-font-size-m); }
+.review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>

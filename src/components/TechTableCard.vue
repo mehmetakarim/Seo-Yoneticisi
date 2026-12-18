@@ -281,7 +281,8 @@ function removeRow(gi: number, ri: number) {
   font-weight: var(--bl-font-weight-semibold);
   color: var(--c-mid);
   margin-bottom: 8px;
-}.info-row {
+}
+.info-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -349,7 +350,8 @@ function removeRow(gi: number, ri: number) {
   flex: 1;
   color: var(--c-text);
   font-variant-numeric: tabular-nums;
-}.meta-line {
+}
+.meta-line {
   display: flex;
   align-items: center;
   gap: 8px;

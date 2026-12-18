@@ -189,7 +189,8 @@ function kapat() {
 .zor {
   color: var(--warn-text);
   margin-left: 2px;
-}.on-bas {
+}
+.on-bas {
   font-size: var(--bl-font-size-s);
   font-weight: var(--bl-font-weight-semibold);
   color: var(--c-text);

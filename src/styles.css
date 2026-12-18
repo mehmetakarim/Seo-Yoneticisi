@@ -191,90 +191,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--bl-color-prima
   flex: none;
 }
 
-/* ── Tooltip ──────────────────────────────────────────────────────────────
-   Kullanım: herhangi bir öğeye `data-tip="metin"` ekle.
-   Neden: buton ALTINA açıklama satırı koymak, eylem satırı flex+center
-   olduğu için diğer butonların hizasını bozuyordu. Bilgi hover'a taşındı.
-   Not: `disabled` butonlar fare olayı üretmez → data-tip'i butonun kendisine
-   değil, onu saran öğeye ver (ör. .gen-wrap). Baloncuk YUKARI açılır; kart
-   `overflow:hidden` olsa bile eylem satırı kartın altında olduğu için
-   kırpılmaz. Sola hizalı (ortalanmış olsa dar kartta sol kenardan taşardı). */
-[data-tip] { position: relative; }
-[data-tip]::after,
-[data-tip]::before {
-  position: absolute;
-  z-index: 30;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transform: translateY(3px);
-  transition: opacity .18s cubic-bezier(.32,.72,0,1),
-              transform .18s cubic-bezier(.32,.72,0,1),
-              visibility .18s;
-}
-[data-tip]::after {
-  content: attr(data-tip);
-  bottom: calc(100% + 8px);
-  left: 0;
-  width: max-content;
-  max-width: 232px;
-  padding: 8px 8px;
-  border-radius: var(--bl-border-radius-s);
-  background: var(--tip-bg);
-  color: var(--tip-text);
-  font-size: var(--bl-font-size-s);
-  line-height: 1.4;
-  letter-spacing: -0.01em;
-  text-align: left;
-  white-space: normal;
-  box-shadow: 0 4px 14px var(--heavy-shadow);
-}
-/* Ok: 10px'lik kutunun YALNIZCA üst yarısı renkli (aşağı bakan üçgen).
-   Renkli yarı baloncuğun alt kenarına (100% + 8px) dayanmalı → kutunun tepesi
-   orada bitsin diye bottom = 100% + 8px - 10px = 100% - 2px. */
-[data-tip]::before {
-  content: "";
-  bottom: calc(100% - 2px);
-  left: 20px;
-  border: 5px solid transparent;
-  border-top-color: var(--tip-bg);
-}
-[data-tip]:hover::after,      [data-tip]:hover::before,
-[data-tip]:focus-visible::after, [data-tip]:focus-visible::before,
-[data-tip]:focus-within::after,  [data-tip]:focus-within::before {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(0);
-}
-/* Boş data-tip → hiç gösterme (koşullu ipuçları için) */
-[data-tip=""]::after, [data-tip=""]::before { display: none; }
-
-/* Kart BAŞLIĞINDAKİ gibi üstte duran öğeler için: baloncuk AŞAĞI açılır.
-   Yukarı açılsaydı `.card { overflow: hidden }` onu kırpardı — denendi, kırpıldı.
-   Ayrıca bu öğeler kartın sağında durduğu için baloncuk sağa hizalı: sola hizalı
-   olsa kartın sağ kenarından taşardı. */
-[data-tip].tip-below::after {
-  top: calc(100% + 8px);
-  bottom: auto;
-  left: auto;
-  right: 0;
-  transform: translateY(-3px);
-}
-[data-tip].tip-below::before {
-  top: calc(100% - 2px);
-  bottom: auto;
-  left: auto;
-  right: 20px;
-  border-top-color: transparent;
-  border-bottom-color: var(--tip-bg);
-  transform: translateY(-3px);
-}
-[data-tip].tip-below:hover::after,      [data-tip].tip-below:hover::before,
-[data-tip].tip-below:focus-visible::after, [data-tip].tip-below:focus-visible::before,
-[data-tip].tip-below:focus-within::after,  [data-tip].tip-below:focus-within::before {
-  transform: translateY(0);
-}
-
 .surface-slide-enter-active, .surface-slide-leave-active {
   transition: transform var(--slide-duration) var(--slide-easing),
     opacity var(--slide-duration) var(--slide-easing);
@@ -286,7 +202,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--bl-color-prima
 @media (prefers-reduced-motion: reduce) {
   :root { --slide-duration: 0ms; }
   .surface-slide-enter-from, .surface-slide-leave-to { transform: none; opacity: 1; }
-  [data-tip]::after, [data-tip]::before { transition: none; transform: none; }
 }
 
 /* ── Üretim modeli rozeti ───────────────────────────────────────────────────

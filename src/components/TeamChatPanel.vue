@@ -62,7 +62,8 @@ const drafts = reactive(new Map<string, string>());
 const stagedFiles = shallowReactive(new Map<string, readonly PendingChatAttachment[]>());
 const fileInput = ref<HTMLInputElement | null>(null);
 const preparingFiles = ref(false);
-const composerInput = ref<HTMLTextAreaElement | null>(null);
+/** bl-textarea; imleç konumu için içindeki yerel alana `validationTarget` ile ulaşılır. */
+const composerInput = ref<(HTMLElement & { validationTarget?: HTMLTextAreaElement }) | null>(null);
 const emojiTool = ref<HTMLElement | null>(null);
 const emojiButton = ref<HTMLButtonElement | null>(null);
 const emojiOpen = ref(false);
@@ -170,9 +171,8 @@ function lastSeenText(value: string | null) {
   return Number.isFinite(date.getTime()) ? lastSeenFormat.format(date) : "";
 }
 
-async function changeStatus(event: Event) {
-  const control = event.currentTarget as HTMLSelectElement;
-  const value = control.value as TeamAvailability;
+async function changeStatus(selected: unknown) {
+  const value = String(selected ?? "") as TeamAvailability;
   if (!memberStatusAvailable.value || requestedStatus.value || memberStatusSaving.value || availability.value !== "online"
     || !Object.prototype.hasOwnProperty.call(statusLabels, value)) return;
   const scope = scopeVersion.value;
@@ -210,8 +210,9 @@ async function toggleEmoji() {
 async function insertEmoji(emoji: string) {
   const input = composerInput.value;
   if (!input) return;
-  const start = input.selectionStart;
-  const end = input.selectionEnd;
+  const field = input.validationTarget;
+  const start = field?.selectionStart ?? draft.value.length;
+  const end = field?.selectionEnd ?? draft.value.length;
   const updated = draft.value.slice(0, start) + emoji + draft.value.slice(end);
   if ([...updated].length > maxLength) {
     sendError.value = "Mesaj en fazla 2.000 karakter olabilir.";
@@ -222,7 +223,7 @@ async function insertEmoji(emoji: string) {
   await nextTick();
   if (composerInput.value !== input) return;
   input.focus();
-  input.setSelectionRange(start + emoji.length, start + emoji.length);
+  input.validationTarget?.setSelectionRange(start + emoji.length, start + emoji.length);
 }
 
 async function addAttachments(event: Event) {
@@ -486,18 +487,19 @@ defineExpose({ productShareTarget, sendProductToConversation });
                     </span>
                   </div>
                   <div v-if="memberStatusAvailable" class="status-control">
-                    <select
+                    <bl-select
                       id="team-chat-status"
                       class="status-select"
-                      aria-label="Ekip durumum"
+                      size="small"
+                      title="Ekip durumum"
                       :aria-describedby="memberStatusError ? 'team-chat-status-error' : undefined"
                       :aria-busy="Boolean(requestedStatus || memberStatusSaving)"
                       :disabled="Boolean(requestedStatus || memberStatusSaving) || availability !== 'online'"
                       :value="requestedStatus ?? member.status"
-                      @change="changeStatus"
+                      @bl-select="changeStatus($event.detail?.value)"
                     >
-                      <option v-for="[value, label] in statusChoices" :key="value" :value="value">{{ label }}</option>
-                    </select>
+                      <bl-select-option v-for="[value, label] in statusChoices" :key="value" :value="value">{{ label }}</bl-select-option>
+                    </bl-select>
                   </div>
                 </div>
                 <button v-else class="member-row member-action" type="button" :data-team-member="member.id" @click="openConversation(member.id)">
@@ -591,19 +593,20 @@ defineExpose({ productShareTarget, sendProductToConversation });
                 <label :for="composerId">Mesaj</label>
                 <span :id="`${composerId}-shortcut`" class="message-shortcut">Enter ile gönder · Shift+Enter ile satır ekle</span>
               </div>
-              <textarea
+              <bl-textarea
                 :id="composerId"
                 ref="composerInput"
-                v-model="draft"
-                class="message-input fx om-scroll"
+                :value="draft"
+                class="message-input"
                 rows="3"
+                @bl-input="draft = $event.detail"
                 :maxlength="maxLength * 2"
                 placeholder="Mesajını yaz…"
                 :aria-describedby="`${composerId}-shortcut ${composerId}-length`"
                 @keydown="onComposerKeydown"
                 @compositionstart="setComposerComposition"
                 @compositionend="setComposerComposition"
-              ></textarea>
+              />
               <ul v-if="outgoingFiles.length" class="pending-files" aria-label="Gönderilecek dosyalar">
                 <li v-for="file in outgoingFiles" :key="file.id">
                   <Icon :name="file.mime === 'application/pdf' ? 'fileText' : 'image'" :size="14" aria-hidden="true" />
@@ -614,9 +617,9 @@ defineExpose({ productShareTarget, sendProductToConversation });
               <div class="composer-footer">
                 <div class="composer-tools">
                   <input ref="fileInput" type="file" :accept="chatAttachmentAccept" multiple hidden @change="addAttachments" />
-                  <bl-button variant="tertiary" kind="neutral" icon="attach" label="PDF veya görsel ekle" data-tip="PDF veya görsel ekle" :disabled="sending || preparingFiles || outgoingFiles.length >= maxChatAttachments" @bl-click="fileInput?.click()" :loading="preparingFiles"></bl-button>
+                  <bl-button variant="tertiary" kind="neutral" icon="attach" label="PDF veya görsel ekle" v-tip="'PDF veya görsel ekle'" :disabled="sending || preparingFiles || outgoingFiles.length >= maxChatAttachments" @bl-click="fileInput?.click()" :loading="preparingFiles"></bl-button>
                   <div ref="emojiTool" class="emoji-tool">
-                    <bl-button ref="emojiButton" variant="tertiary" kind="neutral" icon="happy" label="Emoji ekle" :data-tip="emojiOpen ? undefined : 'Emoji ekle'" :aria-expanded="emojiOpen" @bl-click="toggleEmoji"></bl-button>
+                    <bl-button ref="emojiButton" variant="tertiary" kind="neutral" icon="happy" label="Emoji ekle" v-tip="emojiOpen ? undefined : 'Emoji ekle'" :aria-expanded="emojiOpen" @bl-click="toggleEmoji"></bl-button>
                     <TeamChatEmojiPicker v-if="emojiOpen" @choose="insertEmoji" />
                   </div>
                 </div>
@@ -663,7 +666,9 @@ defineExpose({ productShareTarget, sendProductToConversation });
   text-overflow: ellipsis;
   white-space: nowrap;
   overflow: hidden;
-}.member-action:hover { background: var(--c-hover); color: var(--c-text); }.team-chat button:focus-visible, .message-pane:focus-visible, .status-select:focus-visible {
+}
+.member-action:hover { background: var(--c-hover); color: var(--c-text); }
+.team-chat button:focus-visible, .message-pane:focus-visible, .status-select:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -753,22 +758,7 @@ defineExpose({ productShareTarget, sendProductToConversation });
   pointer-events: none;
   content: "";
 }
-.status-select {
-  min-height: 31px;
-  appearance: none;
-  padding: 0 24px 0 8px;
-  border: 1px solid var(--c-border);
-  border-radius: var(--bl-border-radius-l);
-  background: var(--c-input);
-  color: var(--c-text);
-  font: inherit;
-  font-size: var(--bl-font-size-s);
-  font-weight: var(--bl-font-weight-semibold);
-  cursor: pointer;
-}
-.status-select:hover:enabled { border-color: var(--c-soft); }
-.status-select:disabled { color: var(--c-mid); cursor: default; }
-html[data-theme="dark"] .status-select { color-scheme: dark; }
+.status-select { width: 150px; }
 .status-error { margin: 0 8px 8px; padding-left: 48px; color: var(--badge-eksik-c); font-size: var(--bl-font-size-s); line-height: 1.35; }
 .self-tag {
   margin-left: 4px;
@@ -851,22 +841,10 @@ html[data-theme="dark"] .status-select { color-scheme: dark; }
 .composer-label { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 8px; }
 .composer label { font-size: var(--bl-font-size-s); font-weight: var(--bl-font-weight-semibold); }
 .message-shortcut { color: var(--c-mid); font-size: var(--bl-font-size-xs); line-height: 1.35; }
-.message-input {
-  width: 100%;
-  min-height: 62px;
-  max-height: min(150px, 28vh);
-  resize: vertical;
-  outline: 0;
-  border: 1px solid var(--c-border);
-  border-radius: var(--bl-border-radius-l);
-  padding: 8px 12px;
-  background: var(--c-input);
-  color: var(--c-text);
-  font-size: var(--bl-font-size-m);
-  line-height: 1.4;
-}
+.message-input { width: 100%; }
 .composer-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.composer-tools { display: flex; align-items: center; gap: 2px; }.emoji-tool { position: relative; }
+.composer-tools { display: flex; align-items: center; gap: 2px; }
+.emoji-tool { position: relative; }
 .message-length { margin-left: auto; color: var(--c-mid); font-size: var(--bl-font-size-s); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .message-length.over-limit { color: var(--badge-eksik-c); }
 .pending-files { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
@@ -882,7 +860,8 @@ html[data-theme="dark"] .status-select { color-scheme: dark; }
   color: var(--c-mid);
   font-size: var(--bl-font-size-s);
 }
-.pending-files li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.screen-reader-only {
+.pending-files li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.screen-reader-only {
   position: absolute;
   width: 1px;
   height: 1px;

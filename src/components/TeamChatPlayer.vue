@@ -404,18 +404,8 @@ onBeforeUnmount(() => {
             <Icon name="dots" :size="18" class="chat-video-grip" aria-hidden="true" />
             <span>YouTube</span>
           </div>
-          <button
-            type="button"
-            class="chat-video-action"
-            aria-label="YouTube’da aç"
-            title="YouTube’da aç"
-            @click="openOnYouTube"
-          >
-            <Icon name="external" :size="15" aria-hidden="true" />
-          </button>
-          <button type="button" class="chat-video-action" aria-label="Oynatıcıyı kapat" title="Kapat" @click="close">
-            <Icon name="x" :size="17" aria-hidden="true" />
-          </button>
+          <bl-button class="chat-video-action dark-theme" variant="tertiary" kind="neutral" icon="external_link" label="YouTube’da aç" title="YouTube’da aç" @bl-click="openOnYouTube" />
+          <bl-button class="chat-video-action dark-theme" variant="tertiary" kind="neutral" icon="close" label="Oynatıcıyı kapat" title="Kapat" @bl-click="close" />
         </header>
         <div ref="playerSurface" class="chat-video-surface">
           <iframe

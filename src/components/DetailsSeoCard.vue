@@ -177,8 +177,8 @@ function genDetails() {
     />
 
     <template #actions>
-      <!-- data-tip butonun kendisinde değil sarmalayıcıda: disabled buton fare olayı üretmez -->
-      <div class="gen-wrap" :data-tip="genTip">
+      <!-- İpucu sarmalayıcıda: devre dışı düğme fare olayı üretmez -->
+      <div class="gen-wrap" v-tip="genTip">
         <bl-button icon="ai" :disabled="locked || !imageGateOk" @bl-click="genDetails" :loading="store.generatingDetails">{{ store.generatingDetails ? "Üretiliyor…" : "Açıklamayı Üret" }}</bl-button>
       </div>
       <bl-button v-if="store.productIdeasoftAvailable" variant="secondary" kind="neutral" icon="upload" :disabled="locked || !hasContent" title="Bu kartın içeriğini IdeaSoft’a gönder" @bl-click="store.openIdeasoftPreview(['details'])">IdeaSoft'a Gönder</bl-button>

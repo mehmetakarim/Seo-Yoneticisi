@@ -786,20 +786,16 @@ async function restoreBackup() {
   <div class="settings">
     <div class="settings-shell">
       <nav class="settings-nav" aria-label="Ayar bölümleri">
-        <button
-          v-for="section in sections"
+        <bl-button v-for="section in sections"
           :id="'settings-nav-' + section.id"
           :key="section.id"
-          type="button"
-          class="settings-nav-button"
-          :class="{ active: activeSection === section.id }"
+          class="settings-nav-button" :class="{ active: activeSection === section.id }"
+            variant="tertiary" :kind="activeSection === section.id ? 'default' : 'neutral'"
           :aria-current="activeSection === section.id ? 'true' : undefined"
           :aria-controls="'settings-' + section.id"
-          @click="selectSection(section.id)"
-        >
-          <Icon :name="section.icon" :size="17" aria-hidden="true" />
-          <span>{{ section.label }}</span>
-        </button>
+          @bl-click="selectSection(section.id)">
+            <Icon slot="icon" :name="section.icon" :size="17" aria-hidden="true" />{{ section.label }}
+          </bl-button>
       </nav>
 
       <div ref="scrollPane" class="settings-content om-scroll">
@@ -1325,30 +1321,10 @@ async function restoreBackup() {
   border-right: 1px solid var(--c-border);
   background: var(--c-list);
 }
-.settings-nav-button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  flex: none;
-  min-height: 42px;
-  padding: 8px 12px;
-  border: 1px solid transparent;
-  border-radius: var(--bl-border-radius-l);
-  background: transparent;
-  color: var(--c-mid);
-  cursor: pointer;
-  text-align: left;
-  font-size: var(--bl-font-size-m);
-  font-weight: var(--bl-font-weight-semibold);
-}
+.settings-nav-button { --bl-button-display: block; --bl-button-justify: flex-start; border-radius: var(--bl-border-radius-m); }
 .settings-nav-button :is(svg, bl-icon) { flex: none; }
 .settings-nav-button:hover { background: var(--c-hover); color: var(--c-text); }
-.settings-nav-button.active {
-  background: var(--accent-tint);
-  color: var(--badge-bekliyor-c);
-  font-weight: var(--bl-font-weight-semibold);
-}
+.settings-nav-button.active { background: var(--bl-color-primary-contrast); }
 .settings-content {
   min-height: 0;
   min-width: 0;
@@ -1444,7 +1420,8 @@ async function restoreBackup() {
   grid-template-columns: minmax(0, 1.7fr) repeat(2, minmax(0, 1fr));
   align-items: end;
   gap: 12px 16px;
-}.workflow-today { padding-inline: 16px; }
+}
+.workflow-today { padding-inline: 16px; }
 .workflow-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1475,7 +1452,8 @@ async function restoreBackup() {
 .workflow-reminder-fields > div { width: 134px; }
 .workflow-reminder-fields .zhint { padding-bottom: 8px; }
 .workflow-switch { display: inline-flex; align-items: center; gap: 8px; justify-self: end; cursor: pointer; }
-.workflow-switch > span { min-width: 34px; font-size: var(--bl-font-size-s); color: var(--c-mid); }.workflow-save-bar {
+.workflow-switch > span { min-width: 34px; font-size: var(--bl-font-size-s); color: var(--c-mid); }
+.workflow-save-bar {
   display: flex;
   justify-content: flex-end;
   align-items: center;
@@ -1531,11 +1509,13 @@ async function restoreBackup() {
 .follow-up-field { margin-top: 12px; }
 h4 { margin: 0 0 4px; font-size: var(--bl-font-size-m); font-weight: var(--bl-font-weight-semibold); }
 
-.lbl { display: block; margin-bottom: 4px; color: var(--c-mid); font-size: var(--bl-font-size-s); font-weight: var(--bl-font-weight-semibold); }.country-hint, .zhint, .fhint { color: var(--c-mid); font-size: var(--bl-font-size-s); line-height: 1.45; }
+.lbl { display: block; margin-bottom: 4px; color: var(--c-mid); font-size: var(--bl-font-size-s); font-weight: var(--bl-font-weight-semibold); }
+.country-hint, .zhint, .fhint { color: var(--c-mid); font-size: var(--bl-font-size-s); line-height: 1.45; }
 .zhint, .fhint { margin: 0; overflow-wrap: anywhere; }
 .fhint { margin-top: 8px; }
 .success { color: var(--green); }
-.error { color: var(--red); }.settings-heading h2:focus-visible {
+.error { color: var(--red); }
+.settings-heading h2:focus-visible {
   outline: 2px solid var(--badge-bekliyor-c);
   outline-offset: 2px;
 }
@@ -1572,7 +1552,8 @@ h4 { margin: 0 0 4px; font-size: var(--bl-font-size-m); font-weight: var(--bl-fo
 .m-ad, .k-ad { flex: 1 1 110px; min-width: 0; overflow-wrap: anywhere; font-weight: var(--bl-font-weight-semibold); }
 .m-not { flex: 1 1 115px; overflow-wrap: anywhere; }
 .model-actions { gap: 4px; }
-.m-ekle { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }.k-sat { justify-content: space-between; }
+.m-ekle { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.k-sat { justify-content: space-between; }
 .k-say { color: var(--c-mid); font-variant-numeric: tabular-nums; }
 .k-kota { color: var(--red); }
 .g-grafik { display: flex; height: 86px; align-items: flex-end; gap: 4px; margin-top: 12px; }
@@ -1612,7 +1593,8 @@ h4 { margin: 0 0 4px; font-size: var(--bl-font-size-m); font-weight: var(--bl-fo
 .settings-row-icon { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--bl-border-radius-l); color: var(--badge-bekliyor-c); background: var(--accent-tint); }
 .settings-row-text { flex: 1 1 145px; min-width: 0; display: grid; gap: 2px; }
 .settings-row-text strong { font-size: var(--bl-font-size-m); font-weight: var(--bl-font-weight-semibold); }
-.settings-row-text > span, .settings-version { color: var(--c-mid); font-size: var(--bl-font-size-s); }.card-note, .restore-warning {
+.settings-row-text > span, .settings-version { color: var(--c-mid); font-size: var(--bl-font-size-s); }
+.card-note, .restore-warning {
   display: flex;
   align-items: flex-start;
   gap: 8px;

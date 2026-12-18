@@ -98,7 +98,8 @@ onMounted(async () => {
   gap: 8px 12px;
 }
 .report-toolbar { justify-content: space-between; margin-bottom: 16px; }
-.report-source { font-size: var(--bl-font-size-s); color: var(--c-mid); }.report-controls {
+.report-source { font-size: var(--bl-font-size-s); color: var(--c-mid); }
+.report-controls {
   display: flex;
   align-items: center;
   gap: 8px;
