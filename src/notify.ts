@@ -12,12 +12,14 @@ export type NoticeOptions = {
   action?: { label: string; onClick: () => void };
   /** Saniye. Verilmezse türe göre seçilir. */
   duration?: number;
+  /** Kendiliğinden kapanmaz; kullanıcı kapatana ya da eylemi seçene kadar durur. */
+  permanent?: boolean;
 };
 type Shown = { remove: () => Promise<boolean> };
 type Notifier = HTMLElement & {
   addNotification(props: {
     caption?: string; description: string; icon?: boolean | string; variant?: "info" | "success" | "warning" | "error";
-    primaryAction?: { label: string; onClick: (notification: Shown) => void }; duration?: number;
+    primaryAction?: { label: string; onClick: (notification: Shown) => void }; duration?: number; permanent?: boolean;
   }): Shown;
 };
 
@@ -38,7 +40,7 @@ export function notify(text: string, kind: NoticeKind = "info", options: NoticeO
   if (!notifier || !description) return () => {};
   const shown = notifier.addNotification({
     description, caption: options.caption, variant: variants[kind], icon: options.icon ?? true,
-    duration: options.duration ?? durations[kind],
+    duration: options.duration ?? durations[kind], permanent: options.permanent,
     primaryAction: options.action && {
       label: options.action.label,
       onClick: (notification) => { options.action?.onClick(); void notification.remove(); },

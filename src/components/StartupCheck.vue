@@ -1,98 +1,71 @@
 <script setup lang="ts">
 /**
- * Açılış bakım kontrolü — uygulama açılırken neyin bayat olduğunu söyler.
+ * Açılış bakım kontrolü — uygulama açılırken neyin bayat ya da bozuk olduğunu söyler.
  *
- * 🔴 **Her şey yolundaysa KENDİLİĞİNDEN KAPANIR.** Bunu bir "hoş geldiniz" ekranına
- * çevirmek, her açılışta kapatılacak bir engel eklemek olurdu; kullanıcı üçüncü açılışta
- * içeriğini okumadan kapatmayı öğrenir ve panel gerçekten bir şey söylediğinde de görmez.
- * Bir uyarı ancak **nadir** olduğunda uyarıdır.
+ * 🔴 **Sorun yoksa hiçbir şey göstermez.** Yolunda giden satırlar ekrana gelmez; yalnızca
+ * sorunlu olanların her biri bir Baklava bildirimi olur ve kullanıcı kapatana ya da
+ * düğmesine basana kadar durur. Her açılışta kapatılması gereken bir pencere, üçüncü
+ * açılışta okunmadan kapatılır; bir uyarı ancak **nadir** olduğunda uyarıdır.
  *
- * ⚠️ Sihirbaz (`SetupWizard`) açıkken hiç gösterilmiyor: taze kurulumda her şey zaten bayat
- * ve iki katman üst üste binerdi.
+ * ⚠️ Sihirbaz (`SetupWizard`) açıkken hiç denetlenmiyor: taze kurulumda her şey zaten bayat.
  *
- * ⚠️ Kurulum sırasında değil, **kurulmuş bir sistemin bakımı** için. Liste ve gerekçeler
- * `HealthPanel`de; burada yalnızca ne zaman görüneceği kararı var.
+ * ⚠️ Denetimler ve eylemler `HealthPanel`de; burada yalnızca sonucun nasıl gösterileceği var.
+ * Tam liste Ayarlar → Bakım'da duruyor.
  */
 import { ref } from "vue";
 import { useStore } from "../store";
+import { notify } from "../notify";
 import { teamReachable, teamUser } from "../teamConnection";
-import Icon from "./Icon.vue";
 import HealthPanel from "./HealthPanel.vue";
+import type { HealthCheck } from "../types";
 
 const store = useStore();
-const acik = ref(true);
-const temiz = ref(false);
+const panel = ref<InstanceType<typeof HealthPanel> | null>(null);
 
+/** Ekrandaki bildirimler: satır anahtarı → kapatma işlevi. */
+const shown = new Map<string, () => void>();
 /**
- * Sorun yoksa "tamam" anını gösterip kapanır.
- *
- * ⚠️ Süre 1,6 sn: kontroller ~0,7 sn sürüyor, yani panel toplam ~2,3 sn görünüyor. Daha
- * kısası göz kırpması gibi olur ve kullanıcı bir şeyin olup olmadığından emin olamaz;
- * daha uzunu her açılışta bekleyen bir engele dönüşür.
- *
- * ⚠️ Bu süre ekran görüntüsüyle **doğrulanamadı** — araç turu pencereden uzun. Doğrulanan
- * şey davranış: sorun varken panel kalıyor, temizken kapanıyor.
+ * Bu oturumda gösterilmiş sorunlar (anahtar + durum + ayrıntı). Denetim, bağlantı durumu
+ * değiştikçe yeniden koşar; kullanıcının kapattığı aynı uyarı tekrar tekrar açılmasın.
  */
-const KAPANMA_MS = 1600;
+const seen = new Set<string>();
 
-function bitti(sorunsuz: boolean) {
-  temiz.value = sorunsuz;
-  if (sorunsuz) setTimeout(() => (acik.value = false), KAPANMA_MS);
+function signature(check: HealthCheck) {
+  return `${check.key}|${check.state}|${check.detail}`;
+}
+
+async function run(check: HealthCheck) {
+  shown.delete(check.key);
+  await panel.value?.calistir(check);
+  // Ayarlar'a götüren eylem bir şeyi düzeltmez; "güncel" demek yanlış olur.
+  if (check.action === "open_settings") return;
+  if (!panel.value?.sorunlu.some((item) => item.key === check.key)) notify(`${check.label} güncel.`, "ok");
+}
+
+function show() {
+  const problems = panel.value?.sorunlu ?? [];
+  for (const [key, close] of shown) {
+    if (problems.some((check) => check.key === key && seen.has(signature(check)))) continue;
+    close();
+    shown.delete(key);
+  }
+  for (const check of problems) {
+    if (seen.has(signature(check))) continue;
+    seen.add(signature(check));
+    shown.get(check.key)?.();
+    // Bayat satırın ayrıntısı çoğu zaman yalnızca bir tarihtir; tek başına bir şey söylemez.
+    const text = /^\d/.test(check.detail) ? `Son güncelleme ${check.detail}. Yenilenmesi gerekiyor.` : check.detail;
+    shown.set(check.key, notify(text, check.state === "error" ? "error" : "warning", {
+      caption: check.label,
+      permanent: true,
+      action: check.action
+        ? { label: panel.value?.actionLabel(check.action) ?? "Aç", onClick: () => void run(check) }
+        : undefined,
+    }));
+  }
 }
 </script>
 
 <template>
-  <Transition name="hp-fade">
-    <div v-if="acik && !store.setupOpen && (!teamUser || teamReachable === true)" class="kutu">
-      <div class="bas">
-        <Icon :name="temiz ? 'badgeCheck' : 'refresh'" :size="15"
-              :style="{ color: temiz ? 'var(--green)' : 'var(--accent)' }" />
-        <span>{{ temiz ? "Her şey güncel" : "Bakım kontrolü" }}</span>
-        <bl-button variant="tertiary" kind="neutral" size="small" icon="close" title="Kapat" @bl-click="acik = false"></bl-button>
-      </div>
-      <HealthPanel compact @done="bitti" />
-    </div>
-  </Transition>
+  <HealthPanel v-if="!store.setupOpen && (!teamUser || teamReachable === true)" ref="panel" headless @done="show" />
 </template>
-
-<style scoped>
-/* Sağ üstte, içeriğin üstünde durmayan bir kart: engel değil bildirim.
-   Mevcut token'lar; yeni gölge/renk icat edilmiyor. */
-.kutu {
-  position: fixed;
-  top: 62px;
-  right: 20px;
-  width: 380px;
-  z-index: 60;
-  background: var(--c-card);
-  border: 1px solid var(--c-border);
-  border-radius: var(--bl-border-radius-l);
-  box-shadow: var(--heavy-shadow);
-  padding: 12px 16px;
-}
-.bas {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--bl-font-size-s);
-  font-weight: var(--bl-font-weight-semibold);
-  color: var(--c-mid);
-  margin-bottom: 12px;
-}
-.hp-fade-enter-active,
-.hp-fade-leave-active {
-  transition: opacity 0.28s cubic-bezier(0.32, 0.72, 0, 1),
-    transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
-}
-.hp-fade-enter-from,
-.hp-fade-leave-to {
-  opacity: 0;
-  transform: translateY(-6px);
-}
-@media (prefers-reduced-motion: reduce) {
-  .hp-fade-enter-active,
-  .hp-fade-leave-active {
-    transition: none;
-  }
-}
-</style>

@@ -26,7 +26,8 @@ import Icon from "./Icon.vue";
 import type { HealthCheck } from "../types";
 import type { SettingsTarget } from "../navigation";
 
-const props = defineProps<{ compact?: boolean; settingsNavigation?: boolean }>();
+/** `headless`: liste çizilmez; açılış denetimi sonuçları bildirim olarak kendisi gösterir. */
+const props = defineProps<{ compact?: boolean; settingsNavigation?: boolean; headless?: boolean }>();
 const emit = defineEmits<{
   done: [temiz: boolean];
   openSection: [target: SettingsTarget];
@@ -96,7 +97,7 @@ async function kontrolEt() {
   emit("done", hepsi.value.length === 5 && sorunlu.value.length === 0);
 }
 watch([teamUser, teamWorkspace, teamRestoring, teamReachable, teamAccessIssue], kontrolEt, { immediate: true });
-defineExpose({ kontrolEt });
+
 
 /**
  * Satırdaki eylemi çalıştırır.
@@ -149,10 +150,11 @@ function actionLabel(action: string) {
   if (inWorkspace.value && action === "sync_feed") return "Kataloğu yenile";
   return EYLEM_AD[action] || "Çalıştır";
 }
+defineExpose({ kontrolEt, calistir, actionLabel, sorunlu });
 </script>
 
 <template>
-  <div class="hp" :class="{ compact: props.compact }">
+  <div v-if="!props.headless" class="hp" :class="{ compact: props.compact }">
     <div v-if="checking" class="bar">
       <div class="dolgu" :style="{ width: ilerleme + '%' }"></div>
     </div>
