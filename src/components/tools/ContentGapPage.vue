@@ -277,10 +277,9 @@ const durumCipleri = computed(() => [
          diye sorabilmeli ve cevabı burada bulmalı. Kapalı başlıyor çünkü cevap değil,
          cevabın gerekçesi. -->
     <div v-if="nav.length" class="nav-bolum">
-      <button class="nav-bas" @click="navAcik = !navAcik">
-        <span>{{ nav.length }} arama bilerek listeye alınmadı</span>
-        <span class="ok">{{ navAcik ? "gizle" : "neden?" }}</span>
-      </button>
+      <bl-button class="nav-bas" variant="tertiary" kind="neutral" :icon="navAcik ? 'arrow_up' : 'arrow_down'" :aria-expanded="navAcik" @bl-click="navAcik = !navAcik">
+        {{ nav.length }} arama bilerek listeye alınmadı · {{ navAcik ? "gizle" : "neden?" }}
+      </bl-button>
       <div v-if="navAcik" class="nav-govde">
         <p class="note">
           Bunlar <b>navigasyonel</b> aramalar: arayan kişi doğrudan bir markanın kendi sitesine
@@ -309,18 +308,7 @@ const durumCipleri = computed(() => [
   border-top: 1px solid var(--c-border);
   padding-top: 12px;
 }
-.nav-bas {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: none;
-  border: 0;
-  padding: 4px 0;
-  cursor: pointer;
-  color: var(--c-faint);
-  font-size: 12px;
-}
+.nav-bas { --bl-button-display: block; --bl-button-justify: flex-start; }
 .ok {
   color: var(--accent);
 }

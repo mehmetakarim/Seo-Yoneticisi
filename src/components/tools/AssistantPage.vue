@@ -191,9 +191,9 @@ watch(
           </div>
         </div>
         <!-- Silme kullanıcı insiyatifinde; satırı açmasın diye tıklama durduruluyor. -->
-        <button class="h-del" title="Bu sohbeti sil" @click.stop="askDelete(s.id)">
-          <Icon name="x" :size="13" :stroke-width="2.2" />
-        </button>
+        <span class="h-del" @click.stop>
+          <bl-button variant="tertiary" kind="neutral" size="small" icon="close" title="Bu sohbeti sil" label="Bu sohbeti sil" @bl-click="askDelete(s.id)" />
+        </span>
       </div>
       <div class="h-foot">
         <a class="link danger" @click="confirmAll = true">Tüm geçmişi sil</a>
@@ -232,15 +232,7 @@ watch(
           kalır.
         </p>
         <div class="sugg">
-          <button
-            v-for="s in SUGGESTIONS"
-            :key="s"
-            class="s-item"
-            :disabled="!hasReport || store.chatBusy"
-            @click="send(s)"
-          >
-            {{ s }}
-          </button>
+          <bl-button v-for="s in SUGGESTIONS" :key="s" class="s-item" variant="secondary" kind="neutral" :disabled="!hasReport || store.chatBusy" @bl-click="send(s)">{{ s }}</bl-button>
         </div>
       </div>
 
@@ -266,30 +258,13 @@ watch(
     <div class="dock">
     <!-- Seçili kaynaklar: asistanın neyi gördüğü girişin hemen üstünde, gözden kaçmasın. -->
     <div v-if="chosen.length" class="src-chips">
-      <button
-        v-for="s in chosen"
-        :key="s.key"
-        class="chip on"
-        :title="`${s.label} — bağlamdan çıkar`"
-        @click="store.toggleSource(s.key)"
-      >
-        {{ s.label }}
-        <Icon name="x" :size="11" :stroke-width="2.4" />
-      </button>
+      <bl-tag v-for="s in chosen" :key="s.key" size="small" variant="removable" :value="s.key" :title="`${s.label} — bağlamdan çıkar`" @bl-tag-click="store.toggleSource(s.key)">{{ s.label }}</bl-tag>
     </div>
 
     <div class="composer">
       <!-- "+" — hangi ekranların verisiyle konuşulacağı buradan seçiliyor (Faz A). -->
       <div ref="menuWrap" class="src-wrap">
-        <button
-          class="plus"
-          :class="{ on: menuOpen }"
-          :disabled="!hasReport"
-          title="Veri kaynağı ekle"
-          @click="menuOpen = !menuOpen"
-        >
-          <Icon name="plus" :size="16" :stroke-width="2.2" />
-        </button>
+        <bl-button variant="secondary" kind="neutral" icon="plus" :class="{ on: menuOpen }" :disabled="!hasReport" title="Veri kaynağı ekle" @bl-click="menuOpen = !menuOpen"></bl-button>
         <div v-if="menuOpen" class="menu">
           <div class="m-head">Hangi verilerle konuşulsun?</div>
           <button
@@ -402,23 +377,7 @@ watch(
   font-size: 10.5px;
   color: var(--c-faint);
 }
-.h-del {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--c-faint);
-  cursor: pointer;
-}
-.h-del:hover {
-  background: var(--badge-eksik-bg);
-  color: var(--badge-eksik-c);
-}
+.h-del { flex: none; }
 .h-foot {
   padding: 8px 12px;
   border-top: 1px solid var(--c-border-soft);
@@ -462,26 +421,7 @@ watch(
   width: 100%;
   max-width: 480px;
 }
-.s-item {
-  padding: 9px 12px;
-  border: 1px solid var(--c-border);
-  border-radius: 9px;
-  background: var(--c-card);
-  color: var(--c-mid);
-  font-size: 12.5px;
-  text-align: left;
-  cursor: pointer;
-  font-family: inherit;
-  transition: border-color 0.14s cubic-bezier(0.32, 0.72, 0, 1);
-}
-.s-item:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--c-text);
-}
-.s-item:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
+.s-item { --bl-button-display: block; --bl-button-justify: flex-start; }
 
 .msg {
   display: flex;

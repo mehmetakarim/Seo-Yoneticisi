@@ -42,9 +42,7 @@ function ac(id: ContactId) {
       <b>{{ kisiler.length }} kişi bu ürünle ilgilendi</b>
     </div>
     <div class="pk-liste">
-      <button v-for="k in kisiler" :key="k.contact_id" class="pk-kisi" @click="ac(k.contact_id)">
-        {{ k.name }}
-      </button>
+      <bl-button v-for="k in kisiler" :key="k.contact_id" variant="tertiary" kind="neutral" size="small" @bl-click="ac(k.contact_id)">{{ k.name }}</bl-button>
     </div>
   </div>
 </template>

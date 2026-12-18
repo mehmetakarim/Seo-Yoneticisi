@@ -423,17 +423,7 @@ defineExpose({ productShareTarget, sendProductToConversation });
       @keydown.esc.prevent.stop="onPanelEscape"
     >
       <header class="panel-header">
-        <button
-          v-if="selectedMember"
-          ref="backButton"
-          type="button"
-          class="icon-action back-action"
-          aria-label="Ekip üyelerine dön"
-          title="Ekip üyelerine dön"
-          @click="openMembers"
-        >
-          <Icon name="arrowRight" :size="16" aria-hidden="true" />
-        </button>
+        <bl-button v-if="selectedMember" ref="backButton" variant="tertiary" kind="neutral" icon="arrow_left" label="Ekip üyelerine dön" title="Ekip üyelerine dön" @bl-click="openMembers"></bl-button>
         <TeamAvatar v-if="selectedMember" class="avatar" :name="selectedMember.name" :source="teamAvatarSources.get(selectedMember.id)" />
         <span v-else class="icon-badge" aria-hidden="true"><Icon name="users" :size="17" /></span>
         <div class="header-copy">
@@ -450,19 +440,8 @@ defineExpose({ productShareTarget, sendProductToConversation });
           <span v-else-if="members.length" class="member-status">{{ members.length }} ekip üyesi</span>
         </div>
         <div class="panel-actions">
-          <button
-            type="button"
-            class="icon-action pin-action"
-            aria-label="Ekip panelini sabitle"
-            :aria-pressed="Boolean(pinned)"
-            :title="pinLabel"
-            @click="emit('update:pinned', !pinned)"
-          >
-            <Icon name="pin" :size="15" aria-hidden="true" />
-          </button>
-          <button ref="closeButton" type="button" class="icon-action" aria-label="Ekip panelini kapat" title="Ekip panelini kapat" @click="close">
-            <Icon name="x" :size="17" aria-hidden="true" />
-          </button>
+          <bl-button :variant="pinned ? 'secondary' : 'tertiary'" kind="neutral" icon="pushpin" label="Ekip panelini sabitle" :aria-pressed="Boolean(pinned)" :title="pinLabel" @bl-click="emit('update:pinned', !pinned)"></bl-button>
+          <bl-button ref="closeButton" variant="tertiary" kind="neutral" icon="close" label="Ekip panelini kapat" title="Ekip panelini kapat" @bl-click="close"></bl-button>
         </div>
       </header>
 
@@ -629,46 +608,20 @@ defineExpose({ productShareTarget, sendProductToConversation });
                 <li v-for="file in outgoingFiles" :key="file.id">
                   <Icon :name="file.mime === 'application/pdf' ? 'fileText' : 'image'" :size="14" aria-hidden="true" />
                   <span :title="file.name">{{ file.name }}</span>
-                  <button
-                    type="button"
-                    class="icon-action"
-                    :aria-label="`${file.name} ekini kaldır`"
-                    :disabled="sending || preparingFiles"
-                    @click="removeAttachment(file.id)"
-                  ><Icon name="x" :size="13" aria-hidden="true" /></button>
+                  <bl-button variant="tertiary" kind="neutral" icon="close" :label="`${file.name} ekini kaldır`" :disabled="sending || preparingFiles" @bl-click="removeAttachment(file.id)"></bl-button>
                 </li>
               </ul>
               <div class="composer-footer">
                 <div class="composer-tools">
                   <input ref="fileInput" type="file" :accept="chatAttachmentAccept" multiple hidden @change="addAttachments" />
-                  <button
-                    type="button"
-                    class="icon-action"
-                    aria-label="PDF veya görsel ekle"
-                    data-tip="PDF veya görsel ekle"
-                    :disabled="sending || preparingFiles || outgoingFiles.length >= maxChatAttachments"
-                    @click="fileInput?.click()"
-                  >
-                    <Icon :name="preparingFiles ? 'loader' : 'paperclip'" :size="17" :class="{ spin: preparingFiles }" aria-hidden="true" />
-                  </button>
+                  <bl-button variant="tertiary" kind="neutral" icon="attach" label="PDF veya görsel ekle" data-tip="PDF veya görsel ekle" :disabled="sending || preparingFiles || outgoingFiles.length >= maxChatAttachments" @bl-click="fileInput?.click()" :loading="preparingFiles"></bl-button>
                   <div ref="emojiTool" class="emoji-tool">
-                    <button
-                      ref="emojiButton"
-                      type="button"
-                      class="icon-action"
-                      aria-label="Emoji ekle"
-                      :data-tip="emojiOpen ? undefined : 'Emoji ekle'"
-                      :aria-expanded="emojiOpen"
-                      @click="toggleEmoji"
-                    ><Icon name="smile" :size="17" aria-hidden="true" /></button>
+                    <bl-button ref="emojiButton" variant="tertiary" kind="neutral" icon="happy" label="Emoji ekle" :data-tip="emojiOpen ? undefined : 'Emoji ekle'" :aria-expanded="emojiOpen" @bl-click="toggleEmoji"></bl-button>
                     <TeamChatEmojiPicker v-if="emojiOpen" @choose="insertEmoji" />
                   </div>
                 </div>
                 <span :id="`${composerId}-length`" class="message-length" :class="{ 'over-limit': draftLength > maxLength }">{{ draftLength }} / {{ maxLength }}</span>
-                <button type="submit" class="send-action" :disabled="!canSend">
-                  <Icon :name="sending ? 'loader' : 'arrowRight'" :size="15" :class="{ spin: sending }" aria-hidden="true" />
-                  {{ sending ? "Gönderiliyor…" : "Gönder" }}
-                </button>
+                <bl-button icon="send" type="submit" :disabled="!canSend" :loading="sending">{{ sending ? "Gönderiliyor…" : "Gönder" }}</bl-button>
               </div>
             </form>
           </div>

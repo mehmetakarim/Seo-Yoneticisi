@@ -53,49 +53,37 @@ const connection = computed(() => {
   <aside class="sidebar">
     <nav class="nav om-scroll" aria-label="Ana menü">
       <div v-for="(g, index) in groups" :key="g.group ?? ''" class="nav-group">
-        <button
+        <bl-button
           v-if="g.group"
-          type="button"
           class="nav-cap"
+          variant="tertiary"
+          kind="neutral"
+          size="small"
+          :icon="openGroup === g.group ? 'arrow_down' : 'arrow_right'"
           :aria-expanded="openGroup === g.group"
           :aria-controls="'nav-group-' + index"
-          @click="openGroup = openGroup === g.group ? null : g.group"
-        >
-          {{ g.group }}
-          <span class="nav-chevron" aria-hidden="true"></span>
-        </button>
+          @bl-click="openGroup = openGroup === g.group ? null : g.group"
+        >{{ g.group }}</bl-button>
         <div v-show="!g.group || openGroup === g.group" :id="'nav-group-' + index">
-          <button
+          <bl-button
             v-for="item in g.items"
             :key="item.key"
-            type="button"
             class="nav-item"
             :class="{ active: store.page === item.key }"
+            variant="tertiary"
+            :kind="store.page === item.key ? 'default' : 'neutral'"
             :aria-current="store.page === item.key ? 'page' : undefined"
             :data-nav="item.key"
-            @click="store.page = item.key"
+            @bl-click="store.page = item.key"
           >
-            <Icon :name="item.icon" :size="16" :stroke-width="1.9" />
-            <span>{{ item.label }}</span>
-          </button>
+            <Icon slot="icon" :name="item.icon" :size="16" />{{ item.label }}
+          </bl-button>
         </div>
       </div>
     </nav>
 
-    <div class="theme-switch">
-      <button
-        :class="{ on: store.theme === 'light' }"
-        @click="store.setTheme('light')"
-      >
-        <Icon name="sun" :size="14" /> Açık
-      </button>
-      <button
-        :class="{ on: store.theme === 'dark' }"
-        @click="store.setTheme('dark')"
-      >
-        <Icon name="moon" :size="14" /> Koyu
-      </button>
-    </div>
+    <bl-switch class="theme-switch" :checked="store.theme === 'dark'"
+      @bl-switch-toggle="store.setTheme($event.detail ? 'dark' : 'light')">Koyu tema</bl-switch>
 
     <div class="sync-status" :data-tone="connection.tone">
       <span class="dot" aria-hidden="true"></span>
@@ -129,95 +117,16 @@ const connection = computed(() => {
 .nav-group + .nav-group {
   margin-top: 6px;
 }
-/* Grup başlığı: küçük, soluk, harf aralığı açık — okunmak için değil, ayırmak için. */
-.nav-cap {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 9px 10px;
-  font-size: 10.5px;
-  font-weight: 640;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--c-mid);
-}
+/* Gezinme: Baklava bl-button (tertiary). Satır boyunca uzanır ve sola yaslanır. */
 .nav-cap, .nav-item {
-  width: 100%;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
+  --bl-button-display: block;
+  --bl-button-justify: flex-start;
+  border-radius: var(--bl-border-radius-m);
 }
-.nav-cap:hover {
-  background: var(--c-hover);
-}
-.nav-chevron {
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  transform: rotate(-45deg);
-}
-.nav-cap[aria-expanded="true"] .nav-chevron {
-  transform: rotate(45deg);
-}
-.nav-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 10px;
-  border-radius: 8px;
-  color: var(--c-mid);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.nav-item + .nav-item {
-  margin-top: 2px;
-}
-.nav-item:hover {
-  background: var(--c-hover);
-}
-.nav-item.active {
-  background: var(--accent-tint);
-  color: var(--accent);
-  font-weight: 590;
-}
-.nav-item.active:hover {
-  background: var(--accent-tint);
-}
-.theme-switch {
-  margin-top: 14px;
-  display: flex;
-  padding: 3px;
-  background: var(--c-chip);
-  border-radius: 9px;
-  gap: 2px;
-}
-.theme-switch button {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 30px;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--c-soft);
-  font-size: 12px;
-  font-weight: 560;
-  cursor: pointer;
-}
-.theme-switch button.on {
-  background: var(--c-card);
-  color: var(--accent);
-}
-:root[data-theme="dark"] .theme-switch button.on {
-  background: #3a3a3c;
-  color: #fff;
-}
+.nav-cap { text-transform: uppercase; letter-spacing: 0.04em; }
+.nav-item + .nav-item { margin-top: var(--bl-size-4xs); }
+.nav-item.active { background: var(--bl-color-primary-contrast); }
+.theme-switch { margin-top: var(--bl-size-m); padding: 0 var(--bl-size-2xs); font: var(--bl-font-body-text-3); color: var(--bl-color-neutral-dark); }
 .sync-status {
   margin-top: auto;
   padding: 12px 10px 4px;

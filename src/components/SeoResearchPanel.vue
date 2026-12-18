@@ -192,15 +192,7 @@ watch(
                 <span class="count">{{ trends.length }}</span>
               </div>
               <div class="trend-chips">
-                <button
-                  v-for="(t, i) in trends"
-                  :key="'t' + i"
-                  class="trend-chip"
-                  :title="'Hedef yap: ' + t.term"
-                  @click="pick(t.term)"
-                >
-                  {{ t.term }}
-                </button>
+                <bl-button v-for="(t, i) in trends" :key="'t' + i" variant="secondary" kind="neutral" size="small" :title="'Hedef yap: ' + t.term" @bl-click="pick(t.term)">{{ t.term }}</bl-button>
               </div>
             </template>
 

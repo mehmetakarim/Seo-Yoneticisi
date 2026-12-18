@@ -55,8 +55,8 @@ async function run(mode: Scenario, write = false) {
     <p>Canlı aktarımdan önce müşteri, teklif ve teklif kalemlerinin nasıl taşınacağını ve rapor toplamlarının tutup tutmadığını kontrol edin.</p>
     <p>Kasım 2026 · USD · %20 örnek KDV. Yalnızca sentetik kayıtlar kullanılır.</p>
     <nav aria-label="Aktarım örnekleri">
-      <button :disabled="busy" :aria-pressed="!!report && scenario === 'initial'" @click="run('initial')">İlk aktarımı önizle</button>
-      <button :disabled="busy || !report?.revision" :aria-pressed="!!report && scenario === 'delta'" @click="run('delta')">Son farkı önizle</button>
+      <bl-button :variant="!!report && scenario === 'initial' ? 'primary' : 'secondary'" kind="neutral" :disabled="busy" @bl-click="run('initial')">İlk aktarımı önizle</bl-button>
+      <bl-button :variant="!!report && scenario === 'delta' ? 'primary' : 'secondary'" kind="neutral" :disabled="busy || !report?.revision" @bl-click="run('delta')">Son farkı önizle</bl-button>
       <bl-button :disabled="busy || !report" @bl-click="run(scenario, true)">Test veritabanına uygula</bl-button>
     </nav>
     <p v-if="error" role="alert">{{ error }}</p>
