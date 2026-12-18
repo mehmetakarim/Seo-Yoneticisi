@@ -13,6 +13,16 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.23.0
+
+- **Yeni görünüm.** Uygulama Trendyol'un açık kaynak tasarım sistemi Baklava ile yenilendi: düğmeler, alanlar, seçim kutuları, pencereler ve ipuçları tek bir düzende.
+- **Tüm tablolar aynı.** Tablolar 15 satırla açılır, sayfalanır ve sütun başlığına tıklayarak sıralanır. Tablo içinde ikinci kaydırma çubuğu çıkmaz.
+- **Sade listeler.** Ürünler, Kategoriler, Markalar, İçerikler, Teklifler ve Kişiler listelerinde arama, filtre ve sayfalama aynı biçimde çalışır.
+- **Kişi kartı ve teklif detayı yeniden düzenlendi.** Alanlar bölümlere ayrıldı; katalogdan ürün ve müşteri arama listeleri tasarımla uyumlu.
+- **Sessiz eşitleme.** Ekranı titreten eşitleme uyarıları kalktı. Durum sol alttaki bağlantı bilgisinde görünür, eşitleme dakikada bir yapılır.
+- **Koyu tema yenilendi.** Lacivert tonlar yerine sıcak, nötr koyu renkler.
+- Teklif silme penceresinin yanıt vermediği durum düzeltildi.
+
 ## v0.22.13
 
 - Daha önce açılmış sohbetleri, kayıtlı silinen teklifleri ve SEO içe aktarma incelemelerini çevrimdışıyken görüntüleyebilirsiniz.
