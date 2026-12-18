@@ -66,7 +66,7 @@ Teklif durumu için bağlantı ve eşitlenmiş bir taslak gerekir. Merkezi tekli
 
 ## KOBİ Destek satış alanı
 
-`20261211003300_team_sales_details.sql` kişi profili, teklif kaynağı/segmenti ve özgün kayıt anlık görüntüleri için taslak migration’dır. Geçmiş fiyat, adet, kârlılık ve tarih bilgileri düzenlenebilir alanlardan ayrı saklanır. Maliyet, KDV, para birimi veya kapanış tarihi kaynakta belirsizse aktarım bunları tahmin etmez. Aktarım ve mutabakat ayrı iş kapsamındadır.
+`20261211003300_team_sales_details.sql` kişi profili, teklif kaynağı/segmenti ve özgün kayıt anlık görüntüleri için migration’dır; pilot projede 18 Aralık 2026’da kuruldu. Teklifteki ödeme türü (`sales_context.payment`) ve cari karttaki ödeme tercihi (`sales_profile.payment_preference`) de bu sütunlarda saklanır; sütunlar yoksa uygulama bu alanları gizler. Geçmiş fiyat, adet, kârlılık ve tarih bilgileri düzenlenebilir alanlardan ayrı saklanır. Maliyet, KDV, para birimi veya kapanış tarihi kaynakta belirsizse aktarım bunları tahmin etmez. Aktarım ve mutabakat ayrı iş kapsamındadır.
 
 Satış için ayrı bir çalışma alanı kullanılır. Müşteri ve teklif için okuma yetkisi bulunan üyeler `viewer`, iki modülde bütün işlem izinleri bulunan üyeler değerlendirme sonrası `editor` olabilir. Çalışma alanı sahipliği ayrıca atanır. Karma yetkiler incelenir. Sadece dashboard okuyan kullanıcı satış alanına üye edilmez. Mevcut rol politikaları yeni çalışma alanında geçerlidir. `tests/team_sales_details.sql` alanların eşitlenmesini, eski istemciyle korunmasını ve çalışma alanları arasındaki RLS/RPC sınırını sentetik kayıtlarla sınar.
 

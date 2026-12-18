@@ -1,7 +1,7 @@
 import { shallowReactive } from "vue";
 import { defineStore } from "pinia";
 import { api } from "./api";
-import { flushTeamContacts, teamContacts, teamContactProgress, teamContactSource } from "./teamContacts";
+import { canEditNewSalesProfile, flushTeamContacts, teamContacts, teamContactProgress, teamContactSource } from "./teamContacts";
 import { teamAccessIssue, teamProject, teamReachable, teamRestoring, teamSession, teamUser, teamWorkspace } from "./teamConnection";
 import { getTeamProduct, listTeamProducts, prepareTeamCatalogLine, publishLatestTeamCatalog, readOnlineTeamCatalogRevision,
   teamCatalogScope } from "./teamCatalog";
@@ -2163,7 +2163,11 @@ export const useStore = defineStore("app", {
           const id = crypto.randomUUID();
           const source = quoteSource();
           const request = ++quoteRequest;
+          // Ek bilgiler (kaynak, segment, ödeme türü) yalnızca sunucuda sütunu varsa açılır; yeni taslak
+          // bu alan olmadan doğarsa düzenleyici, teklif yeniden açılana kadar onları gizler.
+          const salesDetails = await canEditNewSalesProfile().catch(() => false);
           const draft = await teamQuotes.save({
+            ...(salesDetails ? { sales_context: {} } : {}),
             id, no: `T-${now.getFullYear()}-${id.replace(/-/g, "").slice(0, 12).toUpperCase()}`,
             contact_id: null, contact_name: "", currency, status: "draft", status_label: "Taslak",
             fx_rate: null, fx_date: null, valid_until: valid.toISOString().slice(0, 10), note: "",
