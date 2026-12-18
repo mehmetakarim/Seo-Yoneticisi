@@ -12,14 +12,15 @@ import {
 import Icon from "./Icon.vue";
 import SeoCard from "./SeoCard.vue";
 import TeamAvatar from "./TeamAvatar.vue";
+import TeamMembersCard from "./TeamMembersCard.vue";
+import TeamPasswordDialog from "./TeamPasswordDialog.vue";
+import { memberRoleLabels, mustChangePassword } from "../teamMembers";
 
 type Role = "owner" | "editor" | "viewer";
 type Workspace = { id: string; name: string; role: Role };
-const roleLabels: Record<Role, string> = {
-  owner: "Çalışma alanı sahibi",
-  editor: "Düzenleyici",
-  viewer: "Görüntüleyici",
-};
+const roleLabels = memberRoleLabels;
+const passwordOpen = ref(false);
+const passwordNotice = ref("");
 
 const workspaces = ref<Workspace[]>([]);
 const workspace = computed(() => workspaces.value.find((space) => space.id === teamWorkspace.value));
@@ -175,6 +176,11 @@ watch([teamClient, activeUser, teamProject, teamReachable, teamAccessIssue, retr
             </div>
           </div>
         </div>
+        <bl-alert v-if="mustChangePassword" variant="warning" icon caption="Parolanızı değiştirin">
+          Hesabınız yönetici tarafından geçici parolayla açıldı. Kendi parolanızı belirleyin.
+          <bl-button slot="action" size="small" @bl-click="passwordOpen = true">Parolayı değiştir</bl-button>
+        </bl-alert>
+        <p v-if="passwordNotice" role="status" class="account-note"><Icon name="check" :size="14" aria-hidden="true" /> {{ passwordNotice }}</p>
         <p v-if="avatarError" role="alert" class="account-note account-error"><Icon name="alert" :size="14" aria-hidden="true" /> {{ avatarError }}</p>
         <p v-if="avatarNotice" role="status" class="account-note"><Icon name="check" :size="14" aria-hidden="true" /> {{ avatarNotice }}</p>
         <dl v-if="teamSession?.user.email || workspace" class="account-details">
@@ -211,17 +217,21 @@ watch([teamClient, activeUser, teamProject, teamReachable, teamAccessIssue, retr
         </p>
 
         <template #actions>
+          <bl-button variant="secondary" kind="neutral" icon="lock" :disabled="offline || teamSigningOut" @bl-click="passwordNotice = ''; passwordOpen = true">Parolayı değiştir</bl-button>
           <bl-button v-if="error" variant="secondary" kind="neutral" icon="change" :disabled="loading || teamSigningOut" @bl-click="retry++">Tekrar dene</bl-button>
           <bl-button variant="secondary" kind="neutral" :disabled="teamSigningOut" @bl-click="disconnectTeam()">{{ teamSigningOut ? "Oturum kapatılıyor…" : "Oturumu kapat" }}</bl-button>
         </template>
       </SeoCard>
+      <TeamMembersCard v-if="workspace" :role="workspace.role" @role-changed="retry++" />
     </div>
+    <TeamPasswordDialog :open="passwordOpen" :required="mustChangePassword" @close="passwordOpen = false"
+      @changed="passwordOpen = false; passwordNotice = 'Parolanız değiştirildi.'" />
   </section>
 </template>
 
 <style scoped>
 .team-page { flex: 1; min-height: 0; overflow: auto; }
-.team-content { max-width: 676px; margin: 0 auto; padding: 8px 24px 40px; }
+.team-content { display: grid; gap: var(--bl-size-m); max-width: 900px; margin: 0 auto; padding: 8px 24px 40px; }
 .profile-row { display: flex; align-items: flex-start; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--c-border-soft); }
 .profile-avatar { --team-avatar-size: 54px; --team-avatar-radius: 13px; --team-avatar-font: 17px; }
 .profile-controls { display: grid; min-width: 0; gap: 4px; align-content: start; }

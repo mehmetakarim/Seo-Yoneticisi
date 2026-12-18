@@ -16,6 +16,20 @@ Sürüm geçmişi çalışma alanının üyelerine salt okunur açılır. Daha �
 
 İki SQLite veritabanını **Ayarlar → Yedekleme → Supabase’e Aktar** üzerinden iki ayrı kaynak adıyla aktarabilirsiniz. Önizleme kayıt sayılarını ve olası eşleşmeleri gösterir. Müşteri eşleşmeleri ayrı kayıt olarak korunur. Çakışan teklif numarasına ek gelir. Aktarım tek işlemde yürütülür ve aynı yedek tekrar kayıt eklemez. Var olan kaynak adı farklı içerik için yeniden kullanılamaz. Bu akış müşteri ve teklif tablolarıyla sınırlıdır.
 
+## Ekip yönetimi
+
+Sistem → Ekip ekranındaki **Ekip üyeleri** kartı çalışma alanının üyelerini ve yetkilerini listeler. Ekranda **Yönetici** olarak gösterilen rol `owner` rolüdür; **Düzenleyici** `editor`, **Görüntüleyici** `viewer`. Bütün üyeler ad ve yetkileri görür; e-posta ve son giriş zamanı yalnızca yöneticiye gösterilir.
+
+Yönetici **Üye ekle** ile ad, e-posta, yetki ve geçici parola girer. Hesap yoksa `team-members` Edge işlevi hesabı geçici parolayla açar ve ekibe ekler; kişi ilk girişte parolasını değiştirmeye yönlendirilir. Bu e-postayla zaten bir hesap varsa parolasına dokunulmaz, yalnızca ekibe eklenir. Üyelik yazılamazsa yeni açılan hesap silinir. Yönetici yetkileri değiştirebilir ve üyeyi ekipten çıkarabilir; çalışma alanında en az bir yönetici kalmalıdır. Ekipten çıkarılan hesabın geçmiş mesajları ve kayıtları korunur, erişimi kalkar.
+
+Kurulum:
+
+1. `migrations/20261218003500_team_member_admin.sql` dosyasını SQL Editor'da uygulayın.
+2. `functions/team-members` işlevini yayımlayın (`supabase functions deploy team-members`). İşlev çağıranın oturumunu ve yöneticiliğini kendisi doğrular; proje sunucu anahtarını Supabase'in sağladığı ortam değişkenlerinden okur, ayrıca sır tanımlamak gerekmez.
+3. Parola değiştirme Supabase Auth'un kendi işleviyle yapılır; uygulama mevcut parolayı da gönderir, Supabase bunu yalnızca projede mevcut parola zorunluluğu açıksa denetler. Auth ayarlarındaki **Secure password change** açıksa yakın zamanda giriş yapmamış kullanıcıdan e-postayla yeniden doğrulama istenir; uygulama bu adımı desteklemez ve kullanıcıya yöneticisine başvurmasını söyler.
+
+`tests/teamMemberAdmin.test.mjs` (PGlite ile) listeleme görünürlüğünü, yetki değişikliğini, son yönetici korumasını ve üyelikten çıkarmayı; `functions/team-members/handler.test.ts` hesap açma, var olan hesabı ekleme, yetkisiz istek ve geri alma akışlarını sınar.
+
 ## Ekip paneli ve birebir mesajlaşma
 
 `20261124002500_team_direct_messages.sql`, çalışma alanı üye listesini, özel Presence kanallarını ve kalıcı mesaj kaydını kurar. Çalışma alanı üyeleri sadece kendi Presence durumlarını yayımlayabilir. Mesaj tablosunun okuma kuralı her satırı ilgili çalışma alanının güncel üyesi olan gönderen ve alıcıya açar. Gönderim işlevi göndereni oturumdan alır ve aynı işlem kimliğiyle gelen tekrarları tek mesaj olarak kaydeder.

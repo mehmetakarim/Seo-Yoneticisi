@@ -40,6 +40,8 @@ import SetupWizard from "./components/SetupWizard.vue";
 import StartupCheck from "./components/StartupCheck.vue";
 import TeamSignIn from "./components/TeamSignIn.vue";
 import TeamChatPanel from "./components/TeamChatPanel.vue";
+import TeamPasswordDialog from "./components/TeamPasswordDialog.vue";
+import { mustChangePassword } from "./teamMembers";
 import { teamChatProductShareKey } from "./teamChatProductShare";
 import TeamChatPlayer from "./components/TeamChatPlayer.vue";
 import type { YouTubeVideo } from "./teamChatLinks";
@@ -52,6 +54,16 @@ const startupReady = ref(false);
 const workspaceOpen = computed(() => startupReady.value && !!teamUser.value && !!teamWorkspace.value && !teamAccessIssue.value);
 watch(workspaceOpen, (open) => { if (open) void store.init(); });
 const teamPanelOpen = ref(false);
+// Yöneticinin geçici parolayla açtığı hesap: oturum başına bir kez parola değişikliği önerilir.
+const passwordPrompt = ref(false);
+const passwordPrompted = new Set<string>();
+watch([mustChangePassword, workspaceOpen, teamUser], ([required, open, user]) => {
+  if (!required) passwordPrompt.value = false;
+  else if (open && user && !passwordPrompted.has(user)) {
+    passwordPrompted.add(user);
+    passwordPrompt.value = true;
+  }
+}, { immediate: true });
 const teamChatPanel = ref<InstanceType<typeof TeamChatPanel> | null>(null);
 provide(teamChatProductShareKey, {
   recipient: computed(() => teamPanelOpen.value ? teamChatPanel.value?.productShareTarget ?? null : null),
@@ -518,6 +530,7 @@ onUnmounted(() => {
       </header>
 
       <UpdateModal />
+      <TeamPasswordDialog :open="passwordPrompt" required @close="passwordPrompt = false" @changed="passwordPrompt = false" />
       <SetupWizard />
       <StartupCheck />
       <FocusSummaryModal />
