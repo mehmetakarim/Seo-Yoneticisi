@@ -13,6 +13,12 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.23.4
+
+- **IdeaSoft için artık token girilmiyor.** Ayarlar'daki Access Token alanı kaldırıldı; mağaza bağlantısı yöneticinin bir kez verdiği yetkiyle çalışır ve kendiliğinden yenilenir.
+- **EOL toplu eşleştirme ortak bağlantıyı kullanır.** Katalog artık cihazdaki token'a ihtiyaç duymadan okunur.
+- Bağlantı reddedilirse uygulama yöneticinin yeniden yetki vermesi gerektiğini söyler.
+
 ## v0.23.3
 
 - **IdeaSoft token'ı artık kendiliğinden yenilenebilir.** Yönetici Ayarlar → Mağaza → IdeaSoft altındaki Otomatik token yenileme bölümünden bir kez yetki verir; ortak bağlantının token'ını her gün elle girmek gerekmez.
