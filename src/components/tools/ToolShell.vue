@@ -98,19 +98,7 @@ onMounted(async () => {
   gap: 7px 12px;
 }
 .report-toolbar { justify-content: space-between; margin-bottom: 14px; }
-.report-source { font-size: 12px; color: var(--c-mid); }
-.report-back {
-  min-height: 35px;
-  border-radius: 8px;
-  border: 1px solid var(--c-border);
-  background: var(--c-input);
-  color: var(--c-text);
-  font-size: 12.5px;
-}
-.report-back { display: inline-flex; align-items: center; gap: 6px; padding-inline: 9px; cursor: pointer; }
-.report-back:hover { background: var(--c-hover); }
-.report-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.report-controls {
+.report-source { font-size: 12px; color: var(--c-mid); }.report-controls {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -137,7 +125,7 @@ onMounted(async () => {
   color: var(--warn-text);
   background: var(--warn-bg);
   border: 1px solid var(--warn-border);
-  border-radius: 9px;
+  border-radius: var(--bl-border-radius-l);
 }
 .clean {
   display: flex;
@@ -147,7 +135,7 @@ onMounted(async () => {
   font-size: 12.5px;
   color: var(--c-mid);
   background: var(--ok-soft-bg);
-  border-radius: 11px;
+  border-radius: var(--bl-border-radius-l);
 }
 /* "Analiz hiç çalışmadı" hâli: yeşil kutu değil, sakin bir boş ekran. */
 .clean.big {

@@ -338,7 +338,7 @@ const referenceLabel = (kind: string, reference: string) =>
   margin: 0 0 14px;
   padding: 10px 14px;
   border: 1px solid var(--c-border);
-  border-radius: 10px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
   color: var(--c-mid);
   font-size: 13px;
@@ -370,7 +370,7 @@ const referenceLabel = (kind: string, reference: string) =>
   padding: 14px 18px;
   margin-bottom: 14px;
   border: 1px solid var(--c-border-soft);
-  border-radius: 12px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
 }
 .s-main {
@@ -417,14 +417,14 @@ const referenceLabel = (kind: string, reference: string) =>
   display: block;
   width: 132px;
   height: 6px;
-  border-radius: 4px;
+  border-radius: var(--bl-border-radius-s);
   background: var(--c-chip);
   overflow: hidden;
 }
 .p-fill {
   display: block;
   height: 100%;
-  border-radius: 4px;
+  border-radius: var(--bl-border-radius-s);
   background: var(--badge-uygun-c);
   transition: width 0.16s cubic-bezier(0.32, 0.72, 0, 1);
 }
@@ -442,7 +442,7 @@ const referenceLabel = (kind: string, reference: string) =>
 /* ---- kuyruk: tek yüzey, kart çerçevesi yok ---- */
 .list {
   border: 1px solid var(--c-border-soft);
-  border-radius: 12px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
   overflow: hidden;
 }
@@ -472,7 +472,7 @@ const referenceLabel = (kind: string, reference: string) =>
 .badge {
   flex: none;
   padding: 2px 8px;
-  border-radius: 20px;
+  border-radius: var(--bl-border-radius-pill);
   font-size: 10.5px;
   font-weight: 620;
   white-space: nowrap;
@@ -526,7 +526,7 @@ const referenceLabel = (kind: string, reference: string) =>
   height: 30px;
   padding: 0 12px;
   border: 1px solid var(--c-border);
-  border-radius: 8px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
   color: var(--c-mid);
   font-size: 12.5px;
@@ -594,14 +594,14 @@ const referenceLabel = (kind: string, reference: string) =>
   display: block;
   width: 72px;
   height: 4px;
-  border-radius: 3px;
+  border-radius: var(--bl-border-radius-xs);
   background: var(--c-chip);
   overflow: hidden;
 }
 .sc-fill {
   display: block;
   height: 100%;
-  border-radius: 3px;
+  border-radius: var(--bl-border-radius-xs);
 }
 .f-eksik { background: var(--badge-eksik-c); }
 .f-uygun { background: var(--badge-uygun-c); }
@@ -631,7 +631,7 @@ const referenceLabel = (kind: string, reference: string) =>
   gap: 8px;
   margin-top: 14px;
   padding: 10px 13px;
-  border-radius: 9px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
   border: 1px solid var(--c-border-soft);
   font-size: 11.5px;
@@ -685,7 +685,7 @@ const referenceLabel = (kind: string, reference: string) =>
 .tbl {
   margin-bottom: 12px;
   border: 1px solid var(--c-border-soft);
-  border-radius: 9px;
+  border-radius: var(--bl-border-radius-l);
   overflow: hidden;
 }
 .t-row {

@@ -308,11 +308,7 @@ const durumCipleri = computed(() => [
   border-top: 1px solid var(--c-border);
   padding-top: 12px;
 }
-.nav-bas { --bl-button-display: block; --bl-button-justify: flex-start; }
-.ok {
-  color: var(--accent);
-}
-.nav-govde {
+.nav-bas { --bl-button-display: block; --bl-button-justify: flex-start; }.nav-govde {
   margin-top: 8px;
 }
 .nav-sat {

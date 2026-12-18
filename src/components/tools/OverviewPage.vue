@@ -189,7 +189,7 @@ function openGscSettings() {
 .analysis-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-top: 9px; font-size: 12px; color: var(--c-mid); }
 .analysis-meta span { display: inline-flex; align-items: center; gap: 5px; }
 .seo-overview button:focus-visible { outline: 2px solid var(--badge-bekliyor-c); outline-offset: 2px; }
-.overview-card { min-width: 0; border: 1px solid var(--c-border); border-radius: 12px; background: var(--c-card); }
+.overview-card { min-width: 0; border: 1px solid var(--c-border); border-radius: var(--bl-border-radius-l); background: var(--c-card); }
 .overview-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 13px 16px; border-bottom: 1px solid var(--c-border-soft); }
 .overview-card-head h3 { margin: 0; font-size: 14px; font-weight: 650; }
 .overview-card-head > span { font-size: 12px; color: var(--c-mid); }
@@ -201,7 +201,7 @@ function openGscSettings() {
 .overview-metric > strong { font-size: clamp(18px, 2.2cqi, 28px); line-height: 1.22; letter-spacing: -0.022em; overflow-wrap: anywhere; }
 .overview-metric strong small { font-size: 13px; color: var(--c-mid); font-weight: 540; }
 .overview-metric:only-child { grid-column: 1 / -1; }
-.coverage-bar { width: 100%; max-width: 164px; height: 4px; border-radius: 4px; background: var(--c-track); overflow: hidden; }
+.coverage-bar { width: 100%; max-width: 164px; height: 4px; border-radius: var(--bl-border-radius-s); background: var(--c-track); overflow: hidden; }
 .coverage-bar > div { height: 100%; background: var(--accent); }
 .metric-detail, .performance-note { margin: 0; font-size: 12px; line-height: 1.45; color: var(--c-mid); }
 .performance-note { padding: 8px 16px 9px; border-top: 1px solid var(--c-border-soft); }
@@ -213,7 +213,7 @@ function openGscSettings() {
 }
 .report-line:last-child { border-radius: 0 0 11px 11px; border-bottom: none; }
 .report-line:hover { background: var(--c-hover); }
-.report-icon { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: var(--accent-tint); color: var(--badge-bekliyor-c); }
+.report-icon { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--bl-border-radius-l); background: var(--accent-tint); color: var(--badge-bekliyor-c); }
 .report-label, .report-signal { display: grid; min-width: 0; gap: 3px; }
 .report-label strong, .report-signal strong { font-size: 12.5px; font-weight: 620; }
 .report-signal { text-align: right; font-variant-numeric: tabular-nums; }
@@ -229,9 +229,9 @@ function openGscSettings() {
 .history-action { justify-self: start; }
 .positive { color: var(--green); }
 .negative { color: var(--red); }
-.overview-error { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 14px; border: 1px solid var(--warn-border); border-radius: 9px; background: var(--warn-bg); color: var(--warn-text); font-size: 12.5px; overflow-wrap: anywhere; }
+.overview-error { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 14px; border: 1px solid var(--warn-border); border-radius: var(--bl-border-radius-l); background: var(--warn-bg); color: var(--warn-text); font-size: 12.5px; overflow-wrap: anywhere; }
 .overview-error > span { flex: 1 1 230px; }
-.overview-empty { text-align: center; display: grid; justify-items: center; gap: 9px; padding: 42px 18px; border: 1px solid var(--c-border); border-radius: 12px; background: var(--c-card); }
+.overview-empty { text-align: center; display: grid; justify-items: center; gap: 9px; padding: 42px 18px; border: 1px solid var(--c-border); border-radius: var(--bl-border-radius-l); background: var(--c-card); }
 .overview-empty :is(svg, bl-icon) { color: var(--badge-bekliyor-c); }
 .overview-empty h3, .overview-empty p { margin: 0; }
 .overview-empty h3 { font-size: 15px; }

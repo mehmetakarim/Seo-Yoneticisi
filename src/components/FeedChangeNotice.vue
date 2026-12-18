@@ -191,7 +191,7 @@ function uzunluk(f: { old: string; new: string }) {
   margin-top: 8px;
   padding: 12px 14px;
   border: 1px solid var(--c-border-soft);
-  border-radius: 10px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
   display: flex;
   flex-direction: column;
@@ -248,7 +248,7 @@ function uzunluk(f: { old: string; new: string }) {
   overflow-y: auto;
   padding: 8px 10px;
   border: 1px solid var(--c-border-soft);
-  border-radius: 8px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
   font-size: 11.5px;
   line-height: 1.5;
@@ -268,7 +268,7 @@ function uzunluk(f: { old: string; new: string }) {
   width: 62px;
   height: 62px;
   object-fit: cover;
-  border-radius: 8px;
+  border-radius: var(--bl-border-radius-l);
   border: 1.5px solid var(--c-border-soft);
   background: var(--c-list);
 }

@@ -469,7 +469,7 @@ onBeforeUnmount(() => {
   width: min(480px, calc(100vw - 32px));
   overflow: hidden;
   border: 1px solid var(--c-border);
-  border-radius: 14px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
   color: var(--c-text);
   box-shadow: 0 12px 34px var(--heavy-shadow);
@@ -516,7 +516,7 @@ onBeforeUnmount(() => {
   gap: 7px;
   min-width: 0;
   padding: 0 6px;
-  border-radius: 7px;
+  border-radius: var(--bl-border-radius-m);
   font-size: 13px;
   font-weight: 600;
   cursor: grab;
@@ -533,7 +533,7 @@ onBeforeUnmount(() => {
   height: 30px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--bl-border-radius-m);
   background: transparent;
   color: var(--c-mid);
   cursor: pointer;
@@ -556,7 +556,7 @@ onBeforeUnmount(() => {
   place-items: center;
   width: 17px;
   height: 17px;
-  border-radius: 5px;
+  border-radius: var(--bl-border-radius-m);
   color: var(--c-faint);
   touch-action: none;
   user-select: none;

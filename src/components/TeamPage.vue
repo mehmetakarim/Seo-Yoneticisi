@@ -227,10 +227,7 @@ watch([teamClient, activeUser, teamProject, teamReachable, teamAccessIssue, retr
 .profile-controls { display: grid; min-width: 0; gap: 5px; align-content: start; }
 .profile-controls strong { color: var(--c-text); font-size: 13px; font-weight: 620; }
 .profile-preview { color: var(--c-mid); font-size: 11.5px; }
-.profile-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.profile-actions button { height: 32px; padding-inline: 10px; }
-.profile-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.account-details { margin: 0; }
+.profile-actions { display: flex; flex-wrap: wrap; gap: 6px; }.account-details { margin: 0; }
 .account-details > div {
   display: grid;
   grid-template-columns: minmax(102px, 24%) minmax(0, 1fr);
@@ -249,7 +246,7 @@ watch([teamClient, activeUser, teamProject, teamReachable, teamAccessIssue, retr
   max-width: 315px;
   padding: 8px 10px;
   border: 1px solid var(--c-border);
-  border-radius: 8px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-input);
   color: var(--c-text);
 }

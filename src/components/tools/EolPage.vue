@@ -308,10 +308,6 @@ function eylem(p: { id: string; key: string }) {
   font-size: 11.5px;
   line-height: 1.5;
   color: var(--c-soft);
-}
-.succ-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
 }/* "Halef yok" NÖTR renkte: başarısızlık değil, geçerli bir cevap. *//* Sayfa düzeyi eylem (satır eylemi DEĞİL) — bu yüzden işlem sütununda değil, başlıkta.
    Geometri `.succ-btn` ile aynı; ikisi de modal içindeki arama düğmesiyle kardeş. */
 
@@ -320,23 +316,7 @@ function eylem(p: { id: string; key: string }) {
   display: flex;
   gap: 8px;
   align-items: center;
-}
-.pick-in {
-  flex: 1;
-  min-width: 0;
-  padding: 7px 10px;
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  background: var(--c-input);
-  color: var(--c-text);
-  font-size: 12px;
-  font-family: inherit;
-}
-.pick-in:focus {
-  outline: none;
-  border-color: var(--accent);
-}
-.pick-hint {
+}.pick-hint {
   margin-top: 8px;
   color: var(--c-soft);
   font-size: 11px;
@@ -347,7 +327,7 @@ function eylem(p: { id: string; key: string }) {
   max-height: 260px;
   overflow-y: auto;
   border: 1px solid var(--c-border-soft);
-  border-radius: 9px;
+  border-radius: var(--bl-border-radius-l);
 }
 .pick-item {
   display: flex;
@@ -378,7 +358,7 @@ function eylem(p: { id: string; key: string }) {
 /* Onay modali: şu an / olacak / hedef farkı */
 .diff {
   border: 1px solid var(--c-border-soft);
-  border-radius: 9px;
+  border-radius: var(--bl-border-radius-l);
   overflow: hidden;
 }
 .d-row {

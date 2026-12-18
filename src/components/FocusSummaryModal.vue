@@ -81,7 +81,7 @@ const neden = computed(() => {
 <style scoped>
 .ozet {
   border: 1px solid var(--c-border-soft);
-  border-radius: 9px;
+  border-radius: var(--bl-border-radius-l);
   overflow: hidden;
 }
 .satir {
@@ -111,7 +111,7 @@ const neden = computed(() => {
 }
 .kova {
   padding: 3px 9px;
-  border-radius: 20px;
+  border-radius: var(--bl-border-radius-pill);
   background: var(--c-chip);
   color: var(--c-soft);
   font-size: 11px;

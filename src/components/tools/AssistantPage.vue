@@ -317,7 +317,7 @@ watch(
   flex: none;
   margin-bottom: 12px;
   padding: 8px 12px;
-  border-radius: 9px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
   border: 1px solid var(--c-border-soft);
   font-size: 11.5px;
@@ -325,7 +325,7 @@ watch(
 }
 .model-tag {
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--bl-border-radius-pill);
   background: var(--c-chip);
   color: var(--c-soft);
   font-size: 10.5px;
@@ -339,7 +339,7 @@ watch(
   max-height: 240px;
   overflow-y: auto;
   border: 1px solid var(--c-border-soft);
-  border-radius: 10px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
 }
 .h-row {
@@ -433,7 +433,7 @@ watch(
 .bubble {
   max-width: 78%;
   padding: 10px 13px;
-  border-radius: 13px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
   border: 1px solid var(--c-border-soft);
   color: var(--c-text);
@@ -441,12 +441,12 @@ watch(
 .msg.from-user .bubble {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--bl-color-neutral-full);
 }
 /* Kullanıcı balonunda kod parçası accent üzerinde okunmalı. */
 .msg.from-user .bubble :deep(code) {
-  background: rgba(255, 255, 255, 0.22);
-  color: #fff;
+  background: color-mix(in srgb, var(--bl-color-neutral-full) 22%, transparent);
+  color: var(--bl-color-neutral-full);
 }
 .think {
   display: flex;
@@ -506,7 +506,7 @@ watch(
   width: 40px;
   height: 40px;
   border: 1px solid var(--c-border);
-  border-radius: 10px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-input);
   color: var(--c-mid);
   cursor: pointer;
@@ -534,7 +534,7 @@ watch(
   width: 268px;
   padding: 6px;
   border: 1px solid var(--c-border);
-  border-radius: 11px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.13);
 }
@@ -551,7 +551,7 @@ watch(
   width: 100%;
   padding: 7px 8px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--bl-border-radius-l);
   background: transparent;
   color: var(--c-text);
   font-size: 12.5px;
@@ -574,8 +574,8 @@ watch(
   width: 16px;
   height: 16px;
   border: 1.5px solid var(--c-border);
-  border-radius: 5px;
-  color: #fff;
+  border-radius: var(--bl-border-radius-m);
+  color: var(--bl-color-neutral-full);
 }
 .m-row.on .m-box {
   background: var(--accent);
@@ -599,7 +599,7 @@ watch(
   max-height: 140px;
   padding: 10px 12px;
   border: 1px solid var(--c-border);
-  border-radius: 10px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-input);
   color: var(--c-text);
   font-size: 12.5px;

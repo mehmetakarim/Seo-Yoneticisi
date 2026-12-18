@@ -248,14 +248,12 @@ const remoteMessage = computed(() => {
   line-height: 1.5;
 }
 .failure { color: var(--badge-eksik-c); }
-.operation-list { border: 1px solid var(--c-border); border-radius: 9px; font-size: 13px; }
+.operation-list { border: 1px solid var(--c-border); border-radius: var(--bl-border-radius-l); font-size: 13px; }
 .operation-list h3 { margin: 0; padding: 9px 10px; background: var(--c-hover); font-size: 13px; border-radius: 8px 8px 0 0; }
 .operation-list ol { margin: 0; padding: 0; list-style: none; }
 .operation-list li { padding: 8px 10px; border-top: 1px solid var(--c-border); overflow-wrap: anywhere; }
 .operation-title { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; }
 .operation-title span { color: var(--c-mid); font-size: 12px; }
 .operation-list p { margin: 4px 0 0; color: var(--c-mid); white-space: pre-wrap; }
-.history-select { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; color: var(--c-mid); font-size: 13px; }
-.history-select select { max-width: 100%; padding: 6px 8px; border: 1px solid var(--c-border); border-radius: 8px; background: var(--c-input); color: var(--c-text); }
-.review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.history-select { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; color: var(--c-mid); font-size: 13px; }.review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>

@@ -211,7 +211,7 @@ function price(value: number | null, currency: string) {
   margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--c-border);
-  border-radius: 9px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
   color: var(--c-mid);
   font-size: 12.5px;
@@ -229,7 +229,7 @@ function price(value: number | null, currency: string) {
   min-height: 50px;
   padding: 7px 9px;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
   color: var(--c-text);
   text-align: left;
@@ -239,10 +239,10 @@ function price(value: number | null, currency: string) {
 .version-action[aria-current="true"] { background: var(--accent-tint); border-color: var(--accent-tint); }
 .version-action strong { font-size: 12px; font-weight: 620; }
 .version-action time, .version-heading time { color: var(--c-mid); font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.version-detail { display: grid; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--c-border); border-radius: 11px; }
+.version-detail { display: grid; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--c-border); border-radius: var(--bl-border-radius-l); }
 .version-heading { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 5px 10px; }
 .version-heading h3 { margin: 0; color: var(--c-text); font-size: 14px; font-weight: 640; }
-.version-facts { display: grid; margin: 0; padding: 10px; gap: 9px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 105px), 1fr)); background: var(--c-list); border-radius: 8px; }
+.version-facts { display: grid; margin: 0; padding: 10px; gap: 9px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 105px), 1fr)); background: var(--c-list); border-radius: var(--bl-border-radius-l); }
 .version-facts dt { color: var(--c-mid); font-size: 11px; }
 .version-facts dd { margin: 2px 0 0; color: var(--c-text); font-size: 12.5px; font-weight: 590; overflow-wrap: anywhere; }
 .version-lines { overflow: auto; }

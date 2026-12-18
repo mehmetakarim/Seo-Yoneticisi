@@ -80,9 +80,9 @@ const sides = computed(() => {
 </template>
 
 <style scoped>
-.line-details { padding: 9px 10px; border: 1px solid var(--c-border); border-radius: 9px; color: var(--c-text); font-size: 13px; }
+.line-details { padding: 9px 10px; border: 1px solid var(--c-border); border-radius: var(--bl-border-radius-l); color: var(--c-text); font-size: 13px; }
 .line-details summary { cursor: pointer; }
-.line-details summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+.line-details summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--bl-border-radius-xs); }
 .line-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px 16px; }
 .line-sides h3 { margin: 10px 0 3px; font-size: 12px; }
 .line-sides ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }

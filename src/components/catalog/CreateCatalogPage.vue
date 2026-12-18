@@ -117,26 +117,11 @@ async function submit() {
   color: var(--c-mid);
   font-size: 13px;
   font-weight: 560;
-}
-.fx {
-  width: 100%;
-  padding: 9px 12px;
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  background: var(--c-card);
-  color: var(--c-text);
-  font-size: 13px;
-}
-textarea.fx {
-  resize: vertical;
-}
-.catalog-form .publish {
+}.catalog-form .publish {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.publish input { accent-color: var(--accent); }
-.create-error {
+}.create-error {
   color: var(--red);
   overflow-wrap: anywhere;
 }

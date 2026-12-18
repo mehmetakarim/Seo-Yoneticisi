@@ -210,7 +210,7 @@ function genDetails() {
 }
 .preview {
   border: 1px solid var(--c-border);
-  border-radius: 11px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-input);
   min-height: 190px;
   max-height: 320px;
@@ -241,7 +241,7 @@ function genDetails() {
 .metric {
   padding: 11px 13px;
   border: 1px solid var(--c-border-soft);
-  border-radius: 10px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-input);
 }
 .metric-head {
@@ -271,19 +271,19 @@ function genDetails() {
 }
 .track {
   height: 5px;
-  border-radius: 4px;
+  border-radius: var(--bl-border-radius-s);
   background: var(--c-track);
   overflow: hidden;
 }
 .fill {
   height: 100%;
-  border-radius: 4px;
+  border-radius: var(--bl-border-radius-s);
   transition: width 0.25s ease;
 }
 .dens-track {
   position: relative;
   height: 5px;
-  border-radius: 4px;
+  border-radius: var(--bl-border-radius-s);
   background: var(--c-track);
   overflow: hidden;
 }
@@ -300,7 +300,7 @@ function genDetails() {
   top: -2px;
   bottom: -2px;
   width: 2px;
-  border-radius: 2px;
+  border-radius: var(--bl-border-radius-xs);
 }
 .empty-check {
   display: flex;
@@ -327,7 +327,7 @@ function genDetails() {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  border-radius: 11px;
+  border-radius: var(--bl-border-radius-l);
   font-size: 12.5px;
   font-weight: 560;
   color: var(--c-mid);

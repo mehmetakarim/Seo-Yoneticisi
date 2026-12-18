@@ -663,23 +663,7 @@ defineExpose({ productShareTarget, sendProductToConversation });
   text-overflow: ellipsis;
   white-space: nowrap;
   overflow: hidden;
-}
-.icon-action {
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--c-mid);
-  cursor: pointer;
-}
-.icon-action:hover, .member-action:hover { background: var(--c-hover); color: var(--c-text); }
-.pin-action[aria-pressed="true"] { background: var(--accent-tint); color: var(--badge-bekliyor-c); }
-.back-action :is(svg, bl-icon) { transform: rotate(180deg); }
-.team-chat button:focus-visible, .message-pane:focus-visible, .status-select:focus-visible {
+}.member-action:hover { background: var(--c-hover); color: var(--c-text); }.team-chat button:focus-visible, .message-pane:focus-visible, .status-select:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -718,7 +702,7 @@ defineExpose({ productShareTarget, sendProductToConversation });
   margin: 0 0 2px;
   padding: 8px 9px;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--bl-border-radius-l);
   background: transparent;
   color: var(--c-text);
   text-align: left;
@@ -774,7 +758,7 @@ defineExpose({ productShareTarget, sendProductToConversation });
   appearance: none;
   padding: 0 25px 0 9px;
   border: 1px solid var(--c-border);
-  border-radius: 8px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-input);
   color: var(--c-text);
   font: inherit;
@@ -789,7 +773,7 @@ html[data-theme="dark"] .status-select { color-scheme: dark; }
 .self-tag {
   margin-left: 3px;
   padding: 2px 5px;
-  border-radius: 5px;
+  border-radius: var(--bl-border-radius-m);
   background: var(--c-chip);
   color: var(--c-mid);
   font-size: 10px;
@@ -802,7 +786,7 @@ html[data-theme="dark"] .status-select { color-scheme: dark; }
   flex: none;
   min-width: 21px;
   padding: 2px 5px;
-  border-radius: 999px;
+  border-radius: var(--bl-border-radius-pill);
   background: var(--accent-tint);
   color: var(--badge-bekliyor-c);
   font-size: 11px;
@@ -874,7 +858,7 @@ html[data-theme="dark"] .status-select { color-scheme: dark; }
   resize: vertical;
   outline: 0;
   border: 1px solid var(--c-border);
-  border-radius: 9px;
+  border-radius: var(--bl-border-radius-l);
   padding: 8px 10px;
   background: var(--c-input);
   color: var(--c-text);
@@ -882,10 +866,7 @@ html[data-theme="dark"] .status-select { color-scheme: dark; }
   line-height: 1.4;
 }
 .composer-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.composer-tools { display: flex; align-items: center; gap: 2px; }
-.composer-tools .icon-action[aria-expanded="true"] { color: var(--badge-bekliyor-c); background: var(--accent-tint); }
-.composer .icon-action:disabled { opacity: 0.55; cursor: default; }
-.emoji-tool { position: relative; }
+.composer-tools { display: flex; align-items: center; gap: 2px; }.emoji-tool { position: relative; }
 .message-length { margin-left: auto; color: var(--c-mid); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .message-length.over-limit { color: var(--badge-eksik-c); }
 .pending-files { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
@@ -896,32 +877,12 @@ html[data-theme="dark"] .status-select { color-scheme: dark; }
   gap: 7px;
   padding: 2px 4px 2px 9px;
   border: 1px solid var(--c-border);
-  border-radius: 8px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
   color: var(--c-mid);
   font-size: 11.5px;
 }
-.pending-files li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pending-files .icon-action { width: 25px; height: 25px; }
-.send-action {
-  min-height: 33px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 0 10px;
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 12px;
-  font-weight: 590;
-  cursor: pointer;
-}
-.send-action { min-height: 35px; padding: 0 13px; border-color: transparent; background: var(--accent); color: #fff; }
-.send-action:hover:not(:disabled) { filter: brightness(1.06); }
-.send-action:disabled { opacity: 0.6; cursor: default; }
-.screen-reader-only {
+.pending-files li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.screen-reader-only {
   position: absolute;
   width: 1px;
   height: 1px;

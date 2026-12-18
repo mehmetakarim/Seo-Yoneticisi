@@ -281,21 +281,7 @@ function removeRow(gi: number, ri: number) {
   font-weight: 580;
   color: var(--c-mid);
   margin-bottom: 7px;
-}
-.src {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--c-border);
-  border-radius: 9px;
-  background: var(--c-input);
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: var(--c-text);
-  outline: none;
-  resize: vertical;
-  font-family: inherit;
-}
-.info-row {
+}.info-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -316,7 +302,7 @@ function removeRow(gi: number, ri: number) {
   max-height: 420px;
   overflow-y: auto;
   border: 1px solid var(--c-border-soft);
-  border-radius: 10px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
   padding: 4px 0;
 }
@@ -346,7 +332,7 @@ function removeRow(gi: number, ri: number) {
   font-size: 12.5px;
   line-height: 1.5;
   outline: none;
-  border-radius: 5px;
+  border-radius: var(--bl-border-radius-m);
   padding: 2px 4px;
   overflow-wrap: anywhere;
 }
@@ -363,11 +349,7 @@ function removeRow(gi: number, ri: number) {
   flex: 1;
   color: var(--c-text);
   font-variant-numeric: tabular-nums;
-}
-.row:hover .del {
-  opacity: 1;
-}
-.meta-line {
+}.meta-line {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -391,22 +373,4 @@ function removeRow(gi: number, ri: number) {
   margin-left: auto;
 }
 /* Sürüm geçmişi */
-/* MetaSeoCard/DetailsSeoCard ile birebir aynı birincil buton */
-.ghost {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 38px;
-  padding: 0 14px;
-  border: 1px solid var(--c-border);
-  border-radius: 9px;
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 12.5px;
-  font-weight: 560;
-  cursor: pointer;
-}
-.ghost:hover {
-  background: var(--c-hover);
-}
-</style>
+/* MetaSeoCard/DetailsSeoCard ile birebir aynı birincil buton */</style>

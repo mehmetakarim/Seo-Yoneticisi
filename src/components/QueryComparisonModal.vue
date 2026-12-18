@@ -206,18 +206,7 @@ const formatDay = (value: string) => dayLabel.format(new Date(`${value}T00:00:00
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-}
-.query-form input {
-  flex: 1 1 180px;
-  min-height: 36px;
-  min-width: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  background: var(--c-input);
-  color: var(--c-text);
-}
-.query-error, .tracking-on { display: flex; align-items: center; gap: 6px; }
+}.query-error, .tracking-on { display: flex; align-items: center; gap: 6px; }
 .query-error { color: var(--red); }
 .query-results { display: grid; gap: 12px; color: var(--c-text); }
 .query-tracking { justify-content: space-between; align-items: center; }
@@ -235,7 +224,7 @@ const formatDay = (value: string) => dayLabel.format(new Date(`${value}T00:00:00
   min-width: 0;
   padding: 12px;
   border: 1px solid var(--c-border);
-  border-radius: 12px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-panel);
   gap: 10px;
   font-size: 12px;
@@ -250,7 +239,7 @@ const formatDay = (value: string) => dayLabel.format(new Date(`${value}T00:00:00
   align-items: center;
   gap: 4px;
   padding: 5px 6px;
-  border-radius: 6px;
+  border-radius: var(--bl-border-radius-m);
   background: var(--c-card);
   color: var(--c-mid);
 }

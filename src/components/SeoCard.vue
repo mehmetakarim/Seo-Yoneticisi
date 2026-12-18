@@ -68,7 +68,7 @@ defineProps<{
 .card {
   margin-top: 16px;
   border: 1px solid var(--c-border-soft);
-  border-radius: 13px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
   overflow: hidden;
 }
@@ -98,7 +98,7 @@ defineProps<{
 .icon-badge {
   width: 26px;
   height: 26px;
-  border-radius: 8px;
+  border-radius: var(--bl-border-radius-l);
 }
 .head-title {
   font-size: 13.5px;
@@ -115,7 +115,7 @@ defineProps<{
   align-items: center;
   gap: 6px;
   padding: 3px 9px;
-  border-radius: 999px;
+  border-radius: var(--bl-border-radius-pill);
   font-size: 11.5px;
   font-weight: 600;
   white-space: nowrap;

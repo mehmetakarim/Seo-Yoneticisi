@@ -66,7 +66,7 @@ function bitti(sorunsuz: boolean) {
   z-index: 60;
   background: var(--c-card);
   border: 1px solid var(--c-border);
-  border-radius: 12px;
+  border-radius: var(--bl-border-radius-l);
   box-shadow: var(--heavy-shadow);
   padding: 12px 14px;
 }

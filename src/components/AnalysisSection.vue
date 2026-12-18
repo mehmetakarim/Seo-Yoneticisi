@@ -62,7 +62,7 @@ defineProps<{
 .sec-sum {
   margin-left: 8px;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--bl-border-radius-pill);
   background: var(--warn-bg);
   color: var(--warn-text);
   font-size: 11px;

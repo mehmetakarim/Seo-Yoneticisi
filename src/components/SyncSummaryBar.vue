@@ -26,7 +26,7 @@ const chips = computed(() => {
     <span class="chip">Ortak SEO taslakları</span>
   </div>
   <div v-else-if="(!teamUser || !teamWorkspace) && store.showSummary && store.lastSync" class="bar">
-    <Icon name="check" :size="14" :stroke-width="2.4" style="color:#2fa84f" />
+    <Icon name="check" :size="14" :stroke-width="2.4" style="color: var(--bl-color-success)" />
     <span class="lead">Feed güncellendi</span>
     <span v-for="(c, i) in chips" :key="i" class="chip">
       {{ c.label }} <b :style="{ color: c.color }">{{ c.value }}</b>
@@ -59,7 +59,7 @@ const chips = computed(() => {
   gap: 5px;
   padding: 2px 9px;
   background: var(--c-chip);
-  border-radius: 20px;
+  border-radius: var(--bl-border-radius-pill);
 }
 .chip b {
   font-weight: 640;

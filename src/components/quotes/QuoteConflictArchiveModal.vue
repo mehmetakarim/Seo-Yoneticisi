@@ -89,26 +89,13 @@ function savedAt(value: string | null) {
 .quote-archive :deep(.modal.scroll::-webkit-scrollbar-track) { background: transparent; }
 .quote-archive :deep(.modal.scroll::-webkit-scrollbar-thumb) {
   border: 3px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--bl-border-radius-m);
   background: rgba(140, 140, 150, 0.35);
   background-clip: padding-box;
 }
 .quote-archive :deep(.modal.scroll::-webkit-scrollbar-thumb:hover) {
   background-color: rgba(140, 140, 150, 0.55);
-}
-.quote-archive :is(button, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.archive-info { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--c-mid); font-size: 13px; }
+}.archive-info { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--c-mid); font-size: 13px; }
 .archive-info :is(svg, bl-icon) { flex: none; }
-.archive-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; color: var(--c-mid); font-size: 13px; }
-.archive-picker select {
-  max-width: 100%;
-  min-height: 34px;
-  padding: 6px 10px;
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  background: var(--c-input);
-  color: var(--c-text);
-  font: inherit;
-}
-.archive-date { margin: 0; color: var(--c-mid); font-size: 12px; }
+.archive-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; color: var(--c-mid); font-size: 13px; }.archive-date { margin: 0; color: var(--c-mid); font-size: 12px; }
 </style>

@@ -255,7 +255,7 @@ async function saveAttachment() {
   overflow: hidden;
   padding: 0;
   border: 1px solid var(--c-border);
-  border-radius: 8px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
   color: var(--c-text);
   font: inherit;
@@ -283,7 +283,7 @@ async function saveAttachment() {
   min-width: 0;
   height: clamp(220px, calc(86vh - 168px), 720px);
   border: 1px solid var(--c-border);
-  border-radius: 10px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
   overflow: hidden;
 }

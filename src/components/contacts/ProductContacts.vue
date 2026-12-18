@@ -52,7 +52,7 @@ function ac(id: ContactId) {
   margin-bottom: 14px;
   padding: 12px 14px;
   border: 1px solid var(--c-border);
-  border-radius: 10px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
 }
 .pk-bas {
@@ -67,19 +67,4 @@ function ac(id: ContactId) {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 9px;
-}
-.pk-kisi {
-  padding: 4px 10px;
-  border: 1px solid var(--c-border);
-  border-radius: 20px;
-  background: var(--c-input);
-  color: var(--c-mid);
-  font-size: 12px;
-  font-weight: 540;
-  cursor: pointer;
-}
-.pk-kisi:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-</style>
+}</style>

@@ -101,7 +101,7 @@ const changedCount = computed(() => rows.value.filter(changed).length);
 }
 .field {
   border: 1px solid var(--c-border-soft);
-  border-radius: 10px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
   padding: 10px 12px;
   animation: popIn 0.22s ease both;
@@ -124,7 +124,7 @@ const changedCount = computed(() => rows.value.filter(changed).length);
   font-size: 10px;
   color: var(--c-faint);
   background: var(--c-chip);
-  border-radius: 999px;
+  border-radius: var(--bl-border-radius-pill);
   padding: 1px 7px;
 }
 .f-cols {
@@ -147,7 +147,7 @@ const changedCount = computed(() => rows.value.filter(changed).length);
   color: var(--c-text);
   background: var(--c-input);
   border: 1px solid var(--c-border-soft);
-  border-radius: 7px;
+  border-radius: var(--bl-border-radius-m);
   padding: 7px 9px;
   overflow-wrap: anywhere;
   max-height: 110px;

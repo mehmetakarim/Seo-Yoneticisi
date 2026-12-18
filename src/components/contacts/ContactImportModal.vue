@@ -189,20 +189,7 @@ function kapat() {
 .zor {
   color: var(--warn-text);
   margin-left: 2px;
-}
-select {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 8px;
-  border: 1px solid var(--c-border);
-  border-radius: 7px;
-  background: var(--c-input);
-  color: var(--c-text);
-  font-size: 12.5px;
-  font-family: inherit;
-  outline: none;
-}
-.on-bas {
+}.on-bas {
   font-size: 12px;
   font-weight: 600;
   color: var(--c-text);
@@ -221,7 +208,7 @@ select {
   align-items: center;
   gap: 10px;
   padding: 13px 14px;
-  border-radius: 10px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--badge-uygun-bg);
   color: var(--badge-uygun-c);
   font-size: 13px;

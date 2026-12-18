@@ -117,7 +117,7 @@ const blocks = computed<Block[]>(() => {
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
   font-size: 11.5px;
   padding: 1px 5px;
-  border-radius: 5px;
+  border-radius: var(--bl-border-radius-m);
   background: var(--c-chip);
   color: var(--c-text);
 }

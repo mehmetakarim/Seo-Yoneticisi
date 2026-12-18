@@ -48,7 +48,7 @@ function navigate(event: KeyboardEvent) {
   gap: 3px;
   padding: 7px;
   border: 1px solid var(--c-border);
-  border-radius: 11px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
   box-shadow: 0 6px 18px var(--heavy-shadow);
 }
@@ -58,7 +58,7 @@ function navigate(event: KeyboardEvent) {
   height: 33px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--bl-border-radius-m);
   background: transparent;
   font: 19px/1 "Segoe UI Emoji", "Apple Color Emoji", sans-serif;
   cursor: pointer;

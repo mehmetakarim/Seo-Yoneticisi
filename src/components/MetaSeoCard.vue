@@ -183,36 +183,7 @@ async function copy(field: string, text: string) {
   font-size: 12.5px;
   font-weight: 600;
   color: var(--c-mid);
-}
-.input {
-  width: 100%;
-  height: 38px;
-  padding: 0 12px;
-  border: 1px solid var(--c-border);
-  border-radius: 9px;
-  font-size: 14px;
-  color: var(--c-text);
-  background: var(--c-input);
-  outline: none;
-}
-.textarea {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--c-border);
-  border-radius: 9px;
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--c-text);
-  background: var(--c-input);
-  outline: none;
-  resize: vertical;
-  min-height: 66px;
-}
-.textarea.small {
-  font-size: 13px;
-  min-height: 52px;
-}
-.meter {
+}.meter {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -221,13 +192,13 @@ async function copy(field: string, text: string) {
 .track {
   flex: 1;
   height: 5px;
-  border-radius: 4px;
+  border-radius: var(--bl-border-radius-s);
   background: var(--c-track);
   overflow: hidden;
 }
 .fill {
   height: 100%;
-  border-radius: 4px;
+  border-radius: var(--bl-border-radius-s);
   transition: width 0.2s ease, background 0.2s ease;
 }
 .len {

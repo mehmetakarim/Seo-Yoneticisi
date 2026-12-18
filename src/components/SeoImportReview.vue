@@ -355,36 +355,19 @@ function show(value: unknown) {
 
 <style scoped>
 .review-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.review-controls label, .review-action label { display: grid; gap: 5px; font-size: 12px; color: var(--c-mid); min-width: 0; }
-.review-controls .fx, .review-action .fx {
-  width: 100%;
-  min-width: 0;
-  height: 38px;
-  padding: 0 10px;
-  border: 1px solid var(--c-border);
-  border-radius: 9px;
-  background: var(--c-input);
-  color: var(--c-text);
-  font: inherit;
-  font-size: 13px;
-  outline: none;
-}
-.review-controls .fx:disabled, .review-action .fx:disabled { opacity: 0.55; }
-.review-empty {
+.review-controls label, .review-action label { display: grid; gap: 5px; font-size: 12px; color: var(--c-mid); min-width: 0; }.review-empty {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 12px;
   align-items: start;
   padding: 14px;
   border: 1px solid var(--c-border);
-  border-radius: 10px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-panel);
   font-size: 13px;
 }
 .review-empty p { margin: 4px 0 0; color: var(--c-mid); line-height: 1.5; }
-.review-empty-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: var(--accent-tint); color: var(--accent); }
-.review-empty :is(button, bl-button) { grid-column: 2; justify-self: start; }
-.review-retry { align-self: flex-start; }
+.review-empty-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--bl-border-radius-l); background: var(--accent-tint); color: var(--accent); }.review-retry { align-self: flex-start; }
 .review-product { display: grid; gap: 4px; font-size: 14px; }
 .review-product span { color: var(--c-soft); font-size: 12px; }
 .review-table { overflow: auto; }
@@ -395,7 +378,5 @@ function show(value: unknown) {
 .review-filters, .review-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .review-filters span { font-variant-numeric: tabular-nums; }
 .review-tools { justify-content: space-between; font-size: 12px; color: var(--c-mid); }
-.review-tools label { display: inline-flex; align-items: center; gap: 5px; }
-.review-tools input { accent-color: var(--accent); }
-@media (max-width: 650px) { .review-controls { grid-template-columns: 1fr; } }
+.review-tools label { display: inline-flex; align-items: center; gap: 5px; }@media (max-width: 650px) { .review-controls { grid-template-columns: 1fr; } }
 </style>

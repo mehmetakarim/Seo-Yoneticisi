@@ -176,7 +176,7 @@ function tarih(s: string) {
   align-items: center;
   gap: 5px;
   padding: 2px 8px;
-  border-radius: 20px;
+  border-radius: var(--bl-border-radius-pill);
   font-size: 10.5px;
   font-weight: 600;
   white-space: nowrap;

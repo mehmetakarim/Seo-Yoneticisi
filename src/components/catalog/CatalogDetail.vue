@@ -648,7 +648,7 @@ h1 {
   justify-content: center;
   width: 24px;
   height: 24px;
-  border-radius: 7px;
+  border-radius: var(--bl-border-radius-m);
   color: var(--c-soft);
   cursor: pointer;
 }
@@ -668,7 +668,7 @@ h1 {
 }
 .yayin-durumu {
   padding: 3px 8px;
-  border-radius: 20px;
+  border-radius: var(--bl-border-radius-pill);
   background: var(--c-chip);
   color: var(--c-mid);
   font-weight: 600;
@@ -712,7 +712,7 @@ h1 {
 }
 .dayanak {
   border: 1px solid var(--c-border);
-  border-radius: 10px;
+  border-radius: var(--bl-border-radius-l);
   padding: 10px 12px;
   margin: 16px 0 14px;
   background: var(--c-input);
@@ -731,7 +731,7 @@ h1 {
 }
 .d-rozet {
   padding: 2px 8px;
-  border-radius: 20px;
+  border-radius: var(--bl-border-radius-pill);
   background: var(--c-chip);
   color: var(--c-mid);
   font-size: 11.5px;
@@ -790,7 +790,7 @@ h1 {
 }
 .mevcut {
   border: 1px solid var(--c-border);
-  border-radius: 8px;
+  border-radius: var(--bl-border-radius-l);
   padding: 8px 10px;
   background: var(--c-panel);
   color: var(--c-mid);
@@ -803,23 +803,7 @@ h1 {
 .mevcut.uzun {
   max-height: 220px;
   overflow-y: auto;
-}
-.sut input.fx,
-.sut textarea.fx {
-  width: 100%;
-  padding: 9px 12px;
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  background: var(--c-card);
-  color: var(--c-text);
-  font-size: 13px;
-  line-height: 1.5;
-  outline: none;
-}
-.sut textarea.fx {
-  resize: vertical;
-}
-.yok {
+}.yok {
   margin: 10px 0 0;
   font-size: 11.5px;
   line-height: 1.55;
@@ -829,7 +813,7 @@ h1 {
   margin: 16px 0 0;
   padding: 9px 11px;
   border: 1px solid var(--warn-border);
-  border-radius: 9px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--warn-bg);
   color: var(--warn-text);
   font-size: 12px;
@@ -847,7 +831,7 @@ h1 {
 .sy-ikon {
   width: 64px;
   height: 64px;
-  border-radius: 16px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-panel);
   display: flex;
   align-items: center;

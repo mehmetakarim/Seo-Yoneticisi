@@ -410,24 +410,7 @@ async function finish(goto: "products" | "overview") {
   display: flex;
   gap: 8px;
   align-items: center;
-}
-.inp {
-  flex: 1;
-  width: 100%;
-  height: 38px;
-  padding: 0 12px;
-  border: 1px solid var(--c-border);
-  border-radius: 9px;
-  background: var(--c-input);
-  font-size: 13px;
-  color: var(--c-text);
-  outline: none;
-  font-family: inherit;
-}
-.inp:focus {
-  border-color: var(--accent);
-}
-.hint {
+}.hint {
   margin: 0;
   font-size: 11.5px;
   line-height: 1.55;
@@ -438,7 +421,7 @@ async function finish(goto: "products" | "overview") {
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
-  border-radius: 9px;
+  border-radius: var(--bl-border-radius-l);
   font-size: 12px;
   color: var(--green);
   background: var(--ok-soft-bg);
@@ -455,7 +438,7 @@ async function finish(goto: "products" | "overview") {
   gap: 7px;
   padding: 11px 12px;
   border: 1px solid var(--c-border-soft);
-  border-radius: 10px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
 }
 .opt-h {
@@ -478,7 +461,7 @@ async function finish(goto: "products" | "overview") {
 .icon-badge.big {
   width: 40px;
   height: 40px;
-  border-radius: 12px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--ok-soft-bg);
   color: var(--green);
 }

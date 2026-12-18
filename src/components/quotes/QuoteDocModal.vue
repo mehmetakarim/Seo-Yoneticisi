@@ -135,7 +135,7 @@ async function pdfAc() {
 .onizleme {
   background: #fff;
   border: 1px solid var(--c-border);
-  border-radius: 10px;
+  border-radius: var(--bl-border-radius-l);
   padding: 22px;
   display: flex;
   justify-content: center;

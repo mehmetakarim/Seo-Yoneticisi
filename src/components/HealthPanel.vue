@@ -178,7 +178,7 @@ function actionLabel(action: string) {
 }
 .bar {
   height: 3px;
-  border-radius: 2px;
+  border-radius: var(--bl-border-radius-xs);
   background: var(--c-border);
   overflow: hidden;
   margin-bottom: 10px;
@@ -223,9 +223,4 @@ function actionLabel(action: string) {
   grid-row: 2;
   text-align: left;
 }
-.compact .sat:has(.eyl) .det { grid-column-end: 3; }
-.compact .eyl {
-  grid-column: 3;
-  grid-row: 1 / span 2;
-}
-</style>
+.compact .sat:has(.eyl) .det { grid-column-end: 3; }</style>

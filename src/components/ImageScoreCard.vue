@@ -101,7 +101,7 @@ function thumbState(url: string): { icon: string; color: string; text: string; s
   position: relative;
   width: 84px;
   height: 84px;
-  border-radius: 9px;
+  border-radius: var(--bl-border-radius-l);
   overflow: hidden;
   border: 1px solid var(--c-border);
   background: var(--c-list);

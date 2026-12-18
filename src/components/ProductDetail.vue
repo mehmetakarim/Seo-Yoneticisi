@@ -469,7 +469,7 @@ h1 {
   justify-content: center;
   width: 24px;
   height: 24px;
-  border-radius: 7px;
+  border-radius: var(--bl-border-radius-m);
   color: var(--c-soft);
   cursor: pointer;
 }
@@ -529,7 +529,7 @@ h1 {
 .no-sel-icon {
   width: 64px;
   height: 64px;
-  border-radius: 16px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-panel);
   display: flex;
   align-items: center;

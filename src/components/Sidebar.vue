@@ -143,8 +143,8 @@ const connection = computed(() => {
   background: var(--c-faint);
 }
 .sync-status[data-tone="online"] .dot {
-  background: #2fa84f;
-  box-shadow: 0 0 0 3px rgba(47, 168, 79, 0.15);
+  background: var(--bl-color-success);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bl-color-success) 15%, transparent);
 }
 .sync-status[data-tone="offline"] .dot {
   background: var(--warn-text);

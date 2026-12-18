@@ -648,7 +648,7 @@ onUnmounted(() => {
   height: 38px;
   padding: 0;
   border: 1px solid var(--c-border);
-  border-radius: 9px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-bg);
   color: var(--c-text);
   cursor: pointer;
@@ -668,9 +668,9 @@ onUnmounted(() => {
   height: 17px;
   line-height: 15px;
   border: 1px solid var(--c-bg);
-  border-radius: 999px;
-  color: #fff;
-  background: var(--accent);
+  border-radius: var(--bl-border-radius-pill);
+  color: var(--bl-color-neutral-full);
+  background: var(--bl-color-primary);
   font-size: 10px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
@@ -693,14 +693,14 @@ onUnmounted(() => {
 .pbar {
   width: 140px;
   height: 5px;
-  border-radius: 999px;
+  border-radius: var(--bl-border-radius-pill);
   background: var(--c-track);
   overflow: hidden;
 }
 .pfill {
   height: 100%;
   background: var(--green);
-  border-radius: 999px;
+  border-radius: var(--bl-border-radius-pill);
   transition: width 0.35s cubic-bezier(0.32, 0.72, 0, 1);
 }
 .ptext {
@@ -708,11 +708,7 @@ onUnmounted(() => {
   color: var(--c-faint);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-.spin {
-  animation: spin 0.8s linear infinite;
-}
-.screen-reader-only {
+}.screen-reader-only {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -734,19 +730,19 @@ onUnmounted(() => {
 }
 .toast {
   padding: 10px 16px;
-  border-radius: 10px;
+  border-radius: var(--bl-border-radius-l);
   font-size: 12.5px;
   font-weight: 560;
-  color: #fff;
-  background: #333;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  color: var(--bl-color-neutral-full);
+  background: var(--bl-color-neutral-darker);
+  box-shadow: 0 4px 16px var(--heavy-shadow);
   animation: popIn 0.2s ease;
 }
 .toast.error {
-  background: #c0392b;
+  background: var(--bl-color-danger);
 }
 .toast.ok {
-  background: #1a8a4a;
+  background: var(--bl-color-success-highlight);
 }
 .toast.info {
   background: var(--accent);

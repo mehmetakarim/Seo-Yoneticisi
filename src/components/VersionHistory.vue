@@ -62,7 +62,7 @@ const fmtDate = (s: string) => s.replace("T", " ").slice(0, 16);
 <style scoped>
 .hist {
   border: 1px solid var(--c-border-soft);
-  border-radius: 10px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
   overflow: hidden;
   animation: popIn 0.22s ease both;

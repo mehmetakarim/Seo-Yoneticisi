@@ -157,7 +157,7 @@ async function followLink(event: MouseEvent, link: ChatLink) {
   min-width: 0;
   margin-top: 7px;
   border: 1px solid var(--c-border);
-  border-radius: 8px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-input);
   color: var(--c-text);
   overflow: hidden;
@@ -234,7 +234,7 @@ async function followLink(event: MouseEvent, link: ChatLink) {
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: 6px;
+  border-radius: var(--bl-border-radius-m);
   overflow: hidden;
   background: var(--soft-neutral-bg);
   color: var(--c-mid);
@@ -291,7 +291,7 @@ async function followLink(event: MouseEvent, link: ChatLink) {
   left: 7px;
   bottom: 7px;
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--bl-border-radius-s);
   background: rgba(0, 0, 0, 0.77);
   color: #fff;
   font-size: 10.5px;

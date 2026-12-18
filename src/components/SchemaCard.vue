@@ -127,7 +127,7 @@ async function copy() {
   margin: 0;
   padding: 12px 14px;
   border: 1px solid var(--c-border-soft);
-  border-radius: 10px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-list);
   color: var(--c-mid);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;

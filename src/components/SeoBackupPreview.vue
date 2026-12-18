@@ -186,11 +186,11 @@ function display(value: unknown) {
 .preview-file { display: flex; align-items: center; gap: 7px; overflow-wrap: anywhere; color: var(--c-mid); }
 .preview-error, .needs-review dd { color: var(--warn-text); }
 .preview-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 4px 0; font-size: 12px; }
-.preview-counts div, .preview-item { padding: 10px 12px; border: 1px solid var(--c-border); border-radius: 9px; }
+.preview-counts div, .preview-item { padding: 10px 12px; border: 1px solid var(--c-border); border-radius: var(--bl-border-radius-l); }
 .preview-counts dt { color: var(--c-soft); }
 .preview-counts dd { margin: 4px 0 0; font-weight: 600; font-size: 17px; font-variant-numeric: tabular-nums; }
 .preview-item summary { cursor: pointer; font-weight: 560; }
 .preview-field { margin-top: 12px; }
 .preview-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 10px; margin-top: 4px; }
-.preview-values pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 150px; overflow: auto; margin: 4px 0; padding: 8px; background: var(--c-panel); border-radius: 6px; }
+.preview-values pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 150px; overflow: auto; margin: 4px 0; padding: 8px; background: var(--c-panel); border-radius: var(--bl-border-radius-m); }
 </style>

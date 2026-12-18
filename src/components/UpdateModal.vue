@@ -94,7 +94,7 @@ const noteLines = computed<NoteLine[]>(() => {
   color: var(--c-text);
   background: var(--c-list);
   border: 1px solid var(--c-border-soft);
-  border-radius: 9px;
+  border-radius: var(--bl-border-radius-l);
   padding: 11px 13px;
 }
 .notes p {
@@ -129,14 +129,14 @@ const noteLines = computed<NoteLine[]>(() => {
 }
 .bar {
   height: 6px;
-  border-radius: 999px;
+  border-radius: var(--bl-border-radius-pill);
   background: var(--c-track);
   overflow: hidden;
 }
 .fill {
   height: 100%;
   background: var(--accent);
-  border-radius: 999px;
+  border-radius: var(--bl-border-radius-pill);
   transition: width 0.25s ease;
 }
 .fill.indet {

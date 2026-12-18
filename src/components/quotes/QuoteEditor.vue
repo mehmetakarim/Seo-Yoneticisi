@@ -823,7 +823,7 @@ h2 {
   padding: 10px 12px;
   margin-bottom: 12px;
   border: 1px solid var(--accent);
-  border-radius: 10px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--accent-tint);
   font-size: 12.5px;
   color: var(--c-text);
@@ -843,7 +843,7 @@ h2 {
   margin-bottom: 12px;
   padding: 9px 12px;
   border: 1px solid var(--c-border);
-  border-radius: 9px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
 }
 .quote-conflict .hint { margin: 0; }
@@ -852,7 +852,7 @@ h2 {
   margin-bottom: 12px;
   padding: 7px 10px;
   border: 1px solid var(--c-border);
-  border-radius: 8px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-input);
   color: var(--c-text);
   font-size: 12.5px;
@@ -874,15 +874,13 @@ label,
 .tam {
   margin-top: 14px;
 }
-input,
-select,
-textarea {
+input {
   display: block;
   width: 100%;
   margin-top: 5px;
   padding: 7px 9px;
   border: 1px solid var(--c-border);
-  border-radius: 8px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-input);
   color: var(--c-text);
   font-size: 12.5px;
@@ -892,7 +890,7 @@ textarea {
 .tablo {
   overflow-x: auto;
   border: 1px solid var(--c-border);
-  border-radius: 10px;
+  border-radius: var(--bl-border-radius-l);
   margin-top: 14px;
 }
 /* 🔴 `table-layout: fixed` ZORUNLU (saha hatası, 2026-08-11).
@@ -900,88 +898,14 @@ textarea {
    giriş kutusu sabit genişlikte olduğu için hücrenin SOLUNA yapışıyor, başlık ise sağda
    kalıyordu. Dar pencerede hücre zaten giriş kadar olduğu için sorun görünmüyordu — bu
    yüzden ilk düzeltme yetersiz kaldı ve yalnızca tam ekranda ortaya çıktı.
-   Sabit yerleşimde genişlikleri aşağıdaki `col`lar belirliyor; fazlalık ilk sütuna gidiyor. */
-table {
-  width: 100%;
-  min-width: 692px; /* Kalem 200px, diğer sütunlar toplam 492px. */
-  table-layout: fixed;
-  border-collapse: collapse;
-  font-size: 12.5px;
-}
-th,
-td {
-  padding: 6px 9px;
-  border-bottom: 1px solid var(--c-border);
-  text-align: left;
-}
-th {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--c-faint);
-  background: var(--c-list);
-}
-.sag {
-  text-align: right;
-}
-/* 🔴 Sütun hizası: başlık metni hücrenin sağ kenarında, sayı ise GİRİŞİN iç boşluğu kadar
+   Sabit yerleşimde genişlikleri aşağıdaki `col`lar belirliyor; fazlalık ilk sütuna gidiyor. *//* 🔴 Sütun hizası: başlık metni hücrenin sağ kenarında, sayı ise GİRİŞİN iç boşluğu kadar
    içeride duruyordu — üstelik tarayıcının artırma okları sağdan ~18px daha yiyordu, sayı
    gözle görülür biçimde sola kayıyordu (saha geri bildirimi, 2026-08-11).
-   Çözüm: okları kaldır, başlık ile girişin sağ iç boşluğunu eşitle. */
-th.sag {
-  padding-right: 15px;
-}
-/* Girişli hücrede sağ boşluk ikiye bölünüyor: hücrenin 9px'i + girişin 6px'i = 15px,
-   yani başlıkla birebir. */
-.hucre.num {
-  padding-right: 6px;
-}
-/* Girişi olmayan (düz metin) sağ hücrelerde o 6px yok — eksiği burada tamamlanıyor,
-   yoksa Tutar ve Marj sütunları başlıklarından 6px kayıyor. */
-td.sag.metin {
-  padding-right: 15px;
-}
-/* Artırma/azaltma okları gizli: hem hizayı bozuyorlardı hem de bu ekranın diline
-   (sakin, az çizgi) yabancıydılar. Değer yazılarak giriliyor. */
-.hucre[type="number"] {
-  -moz-appearance: textfield;
-  appearance: textfield;
-}
-.hucre[type="number"]::-webkit-outer-spin-button,
-.hucre[type="number"]::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-.w-ad {
-  min-width: 200px;
-}
-/* Sabit yerleşimde hücre uzayamıyor; uzun ürün adı üç noktayla kesiliyor. */
-td:first-child .hucre {
-  text-overflow: ellipsis;
-}
-tbody tr:last-child td {
-  border-bottom: none;
-}
-.hucre {
-  width: 100%;
-  margin: 0;
-  padding: 3px 6px;
-  border: 1px solid transparent;
-  background: transparent;
-  font-size: 12.5px;
-}
-.hucre:hover,
-.hucre:focus {
-  border-color: var(--c-border);
-  background: var(--c-input);
-}
-/* ⚠️ Sabit piksel genişlik YOK: giriş hücreyi dolduruyor ve metni sağa yaslı. Sabit
-   kalsaydı geniş hücrede sola yapışır, hiza yine bozulurdu. */
-.num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  width: 100%;
-}
-.tut {
+   Çözüm: okları kaldır, başlık ile girişin sağ iç boşluğunu eşitle. *//* Girişli hücrede sağ boşluk ikiye bölünüyor: hücrenin 9px'i + girişin 6px'i = 15px,
+   yani başlıkla birebir. *//* Girişi olmayan (düz metin) sağ hücrelerde o 6px yok — eksiği burada tamamlanıyor,
+   yoksa Tutar ve Marj sütunları başlıklarından 6px kayıyor. *//* Artırma/azaltma okları gizli: hem hizayı bozuyorlardı hem de bu ekranın diline
+   (sakin, az çizgi) yabancıydılar. Değer yazılarak giriliyor. *//* Sabit yerleşimde hücre uzayamıyor; uzun ürün adı üç noktayla kesiliyor. *//* ⚠️ Sabit piksel genişlik YOK: giriş hücreyi dolduruyor ve metni sağa yaslı. Sabit
+   kalsaydı geniş hücrede sola yapışır, hiza yine bozulurdu. */.tut {
   font-variant-numeric: tabular-nums;
   font-weight: 560;
 }
@@ -989,7 +913,7 @@ tbody tr:last-child td {
   font-size: 10px;
   color: var(--c-faint);
   border: 1px solid var(--c-border);
-  border-radius: 5px;
+  border-radius: var(--bl-border-radius-m);
   padding: 0 4px;
   margin-left: 4px;
 }
@@ -1006,12 +930,7 @@ tbody tr:last-child td {
 }
 .marj.yok {
   color: var(--c-faint);
-}
-.eylem-h {
-  white-space: nowrap;
-  text-align: right;
-}
-.sil {
+}.sil {
   border: none;
   background: none;
   color: var(--c-faint);
@@ -1054,7 +973,7 @@ tbody tr:last-child td {
   margin-top: 8px;
   padding: 12px;
   border: 1px solid var(--c-border);
-  border-radius: 8px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
   font-size: 12.5px;
 }
@@ -1075,25 +994,10 @@ tbody tr:last-child td {
   max-height: 170px;
   overflow-y: auto;
   border: 1px solid var(--c-border);
-  border-radius: 8px;
+  border-radius: var(--bl-border-radius-l);
   background: var(--c-card);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-}
-.s-sat {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 7px 10px;
-  border: none;
-  background: none;
-  color: var(--c-text);
-  font-size: 12.5px;
-  cursor: pointer;
-}
-.s-sat:hover {
-  background: var(--c-hover);
-}
-.toplam {
+}.toplam {
   margin-top: 16px;
   margin-left: auto;
   max-width: 380px;
@@ -1161,10 +1065,10 @@ tbody tr:last-child td {
 .customer-results {
   position: absolute; z-index: 4; inset: 100% 0 auto; margin-top: 4px;
   max-height: 17rem; overflow: auto; padding: 4px;
-  border: 1px solid var(--c-border); border-radius: 8px; background: var(--c-card);
+  border: 1px solid var(--c-border); border-radius: var(--bl-border-radius-l); background: var(--c-card);
 }
 .customer-results [role="option"], .customer-results p { padding: 7px 9px; margin: 0; }
-.customer-results [role="option"] { cursor: pointer; border-radius: 5px; }
+.customer-results [role="option"] { cursor: pointer; border-radius: var(--bl-border-radius-m); }
 .customer-results [role="option"]:hover, .customer-results .active { background: var(--c-hover); }
 .customer-results small { display: block; color: var(--c-mid); }
 /* Kalem tablosu: Baklava bl-table; hücre içi alanlar küçük boy bl-input. */
@@ -1199,9 +1103,7 @@ tbody tr:last-child td {
 .qe-box .tablo { margin: 0; border: 0; overflow-x: auto; }
 .qe-box .ekle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--bl-size-m); margin: 0; align-items: start; }
 .qe-box .ek-alan { display: flex; flex-direction: column; gap: var(--bl-size-2xs); min-width: 0; }
-.qe-box .sonuc { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; border: 1px solid var(--bl-color-neutral-lighter); border-radius: var(--bl-border-radius-m); }
-.qe-result { --bl-button-display: block; --bl-button-justify: flex-start; }
-.qe-box .toplam { margin: 0 0 0 auto; }
+.qe-box .sonuc { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; border: 1px solid var(--bl-color-neutral-lighter); border-radius: var(--bl-border-radius-m); }.qe-box .toplam { margin: 0 0 0 auto; }
 .qe-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--bl-size-m); }
 @container quote-editor (max-width: 640px) {
   .qe-box .grid, .qe-box .ekle, .qe-pair { grid-template-columns: minmax(0, 1fr); }
