@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { paymentPreferences, type PaymentPreference } from "../../kobidestekSales";
 /**
  * Teklif düzenleyici (Faz T).
  *
@@ -69,6 +70,9 @@ const satirKilidi = computed(() => locked.value || satirEkleniyor.value || (cent
 let aramaIstegi = 0;
 let zaman: ReturnType<typeof setTimeout> | null = null;
 
+/** bl-select boş değer taşımadığı için "belirtilmedi" seçeneğinin değeri. */
+const NO_PAYMENT = "__none";
+
 /** Başlık düzenleme kopyası — kaydetmeden store değişmesin. */
 const f = ref(formdan(null));
 
@@ -76,12 +80,13 @@ const f = ref(formdan(null));
 function formdan(v: Quote | null) {
   return {
     contactId: v?.contact_id ?? null,
-    currency: v?.currency ?? "TRY",
+    currency: v?.currency ?? "USD",
     fxRate: v?.fx_rate ? String(v.fx_rate) : "",
     validUntil: v?.valid_until?.slice(0, 10) ?? "",
     note: v?.note ?? "",
     source: v?.sales_context?.source ?? "",
     segment: v?.sales_context?.segment ?? "",
+    payment: (v?.sales_context?.payment ?? "") as PaymentPreference | "",
   };
 }
 
@@ -102,7 +107,7 @@ watch(
       contactId: keepEdit("contactId"), currency,
       fxRate: currency === f.value.currency ? keepEdit("fxRate") : incoming.fxRate,
       validUntil: keepEdit("validUntil"), note: keepEdit("note"),
-      source: keepEdit("source"), segment: keepEdit("segment"),
+      source: keepEdit("source"), segment: keepEdit("segment"), payment: keepEdit("payment"),
     };
   },
   { immediate: true },
@@ -177,6 +182,9 @@ function closeCustomerSearch() {
 
 function chooseCustomer(id: ContactId | null) {
   f.value.contactId = id;
+  // Ödeme türü henüz seçilmediyse müşterinin cari kartındaki tercih varsayılan olur; elle değiştirilebilir.
+  const preferred = quoteContacts.value.find((contact) => contact.id === id)?.sales_profile?.payment_preference;
+  if (preferred && !f.value.payment && q.value?.sales_context !== undefined) f.value.payment = preferred;
   closeCustomerSearch();
 }
 
@@ -227,7 +235,8 @@ async function kaydet() {
     ...teklifFiyati(v),
     validUntil: f.value.validUntil || null,
     note: f.value.note,
-    salesContext: v.sales_context === undefined ? undefined : { source: f.value.source.trim(), segment: f.value.segment.trim() },
+    salesContext: v.sales_context === undefined ? undefined
+      : { source: f.value.source.trim(), segment: f.value.segment.trim(), ...(f.value.payment ? { payment: f.value.payment } : {}) },
   });
   if (saved && q.value?.id === v.id && JSON.stringify(f.value) === form) f.value = formdan(q.value);
 }
@@ -624,6 +633,12 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
       </bl-select>
       <bl-input v-if="f.currency === 'USD' && !urunSecimi" label="USD/TRY kuru" label-fixed :value="f.fxRate" inputmode="decimal" :readonly="locked || satirEkleniyor" :aria-invalid="gecersizKur || undefined" placeholder="Örn. 47,59" @bl-input="f.fxRate = $event.detail" />
       <bl-input label="Geçerlilik" label-fixed :value="f.validUntil" type="date" :readonly="locked" @bl-input="f.validUntil = $event.detail" />
+      <bl-select v-if="q.sales_context !== undefined" label="Ödeme türü" label-fixed :value="f.payment || NO_PAYMENT" :disabled="locked"
+        help-text="Fiyatın hangi ödeme şekli için verildiği; belgede görünür."
+        @bl-select="f.payment = $event.detail?.value === NO_PAYMENT ? '' : $event.detail?.value ?? ''">
+        <bl-select-option :value="NO_PAYMENT">Belirtilmedi</bl-select-option>
+        <bl-select-option v-for="(label, key) in paymentPreferences" :key="key" :value="key">{{ label }}</bl-select-option>
+      </bl-select>
     </div>
 
     <p v-if="gecersizKur && !urunSecimi" class="hint" role="status">Geçerli bir pozitif USD/TRY kuru girin.</p>

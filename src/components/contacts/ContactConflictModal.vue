@@ -4,7 +4,7 @@ import {
   acceptTeamContactConflict, inspectTeamContactConflict, type TeamContactConflict, type TeamContactConflictArchive,
 } from "../../teamContacts";
 import type { Contact } from "../../types";
-import { customerTypes } from "../../kobidestekSales";
+import { customerTypes, paymentPreferences } from "../../kobidestekSales";
 import Icon from "../Icon.vue";
 import ModalShell from "../ModalShell.vue";
 
@@ -112,6 +112,7 @@ const fieldValues: { label: string; value: (contact: Contact) => string }[] = [
   { label: "Ad ve soyad", value: (person) => [person.sales_profile?.first_name, person.sales_profile?.last_name].filter(Boolean).join(" ") },
   { label: "Adres", value: (person) => [person.sales_profile?.address, person.sales_profile?.postal_code, person.sales_profile?.country_code].filter(Boolean).join(" · ") },
   { label: "Müşteri türü", value: (person) => (person.sales_profile?.customer_types ?? []).map((kind) => customerTypes[kind]).join(", ") },
+  { label: "Ödeme tercihi", value: (person) => person.sales_profile?.payment_preference ? paymentPreferences[person.sales_profile.payment_preference] ?? "" : "" },
   { label: "Durum", value: (person) => person.archived ? "Arşivde" : "Aktif" },
   { label: "İlgi etiketleri", value: (person) => [...person.tags].sort().join(", ") },
   { label: "Not", value: (person) => person.note },

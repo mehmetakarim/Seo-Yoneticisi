@@ -5,7 +5,18 @@ export interface SalesProfile {
   country_code?: string;
   postal_code?: string;
   customer_types?: CustomerType[];
+  /** Müşterinin genelde tercih ettiği ödeme yöntemi; teklifte ödeme türünün varsayılanı olacak. */
+  payment_preference?: PaymentPreference;
 }
+
+export type PaymentPreference = "transfer" | "card" | "term_7d";
+export const paymentPreferences: Readonly<Record<PaymentPreference, string>> = {
+  transfer: "Havale", card: "Kredi kartı", term_7d: "1 haftalık vadeli",
+};
+/** Teklif belgesinde ödeme şeklinin müşteriye görünen adı. */
+export const paymentDocumentLabels: Readonly<Record<PaymentPreference, string>> = {
+  transfer: "Havale / EFT", card: "Kredi kartı", term_7d: "1 hafta vadeli",
+};
 
 export type CustomerType = "dealer" | "corporate" | "individual";
 export const customerTypes: Readonly<Record<CustomerType, string>> = {
@@ -15,6 +26,8 @@ export const customerTypes: Readonly<Record<CustomerType, string>> = {
 export interface SalesContext {
   source?: string;
   segment?: string;
+  /** Teklifin hangi ödeme şekli için verildiği; belgede görünür. */
+  payment?: PaymentPreference;
 }
 
 /** Original source values stay separate from editable fields and financial calculations. */

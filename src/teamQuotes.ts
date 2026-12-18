@@ -215,7 +215,8 @@ export function quoteConflictFields(local: Quote, remote: Quote): TeamQuoteConfl
   if (local.valid_until !== remote.valid_until) changed.push("validity");
   if (local.note !== remote.note) changed.push("note");
   if ((local.sales_context?.source ?? "") !== (remote.sales_context?.source ?? "")
-    || (local.sales_context?.segment ?? "") !== (remote.sales_context?.segment ?? "")) changed.push("sales_context");
+    || (local.sales_context?.segment ?? "") !== (remote.sales_context?.segment ?? "")
+    || (local.sales_context?.payment ?? "") !== (remote.sales_context?.payment ?? "")) changed.push("sales_context");
   return changed;
 }
 

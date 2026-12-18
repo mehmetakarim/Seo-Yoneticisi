@@ -31,7 +31,7 @@ const visibleContacts = computed(() => {
 const panel = ref<{ focusSearch: () => void } | null>(null);
 
 /** Kanal listesi `seo_core::contacts::CHANNELS` ile aynı sırada. */
-const KANALLAR = ["mail", "telefon", "instagram", "fuar", "referans", "diğer"];
+const KANALLAR = ["mail", "telefon", "instagram", "fuar", "referans", "site müşterisi", "diğer"];
 const iceAktarAcik = ref(false);
 defineExpose({ focusSearch: () => panel.value?.focusSearch() });
 

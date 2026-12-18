@@ -643,7 +643,7 @@ export interface Contact {
   company: string;
   email: string;
   phone: string;
-  /** "mail" | "telefon" | "instagram" | "fuar" | "referans" | "diğer" — boş olabilir. */
+  /** "mail" | "telefon" | "instagram" | "fuar" | "referans" | "site müşterisi" | "diğer" — boş olabilir. */
   channel: string;
   note: string;
   last_contact_at: string | null;

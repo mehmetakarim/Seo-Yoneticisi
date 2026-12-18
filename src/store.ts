@@ -2153,7 +2153,7 @@ export const useStore = defineStore("app", {
       void this.loadQuotes();
     },
 
-    async createQuote(contactId: number | null = null, currency = "TRY") {
+    async createQuote(contactId: number | null = null, currency = "USD") {
       try {
         if (teamUser.value) {
           const defaults = await api.getQuoteDefaults();

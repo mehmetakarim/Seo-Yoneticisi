@@ -53,6 +53,25 @@ pub struct QuoteOut {
     pub note: String,
     /// Ayarlardan gelen sabit dipnot (ödeme koşulu, teslim vb.).
     pub footer: String,
+    /// Fiyatın verildiği ödeme şekli ("Havale / EFT", "Kredi kartı"). Boşsa belgede yer almaz.
+    /// Müşteri sonradan başka bir ödeme şekli isterse fiyatın hangisi için verildiği belgeden görülür.
+    pub payment: String,
+}
+
+/// Teklifin ödeme türü anahtarını (`transfer`, `card`, `term_7d`) belgede görünen ada çevirir.
+/// Bilinmeyen değer belgeye yazılmaz.
+pub fn payment_label(key: &str) -> &'static str {
+    match key {
+        "transfer" => "Havale / EFT",
+        "card" => "Kredi kartı",
+        "term_7d" => "1 hafta vadeli",
+        _ => "",
+    }
+}
+
+/// Fiyatın hangi ödeme şekli için verildiğini açıkça söyleyen satır.
+fn payment_statement(payment: &str) -> String {
+    format!("Bu teklifteki fiyatlar {} ile ödeme için geçerlidir.", payment.trim())
 }
 
 /// HTML kaçışı. Ürün adlarında `&`, `<`, tırnak geçebiliyor.
@@ -156,6 +175,9 @@ pub fn render(q: &QuoteOut) -> String {
         "<td style=\"vertical-align:top;padding:0;{sag}{soluk}font-size:11.5px;\">"
     ));
     h.push_str(&format!("<div>{}</div>", esc(&q.date)));
+    if !q.payment.trim().is_empty() {
+        h.push_str(&format!("<div>Ödeme şekli {}</div>", esc(&q.payment)));
+    }
     if !q.valid_until.trim().is_empty() {
         h.push_str(&format!("<div>Geçerlilik {}</div>", esc(&q.valid_until)));
     }
@@ -254,6 +276,12 @@ pub fn render(q: &QuoteOut) -> String {
             esc(&q.fx_note)
         ));
     }
+    if !q.payment.trim().is_empty() {
+        h.push_str(&format!(
+            "<div style=\"margin-top:20px;font-size:11.5px;font-weight:600;\">{}</div>",
+            esc(&payment_statement(&q.payment))
+        ));
+    }
     for (i, metin) in [&q.note, &q.footer].iter().enumerate() {
         if !metin.trim().is_empty() {
             let ust = if i == 0 { "margin-top:20px;" } else { "margin-top:10px;" };
@@ -278,6 +306,9 @@ pub fn render_text(q: &QuoteOut) -> String {
         t.push_str(&format!("{}\n", q.seller));
     }
     t.push_str(&format!("Teklif {} · {}\n", q.no, q.date));
+    if !q.payment.trim().is_empty() {
+        t.push_str(&format!("Ödeme şekli: {}\n", q.payment));
+    }
     if !q.valid_until.trim().is_empty() {
         t.push_str(&format!("Geçerlilik: {}\n", q.valid_until));
     }
@@ -308,6 +339,9 @@ pub fn render_text(q: &QuoteOut) -> String {
     t.push_str(&format!("Genel toplam: {} {}\n", tr_num(q.grand_total), q.currency));
     if !q.fx_note.trim().is_empty() {
         t.push_str(&format!("{}\n", q.fx_note));
+    }
+    if !q.payment.trim().is_empty() {
+        t.push_str(&format!("\n{}\n", payment_statement(&q.payment)));
     }
     for metin in [&q.note, &q.footer] {
         if !metin.trim().is_empty() {
@@ -352,6 +386,7 @@ mod tests {
             grand_total: 3176.4,
             note: String::new(),
             footer: String::new(),
+            payment: String::new(),
         }
     }
 
@@ -481,5 +516,22 @@ mod tests {
         assert!(html.contains("font-variant-numeric:tabular-nums"));
         // Hizalama hem öznitelik hem stil ile: Outlook `text-align`i hücrede kaçırabiliyor.
         assert!(html.contains("align=\"right\""));
+    }
+
+    #[test]
+    fn payment_type_is_stated_on_the_document_and_omitted_when_unset() {
+        let mut q = ornek();
+        assert!(!render(&q).contains("Ödeme şekli"));
+        assert!(!render_text(&q).contains("Ödeme şekli"));
+        q.payment = payment_label("transfer").into();
+        let html = render(&q);
+        assert!(html.contains("Ödeme şekli Havale / EFT"));
+        assert!(html.contains("Bu teklifteki fiyatlar Havale / EFT ile ödeme için geçerlidir."));
+        let text = render_text(&q);
+        assert!(text.contains("Ödeme şekli: Havale / EFT"));
+        assert!(text.contains("Bu teklifteki fiyatlar Havale / EFT ile ödeme için geçerlidir."));
+        assert_eq!(payment_label("card"), "Kredi kartı");
+        assert_eq!(payment_label("term_7d"), "1 hafta vadeli");
+        assert_eq!(payment_label("<script>"), "");
     }
 }

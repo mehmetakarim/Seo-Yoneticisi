@@ -19,7 +19,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Nereden geldi — tek değerli olduğu için kişide sütun, etiket değil.
-pub const CHANNELS: &[&str] = &["mail", "telefon", "instagram", "fuar", "referans", "diğer"];
+pub const CHANNELS: &[&str] = &["mail", "telefon", "instagram", "fuar", "referans", "site müşterisi", "diğer"];
 
 /// Sessizlik önerisi için gereken en az **kişi** sayısı (her biri ≥2 temaslı).
 ///

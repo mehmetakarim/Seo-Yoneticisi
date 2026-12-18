@@ -675,6 +675,7 @@ fn to_out(q: &Quote, seller: String, footer: String) -> QuoteOut {
         fx_date: q.fx_date.clone(),
         items: lines_of(&q.items),
         note: q.note.clone(),
+        sales_context: None,
     }
     .output(seller, footer)
 }
@@ -700,6 +701,15 @@ pub struct QuoteDocumentInput {
     note: String,
     created_at: String,
     items: Vec<Line>,
+    /// Ekip teklifinin ek bilgileri; belgede yalnızca ödeme türü kullanılır.
+    #[serde(default)]
+    sales_context: Option<DocumentSalesContext>,
+}
+
+#[derive(Deserialize, Default)]
+pub struct DocumentSalesContext {
+    #[serde(default)]
+    payment: Option<String>,
 }
 
 impl QuoteDocumentInput {
@@ -737,6 +747,11 @@ impl QuoteDocumentInput {
             grand_total: totals.grand_total,
             note: self.note,
             footer,
+            payment: self
+                .sales_context
+                .and_then(|context| context.payment)
+                .map(|key| quote_html::payment_label(&key).to_string())
+                .unwrap_or_default(),
         }
     }
 }

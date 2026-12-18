@@ -13,7 +13,7 @@ import { useStore } from "../../store";
 import { api } from "../../api";
 import { canEditNewSalesProfile, contactSync, teamContactConflictHistory, teamContactProgress, teamContactSource, type TeamContactConflictArchive } from "../../teamContacts";
 import { teamAccessIssue, teamProject, teamUser, teamWorkspace } from "../../teamConnection";
-import { customerTypes, type CustomerType } from "../../kobidestekSales";
+import { customerTypes, type CustomerType, paymentPreferences, type PaymentPreference } from "../../kobidestekSales";
 import { searchTeamCatalog } from "../../teamCatalog";
 import type { CatalogMatch, Contact, Quote } from "../../types";
 import Icon from "../Icon.vue";
@@ -21,7 +21,7 @@ import ContactConflictModal from "./ContactConflictModal.vue";
 
 const store = useStore();
 
-const KANALLAR = ["", "mail", "telefon", "instagram", "fuar", "referans", "diğer"];
+const KANALLAR = ["", "mail", "telefon", "instagram", "fuar", "referans", "site müşterisi", "diğer"];
 /** bl-select boş değeri seçili gösteremediği için "kanal yok" seçeneğinin değeri. */
 const NONE = "__none";
 const TEMAS_TURLERI = [
@@ -65,7 +65,8 @@ function bos() {
     note: "",
     nextStepAt: "",
     nextStepNote: "",
-    profile: { first_name: "", last_name: "", address: "", country_code: "", postal_code: "", customer_types: [] as CustomerType[] },
+    profile: { first_name: "", last_name: "", address: "", country_code: "", postal_code: "", customer_types: [] as CustomerType[],
+      payment_preference: "" as PaymentPreference | "" },
   };
 }
 
@@ -182,7 +183,8 @@ async function kaydet() {
     note: f.value.note,
     nextStepAt: f.value.nextStepAt || null,
     nextStepNote: f.value.nextStepNote,
-    sales_profile: showSalesProfile.value ? f.value.profile : undefined,
+    sales_profile: showSalesProfile.value
+      ? { ...f.value.profile, payment_preference: f.value.profile.payment_preference || undefined } : undefined,
     });
   } finally {
     savingContact.value = false;
@@ -386,6 +388,12 @@ function useSuggestion(event: Event, tag: string) {
             <bl-input label="Ülke kodu" label-fixed :value="f.profile.country_code" @bl-input="f.profile.country_code = $event.detail" />
             <bl-input label="Posta kodu" label-fixed :value="f.profile.postal_code" @bl-input="f.profile.postal_code = $event.detail" />
             <bl-textarea class="wide" label="Adres" label-fixed :value="f.profile.address" rows="2" @bl-input="f.profile.address = $event.detail" />
+            <bl-select label="Ödeme tercihi" label-fixed :value="f.profile.payment_preference || NONE"
+              help-text="Müşterinin genelde tercih ettiği ödeme yöntemi."
+              @bl-select="f.profile.payment_preference = $event.detail?.value === NONE ? '' : $event.detail?.value ?? ''">
+              <bl-select-option :value="NONE">—</bl-select-option>
+              <bl-select-option v-for="(label, key) in paymentPreferences" :key="key" :value="key">{{ label }}</bl-select-option>
+            </bl-select>
             <div class="wide">
               <div class="cc-label">Müşteri türü</div>
               <div class="cc-row">
