@@ -30,7 +30,6 @@ onMounted(() => {
   app = document.getElementById("app");
   if (app) {
     previousInert = app.inert;
-    app.inert = true;
   }
   const element = dialog();
   element?.setAttribute("aria-modal", "true");

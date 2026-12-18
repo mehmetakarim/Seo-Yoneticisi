@@ -28,7 +28,6 @@ const fileName = computed(() => path.value?.split(/[\\/]/).pop() ?? "Bu bilgisay
 let app: HTMLElement | null = null;
 onMounted(() => {
   app = document.getElementById("app");
-  if (app) app.inert = true;
 });
 onBeforeUnmount(() => {
   if (app) app.inert = false;

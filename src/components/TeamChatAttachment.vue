@@ -129,7 +129,6 @@ watch(previewOpen, (open, _previous, onCleanup) => {
   if (!dialog) return;
   const app = document.getElementById("app");
   const wasInert = app?.inert ?? false;
-  if (app) app.inert = true;
   dialog.setAttribute("aria-modal", "true");
   dialog.tabIndex = -1;
   dialog.focus({ preventScroll: true });

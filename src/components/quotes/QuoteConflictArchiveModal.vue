@@ -17,7 +17,6 @@ onMounted(() => {
   app = document.getElementById("app");
   if (app) {
     previousInert = app.inert;
-    app.inert = true;
   }
   const dialog = root.value?.querySelector<HTMLElement>('[role="dialog"]');
   dialog?.setAttribute("aria-modal", "true");

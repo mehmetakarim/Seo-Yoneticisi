@@ -22,7 +22,6 @@ let mounted = true;
 
 onMounted(() => {
   app = document.getElementById("app");
-  if (app) app.inert = true;
   nameInput.value?.focus();
 });
 onBeforeUnmount(() => {

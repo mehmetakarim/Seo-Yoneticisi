@@ -42,7 +42,6 @@ watch([teamClient, teamWorkspace, () => teamSession.value?.user.id], () => {
 
 onMounted(() => {
   app = document.getElementById("app");
-  if (app) app.inert = true;
   chooseButton.value?.focus();
 });
 onBeforeUnmount(() => {

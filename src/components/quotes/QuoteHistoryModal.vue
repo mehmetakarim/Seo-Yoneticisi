@@ -22,7 +22,6 @@ onMounted(() => {
   app = document.getElementById("app");
   if (app) {
     wasInert = app.inert;
-    app.inert = true;
   }
   const element = dialog();
   element?.setAttribute("aria-modal", "true");

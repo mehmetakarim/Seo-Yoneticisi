@@ -38,7 +38,6 @@ onMounted(() => {
   app = document.getElementById("app");
   if (app) {
     wasInert = app.inert;
-    app.inert = true;
   }
   modal.value?.querySelector('[role="dialog"]')?.setAttribute("aria-modal", "true");
   queryInput.value?.focus({ preventScroll: true });
