@@ -17,6 +17,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { api } from "../../api";
 import { useStore } from "../../store";
 import { generateCatalogDraft } from "../../teamGemini";
@@ -28,6 +29,7 @@ import {
 } from "../../teamStorePages";
 import type { StorePageDetail } from "../../types";
 import { TIP_AD, tanitimMetniVar } from "../../catalog";
+import { descChecks, glen, titleChecks } from "../../validation";
 import Icon from "../Icon.vue";
 import ModalShell from "../ModalShell.vue";
 import SeoCard from "../SeoCard.vue";
@@ -118,9 +120,30 @@ const hasDraftConflict = computed(() => Boolean(veri.value?.team_draft_conflict 
   (veri.value && localDraft.value && !matchesLocalTeamPageBase(veri.value, localDraft.value))));
 watch([hasDraftConflict, localDraft], ([blocked, local]) => { if (blocked || local) yayimOnayi.value = false; });
 
-/** Ürün kuralıyla aynı sınırlar (`validation::TITLE_MAX` / `DESC_MAX`). */
-const BASLIK_MAX = 60;
-const ACIKLAMA_MAX = 155;
+// Ürün Meta SEO kartıyla aynı ölçüm: sayaç, aralık ve kontroller `validation.ts`ten gelir.
+const tLen = computed(() => glen(tBaslik.value.trim()));
+const dLen = computed(() => glen(tAciklama.value.trim()));
+const tChecks = computed(() => titleChecks(tBaslik.value, tKelime.value));
+const dChecks = computed(() => descChecks(tAciklama.value, tKelime.value));
+const metinKelime = computed(() => tMetin.value.trim().split(/\s+/).filter(Boolean).length);
+function barPct(len: number, max: number) {
+  return Math.min(len / max, 1) * 100 + "%";
+}
+function lenColor(len: number, lo: number, hi: number) {
+  if (len === 0) return "var(--c-faint)";
+  return len >= lo && len <= hi ? "var(--green)" : "var(--red)";
+}
+
+const copied = ref<Record<string, boolean>>({});
+async function copy(field: string, text: string) {
+  try {
+    await writeText(text || "");
+    copied.value = { ...copied.value, [field]: true };
+    setTimeout(() => (copied.value = { ...copied.value, [field]: false }), 1600);
+  } catch {
+    store.toast("Panoya kopyalanamadı", "error");
+  }
+}
 
 const metinAlaniVar = computed(() => tanitimMetniVar(props.kind));
 
@@ -434,6 +457,32 @@ async function sayfayiAc() {
   }
 }
 
+/**
+ * Kart rozeti: taslağın mağazadaki hâle göre nerede durduğu. Ürün kartlarındaki rozetle aynı
+ * renk dili; "Mağazada" = taslak ile mağaza aynı, gönderilecek bir şey yok.
+ */
+function cardBadge(drafts: string[], live: string[], changed: boolean) {
+  const tone = (variant: string, label: string) =>
+    ({ label, style: { background: `var(--badge-${variant}-bg)`, color: `var(--badge-${variant}-c)` } });
+  if (localDraft.value) return tone("bekliyor", "Yerel taslak");
+  if (changed) return tone("bekliyor", "Kaydedilmedi");
+  if (!drafts.some((text) => text.trim())) return tone("eksik", "Eksik");
+  return drafts.every((text, index) => text.trim() === (live[index] ?? "").trim())
+    ? tone("tamamlandi", "Mağazada") : tone("uygun", "Taslak");
+}
+const metaBadge = computed(() => {
+  const page = veri.value;
+  if (!page) return null;
+  return cardBadge([tBaslik.value, tAciklama.value], [page.page_title, page.meta_description],
+    tBaslik.value !== page.draft_page_title || tAciklama.value !== page.draft_meta_description);
+});
+const showcaseBadge = computed(() => {
+  const page = veri.value;
+  if (!page) return null;
+  return cardBadge([tMetin.value], [page.showcase_content ?? ""], tMetin.value !== page.draft_showcase);
+});
+const same = (draft: string, live: string | null | undefined) => draft.trim() === (live ?? "").trim();
+
 const sayi = (n: number) => Math.round(n).toLocaleString("tr-TR");
 const tarih = (s: string) => s.replace("T", " ").slice(0, 16);
 const yayinTarihi = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeStyle: "short" });
@@ -442,128 +491,166 @@ const yayinTarihi = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeS
 <template>
   <section class="detay om-scroll">
     <div v-if="veri" class="ic">
-      <div class="bas">
-        <div class="bas-ad">
-          <h1>{{ veri.name }}</h1>
-          <a v-if="sayfaAdresi" class="ext" title="Sayfayı sitede aç" @click.prevent="sayfayiAc">
-            <Icon name="external" :size="14" />
-          </a>
-        </div>
-        <div class="bas-alt">
-          <span class="yayin-durumu" :class="{ aktif: veri.status === 1 }">
-            {{ veri.status === 1 ? "Yayında" : "Pasif" }}
-          </span>
-          <span>{{ TIP_AD[props.kind] || props.kind }}</span>
-          <span class="ayrac">·</span>
-          <span>/{{ veri.slug }}</span>
-          <template v-if="veri.impressions > 0">
-            <span class="ayrac">·</span>
-            <span>{{ sayi(veri.impressions) }} gösterim · {{ sayi(veri.clicks) }} tıklama</span>
-          </template>
-          <template v-if="veri.pushed_at">
-            <span class="ayrac">·</span>
-            <span class="gonderildi">Gönderildi · {{ tarih(veri.pushed_at) }}</span>
-          </template>
-          <template v-if="veri.published_at">
-            <span class="ayrac">·</span>
-            <span class="gonderildi">GSC takibi başladı · {{ yayinTarihi.format(new Date(veri.published_at)) }}</span>
-          </template>
-        </div>
-        <bl-button v-if="veri.status === 0" icon="upload" class="publish-action" :disabled="writing || hasDraftConflict || !!localDraft" @bl-click="yayimOnayi = true">Yayımla</bl-button>
-      </div>
-
-      <p v-if="!veri.team_draft_conflict && (veri.team_conflict || veri.team_pending)" class="sync-status" role="status">
-        {{ veri.team_conflict ? "Mağaza kaydı doğrulanamadı. Mağaza envanterini yenileyin." : "Kayıt eşitleme bekliyor." }}
-      </p>
-      <div v-if="sharedSelection && (hasDraftConflict || conflictHistory.length)" class="conflict-toolbar">
-        <p v-if="hasDraftConflict" class="conflict-note" role="status">
-          <Icon name="alert" :size="14" aria-hidden="true" />
-          {{ veri.team_draft_conflict ? "SEO taslağı eşitleme çakışması" : "Ortak SEO taslağı başka bir oturumda güncellendi" }}
-        </p>
-        <bl-button v-if="hasDraftConflict" ref="conflictButton" variant="secondary" kind="neutral" :disabled="writing" aria-haspopup="dialog" @bl-click="openConflictModal('review')">Sürümleri karşılaştır</bl-button>
-        <bl-button v-if="conflictHistory.length" ref="historyButton" variant="secondary" kind="neutral" icon="clock" :disabled="writing" aria-haspopup="dialog" @bl-click="openConflictModal('history')">Saklanan düzenlemeler</bl-button>
-      </div>
-
-      <SeoCard icon="type" title="Sayfa SEO" :model="localDraft?.draft.draft_model ?? veri.draft_model" stack>
-      <!-- Üretimin dayanağı. Boşsa bunu SÖYLÜYORUZ; sessizce zayıf metin üretmek,
-           üretmemekten kötü. -->
-      <div class="dayanak">
-        <div class="d-bas">Üretim neye dayanıyor</div>
-        <div v-if="veri.queries.length" class="d-sorgular">
-          <span v-for="q in veri.queries.slice(0, 8)" :key="q" class="d-rozet">{{ q }}</span>
-        </div>
-        <div v-else class="d-uyari">
-          <Icon name="alert" :size="13" />
-          Bu sayfa için ölçülmüş arama verisi yok. Üretim yalnızca sayfa adına dayanır —
-          önce Fırsatlar ekranından analizi çalıştırmak daha iyi bir metin verir.
-        </div>
-      </div>
-
-      <div class="satir">
-        <div class="sut">
-          <div class="s-bas">Mağazadaki hâli</div>
-          <label class="lbl">Sayfa başlığı</label>
-          <div class="mevcut">{{ veri.page_title || "—" }}</div>
-          <label class="lbl">Meta açıklama</label>
-          <div class="mevcut">{{ veri.meta_description || "—" }}</div>
-          <label class="lbl">Hedef kelime</label>
-          <div class="mevcut">{{ veri.target_keyword || "—" }}</div>
-          <template v-if="metinAlaniVar">
-            <label class="lbl">Tanıtım metni</label>
-            <div class="mevcut uzun">{{ veri.showcase_content || "— (yazılmamış)" }}</div>
-          </template>
-        </div>
-
-        <div class="sut">
-          <div class="s-bas">
-            Taslak
+      <header class="detail-header">
+        <div class="prod-head">
+          <div style="min-width:0">
+            <div class="title-row">
+              <h1>{{ veri.name }}</h1>
+              <a v-if="sayfaAdresi" class="ext" title="Sayfayı sitede aç" @click.prevent="sayfayiAc">
+                <Icon name="external" :size="14" />
+              </a>
+            </div>
+            <div class="meta-line">
+              <span class="yayin" :class="{ aktif: veri.status === 1 }">{{ veri.status === 1 ? "Yayında" : "Pasif" }}</span>
+              <span class="sep">·</span>
+              <span>{{ TIP_AD[props.kind] || props.kind }}</span>
+              <span class="sep">·</span>
+              <span class="slug">/{{ veri.slug }}</span>
+              <template v-if="veri.impressions > 0">
+                <span class="sep">·</span>
+                <span>{{ sayi(veri.impressions) }} gösterim · {{ sayi(veri.clicks) }} tıklama</span>
+              </template>
+              <template v-if="veri.pushed_at">
+                <span class="sep">·</span>
+                <span class="pushed">IdeaSoft'a gönderildi · {{ tarih(veri.pushed_at) }}</span>
+              </template>
+              <template v-if="veri.published_at">
+                <span class="sep">·</span>
+                <span class="pushed">GSC takibi · {{ yayinTarihi.format(new Date(veri.published_at)) }}</span>
+              </template>
+            </div>
           </div>
-          <label class="lbl" for="catalog-page-title">
-            Sayfa başlığı
-            <span class="say" :class="{ asti: tBaslik.length > BASLIK_MAX }">
-              {{ tBaslik.length }}/{{ BASLIK_MAX }}
-            </span>
-          </label>
-          <bl-input id="catalog-page-title" :value="tBaslik" :readonly="writing || hasDraftConflict" @bl-input="tBaslik = $event.detail" />
-          <label class="lbl" for="catalog-meta-description">
-            Meta açıklama
-            <span class="say" :class="{ asti: tAciklama.length > ACIKLAMA_MAX }">
-              {{ tAciklama.length }}/{{ ACIKLAMA_MAX }}
-            </span>
-          </label>
-          <bl-textarea id="catalog-meta-description" :value="tAciklama" :disabled="writing || hasDraftConflict" rows="3" expand max-rows="8" @bl-input="tAciklama = $event.detail" />
-          <label class="lbl" for="catalog-target-keyword">Hedef kelime</label>
-          <bl-input id="catalog-target-keyword" :value="tKelime" :readonly="writing || hasDraftConflict" @bl-input="tKelime = $event.detail" />
-          <template v-if="metinAlaniVar">
-            <label class="lbl" for="catalog-showcase-content">Tanıtım metni</label>
-            <bl-textarea id="catalog-showcase-content" :value="tMetin" :disabled="writing || hasDraftConflict" rows="8" expand max-rows="16" @bl-input="tMetin = $event.detail" />
-          </template>
-          <!-- ⚠️ Blogda alan YOK; olmayan bir alanı boş kutu olarak göstermek yerine
-               nedenini yazıyoruz, yoksa "neden dolduramıyorum" sorusu doğar. -->
-          <p v-else class="yok">
-            Blog kayıtlarında tanıtım metni alanı bulunmuyor — yazının gövdesi IdeaSoft
-            panelinden düzenleniyor. Buradan yalnızca başlık ve açıklama gönderiliyor.
-          </p>
+          <bl-button v-if="veri.status === 0" variant="secondary" kind="neutral" icon="upload" :disabled="writing || hasDraftConflict || !!localDraft" @bl-click="yayimOnayi = true">Yayımla</bl-button>
         </div>
-      </div>
 
-      <!-- 🔴 Sınırı gizlemiyoruz. Bu metnin doğruluğu ürün teknik tablosu gibi
-           doğrulanamıyor; okumadan göndermek riskli ve kullanıcı bunu bilmeli. -->
-      <p class="uyari">
-        Taslak metin <b>doğrulanmadı</b>. Sayısal iddialar engelleniyor ama diğer bilgiler
-        kontrol edilemiyor — göndermeden önce okuyun.
+        <!-- Hedef kelime ve sayfanın tamamına uygulanan eylemler: ürün detayındaki satırla aynı yerde. -->
+        <div class="keyword-row">
+          <label for="catalog-target-keyword">
+            <Icon name="tag" :size="14" :stroke-width="1.9" />
+            Hedef Kelime
+          </label>
+          <bl-input id="catalog-target-keyword" class="kw-input" :value="tKelime" :readonly="writing || hasDraftConflict" placeholder="ör. 3d yazıcı" @bl-input="tKelime = $event.detail" />
+          <bl-button icon="ai" :disabled="writing || hasDraftConflict" :loading="uretiliyor" title="Başlık, açıklama ve tanıtım metnini birlikte üretir" @bl-click="uret">{{ uretiliyor ? "Üretiliyor…" : "Gemini ile Üret" }}</bl-button>
+          <bl-button variant="secondary" kind="neutral" :disabled="(!kirli && !localDraft) || writing || hasDraftConflict" :loading="kaydediliyor" @bl-click="kaydet">Kaydet</bl-button>
+          <bl-button variant="secondary" kind="neutral" icon="upload" :disabled="!taslakVar || writing || hasDraftConflict" :loading="gonderiliyor" title="Taslağı kaydeder ve mağazaya gönderir" @bl-click="gonder">{{ gonderiliyor ? "Gönderiliyor…" : "IdeaSoft'a Gönder" }}</bl-button>
+        </div>
+        <p v-if="!same(tKelime, veri.target_keyword)" class="store-line">
+          <span class="store-k">Mağazada</span>{{ veri.target_keyword || "boş" }}
+        </p>
+
+        <div v-if="sharedSelection && (hasDraftConflict || conflictHistory.length)" class="seo-conflict-row">
+          <p v-if="hasDraftConflict" class="seo-conflict-label" role="status">
+            <Icon name="alert" :size="14" aria-hidden="true" />
+            {{ veri.team_draft_conflict ? "SEO taslağı eşitleme çakışması" : "Ortak SEO taslağı başka bir oturumda güncellendi" }}
+          </p>
+          <bl-button v-if="hasDraftConflict" ref="conflictButton" variant="secondary" kind="neutral" :disabled="writing" aria-haspopup="dialog" @bl-click="openConflictModal('review')">Sürümleri karşılaştır</bl-button>
+          <bl-button v-if="conflictHistory.length" ref="historyButton" variant="secondary" kind="neutral" icon="clock" :disabled="writing" aria-haspopup="dialog" @bl-click="openConflictModal('history')">Saklanan düzenlemeler</bl-button>
+        </div>
+      </header>
+
+      <p v-if="!veri.team_draft_conflict && (veri.team_conflict || veri.team_pending)" class="shared-seo-status" role="status">
+        {{ veri.team_conflict ? "Mağaza kaydı doğrulanamadı. Mağaza envanterini yenileyin." : "Kayıt eşitleme bekliyor." }}
       </p>
       <div v-if="localDraft" class="local-draft-note">
         <span role="status">Yerel taslak · Kaydettiğinizde ekiple eşitlenir</span>
-        <bl-button variant="secondary" kind="neutral" :disabled="writing" @bl-click="discardDraft">Taslağı sil</bl-button>
+        <bl-button variant="tertiary" size="small" :disabled="writing" @bl-click="discardDraft">Taslağı sil</bl-button>
       </div>
 
-      <template #actions>
-        <bl-button icon="ai" :disabled="writing || hasDraftConflict" @bl-click="uret" :loading="uretiliyor">{{ uretiliyor ? "Üretiliyor…" : taslakVar ? "Yeniden üret" : "Taslak üret" }}</bl-button>
-        <bl-button variant="secondary" kind="neutral" :disabled="(!kirli && !localDraft) || writing || hasDraftConflict" @bl-click="kaydet">Taslağı kaydet</bl-button>
-        <bl-button variant="secondary" kind="neutral" icon="upload" :disabled="!taslakVar || writing || hasDraftConflict" @bl-click="gonder">{{ gonderiliyor ? "Gönderiliyor…" : "Mağazaya gönder" }}</bl-button>
-      </template>
+      <SeoCard icon="type" title="Meta SEO" :model="localDraft?.draft.draft_model ?? veri.draft_model"
+        :badge-label="metaBadge?.label" :badge-style="metaBadge?.style">
+        <div class="field-head">
+          <div class="field-label">Sayfa Başlığı</div>
+          <bl-button variant="tertiary" kind="neutral" size="small" :icon="copied.title ? 'check' : 'copy'" @bl-click="copy('title', tBaslik)">{{ copied.title ? "Kopyalandı" : "Kopyala" }}</bl-button>
+        </div>
+        <bl-input id="catalog-page-title" :value="tBaslik" :readonly="writing || hasDraftConflict" placeholder="Sayfa başlığını yazın veya Gemini ile üretin" @bl-input="tBaslik = $event.detail" />
+        <div class="meter">
+          <div class="track"><div class="fill" :style="{ width: barPct(tLen, 60), background: lenColor(tLen, 20, 60) }"></div></div>
+          <span class="len" :style="{ color: lenColor(tLen, 20, 60) }">{{ tLen }}</span>
+          <span class="range">/ 20–60</span>
+        </div>
+        <div class="checks">
+          <span v-for="(c, i) in tChecks" :key="i" class="check" :style="{ color: c.ok ? 'var(--c-mid)' : 'var(--red)' }">
+            <Icon :name="c.ok ? 'check' : 'x'" :size="13" :stroke-width="2.6" :style="{ color: c.ok ? 'var(--green)' : 'var(--red)' }" />
+            {{ c.label }}
+          </span>
+        </div>
+        <p v-if="!same(tBaslik, veri.page_title)" class="store-line">
+          <span class="store-k">Mağazada</span>{{ veri.page_title || "boş" }}
+        </p>
+
+        <div class="field-head mt">
+          <div class="field-label">Meta Açıklama</div>
+          <bl-button variant="tertiary" kind="neutral" size="small" :icon="copied.desc ? 'check' : 'copy'" @bl-click="copy('desc', tAciklama)">{{ copied.desc ? "Kopyalandı" : "Kopyala" }}</bl-button>
+        </div>
+        <bl-textarea id="catalog-meta-description" rows="3" :value="tAciklama" :disabled="writing || hasDraftConflict" placeholder="Meta açıklamayı yazın veya Gemini ile üretin" @bl-input="tAciklama = $event.detail" />
+        <div class="meter">
+          <div class="track"><div class="fill" :style="{ width: barPct(dLen, 155), background: lenColor(dLen, 50, 155) }"></div></div>
+          <span class="len" :style="{ color: lenColor(dLen, 50, 155) }">{{ dLen }}</span>
+          <span class="range">/ 50–155</span>
+        </div>
+        <div class="checks">
+          <span v-for="(c, i) in dChecks" :key="i" class="check" :style="{ color: c.ok ? 'var(--c-mid)' : 'var(--red)' }">
+            <Icon :name="c.ok ? 'check' : 'x'" :size="13" :stroke-width="2.6" :style="{ color: c.ok ? 'var(--green)' : 'var(--red)' }" />
+            {{ c.label }}
+          </span>
+        </div>
+        <p v-if="!same(tAciklama, veri.meta_description)" class="store-line">
+          <span class="store-k">Mağazada</span>{{ veri.meta_description || "boş" }}
+        </p>
+
+        <!-- Üretimin dayanağı. Boşsa bunu SÖYLÜYORUZ; sessizce zayıf metin üretmek,
+             üretmemekten kötü. -->
+        <div class="field-head mt">
+          <div class="field-label">Üretimin Dayandığı Aramalar</div>
+        </div>
+        <div v-if="veri.queries.length" class="queries">
+          <span v-for="q in veri.queries.slice(0, 8)" :key="q" class="query">{{ q }}</span>
+        </div>
+        <p v-else class="note warn">
+          <Icon name="alert" :size="13" />
+          Bu sayfa için ölçülmüş arama verisi yok; üretim yalnızca sayfa adına dayanır. Önce Fırsatlar ekranından analizi çalıştırmak daha iyi bir metin verir.
+        </p>
+
+        <!-- ⚠️ Blogda alan YOK; olmayan bir alanı boş kutu olarak göstermek yerine
+             nedenini yazıyoruz, yoksa "neden dolduramıyorum" sorusu doğar. -->
+        <p v-if="!metinAlaniVar" class="note">
+          Blog kayıtlarında tanıtım metni alanı bulunmuyor; yazının gövdesi IdeaSoft panelinden düzenlenir. Buradan yalnızca başlık ve açıklama gönderilir.
+        </p>
       </SeoCard>
+
+      <SeoCard v-if="metinAlaniVar" icon="fileText" title="Tanıtım Metni" sub="Sayfanın üstünde görünen tanıtım içeriği"
+        :model="localDraft?.draft.draft_model ?? veri.draft_model"
+        :badge-label="showcaseBadge?.label" :badge-style="showcaseBadge?.style">
+        <div class="field-head">
+          <div class="field-label">Taslak</div>
+          <bl-button variant="tertiary" kind="neutral" size="small" :icon="copied.showcase ? 'check' : 'copy'" @bl-click="copy('showcase', tMetin)">{{ copied.showcase ? "Kopyalandı" : "Kopyala" }}</bl-button>
+        </div>
+        <bl-textarea id="catalog-showcase-content" :value="tMetin" :disabled="writing || hasDraftConflict" rows="8" expand max-rows="18" placeholder="Tanıtım metnini yazın veya Gemini ile üretin" @bl-input="tMetin = $event.detail" />
+        <div class="search-foot">
+          <span class="check" :style="{ color: tMetin.trim() ? 'var(--c-mid)' : 'var(--red)' }">
+            <Icon :name="tMetin.trim() ? 'check' : 'x'" :size="13" :stroke-width="2.6" :style="{ color: tMetin.trim() ? 'var(--green)' : 'var(--red)' }" />
+            Boş değil
+          </span>
+          <span class="hint">{{ metinKelime }} kelime</span>
+        </div>
+
+        <!-- Burada doğrulanacak kaynak yok; tek güvence operatörün mağazadaki hâl ile taslağı
+             karşılaştırarak okuması. Uzun olduğu için kapalı gelir. -->
+        <p v-if="same(tMetin, veri.showcase_content)" class="store-line">
+          <span class="store-k">Mağazada</span>{{ veri.showcase_content ? "taslakla aynı" : "yazılmamış" }}
+        </p>
+        <details v-else class="store-block">
+          <summary>Mağazadaki hâli</summary>
+          <div class="store-text">{{ veri.showcase_content || "Yazılmamış." }}</div>
+        </details>
+      </SeoCard>
+
+      <!-- 🔴 Sınırı gizlemiyoruz. Bu metnin doğruluğu ürün teknik tablosu gibi
+           doğrulanamıyor; okumadan göndermek riskli ve kullanıcı bunu bilmeli. -->
+      <bl-alert v-if="taslakVar" class="verify-note" variant="warning" icon>
+        Taslak metin doğrulanmadı. Sayısal iddialar engelleniyor ama diğer bilgiler kontrol edilemiyor; göndermeden önce okuyun.
+      </bl-alert>
+
       <SeoConflictModal v-if="conflictModal" :name="conflictModal.page.name" :mode="conflictModal.mode" :history="conflictHistory"
         :fields="conflictFields" :load="loadConflict" :accept="acceptTeamStorePageConflict"
         @close="closeConflictModal" @accepted="adoptSharedDraft" />
@@ -586,10 +673,10 @@ const yayinTarihi = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeS
       </Teleport>
     </div>
 
-    <div v-else class="secim-yok">
-      <div class="sy-ikon"><Icon name="fileEdit" :size="30" :stroke-width="1.6" /></div>
-      <div class="sy-bas">Soldan bir sayfa seçin</div>
-      <div class="sy-alt">
+    <div v-else class="no-sel">
+      <div class="no-sel-icon"><Icon name="fileEdit" :size="30" :stroke-width="1.6" /></div>
+      <div class="no-sel-title">Soldan bir sayfa seçin</div>
+      <div class="no-sel-sub">
         Başlık, açıklama ve tanıtım metnini düzenlemek için listeden bir sayfaya tıklayın.
         Liste, Google'da en çok görünen sayfalar üstte olacak şekilde sıralı.
       </div>
@@ -598,16 +685,8 @@ const yayinTarihi = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeS
 </template>
 
 <style scoped>
-.local-draft-note {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-  color: var(--c-mid);
-  font-size: var(--bl-font-size-s);
-}
+/* Düzen ve ölçüler ProductDetail + MetaSeoCard ile aynı: iki ekran yan yana açıldığında
+   başlık, hedef kelime satırı ve kart içi alanlar aynı yerde durur. */
 .detay {
   flex: 1;
   overflow-y: auto;
@@ -619,22 +698,34 @@ const yayinTarihi = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeS
 .ic {
   max-width: 860px;
   margin: 0 auto;
-  padding: 20px 32px 48px;
+  padding: 0 32px 48px;
 }
-.bas {
+.detail-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 -12px 4px;
+  padding: 20px 12px 12px;
+  background: var(--c-bg);
+  border-bottom: 1px solid var(--c-border);
+}
+.prod-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
 }
-.bas-ad {
-  flex-basis: 100%;
+.prod-head > div { flex: 1 1 14rem; }
+.title-row {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 h1 {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: var(--bl-font-size-xl);
   font-weight: var(--bl-font-weight-bold);
   letter-spacing: -0.02em;
@@ -656,8 +747,7 @@ h1 {
   background: var(--c-hover);
   color: var(--accent);
 }
-.bas-alt {
-  flex: 1;
+.meta-line {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -666,161 +756,185 @@ h1 {
   color: var(--c-soft);
   flex-wrap: wrap;
 }
-.yayin-durumu {
-  padding: 4px 8px;
-  border-radius: var(--bl-border-radius-pill);
-  background: var(--c-chip);
+.yayin {
   color: var(--c-mid);
-  font-weight: var(--bl-font-weight-semibold);
+  font-weight: var(--bl-font-weight-medium);
 }
-.yayin-durumu.aktif {
-  background: var(--badge-ok-bg);
+.yayin.aktif,
+.pushed {
   color: var(--green);
+  font-weight: var(--bl-font-weight-medium);
 }
-.publish-note {
-  margin: 0;
-  color: var(--c-mid);
-  line-height: 1.55;
+.slug { overflow-wrap: anywhere; }
+.sep { color: var(--c-faint); }
+.keyword-row {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
 }
-.sync-status {
+.keyword-row label {
   font-size: var(--bl-font-size-s);
-  color: var(--c-soft);
-  margin: 12px 0;
-}
-.conflict-toolbar {
+  font-weight: var(--bl-font-weight-semibold);
+  color: var(--c-mid);
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 8px;
-  margin: 12px 0;
 }
-.conflict-note {
+.kw-input { flex: 1; min-width: 130px; max-width: 260px; }
+.seo-conflict-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.seo-conflict-label {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin: 0 auto 0 0;
-  color: var(--warn-text);
+  margin: 0 4px 0 0;
+  color: var(--amber);
   font-size: var(--bl-font-size-s);
-  font-weight: var(--bl-font-weight-medium);
+  font-weight: var(--bl-font-weight-semibold);
 }
-.ayrac {
-  color: var(--c-faint);
+.shared-seo-status { margin: 12px 0; font-size: var(--bl-font-size-s); color: var(--c-mid); }
+.local-draft-note {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--c-mid);
+  font-size: var(--bl-font-size-s);
 }
-.gonderildi {
-  color: var(--green);
-  font-weight: var(--bl-font-weight-medium);
-}
-.dayanak {
-  border: 1px solid var(--c-border);
-  border-radius: var(--bl-border-radius-l);
-  padding: 12px 12px;
-  margin: 16px 0 16px;
-  background: var(--c-input);
-}
-.d-bas {
-  font-size: var(--bl-font-size-xs);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--c-faint);
+.field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin-bottom: 8px;
+  min-height: 28px;
 }
-.d-sorgular {
+.field-head.mt { margin-top: 16px; }
+.field-label {
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-semibold);
+  color: var(--c-mid);
+}
+.meter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+.track {
+  flex: 1;
+  height: 5px;
+  border-radius: var(--bl-border-radius-s);
+  background: var(--c-track);
+  overflow: hidden;
+}
+.fill {
+  height: 100%;
+  border-radius: var(--bl-border-radius-s);
+  transition: width 0.2s ease, background 0.2s ease;
+}
+.len {
+  font-size: var(--bl-font-size-s);
+  font-weight: var(--bl-font-weight-semibold);
+}
+.range,
+.hint {
+  font-size: var(--bl-font-size-s);
+  color: var(--c-faint);
+}
+.checks {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 8px 16px;
+  margin-top: 8px;
 }
-.d-rozet {
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--bl-font-size-s);
+}
+.search-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+/* Mağazadaki hâl: yalnızca taslaktan farklıysa görünür, alanın hemen altında tek satır. */
+.store-line {
+  margin: 8px 0 0;
+  font-size: var(--bl-font-size-s);
+  line-height: 1.5;
+  color: var(--c-soft);
+  overflow-wrap: anywhere;
+}
+.store-k {
+  margin-right: 8px;
+  color: var(--c-faint);
+  font-weight: var(--bl-font-weight-medium);
+}
+.store-block {
+  margin-top: 12px;
+  font-size: var(--bl-font-size-s);
+  color: var(--c-soft);
+}
+.store-block summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: var(--bl-font-weight-medium);
+}
+.store-text {
+  margin-top: 8px;
+  padding: 12px;
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--c-border-soft);
+  border-radius: var(--bl-border-radius-l);
+  background: var(--c-input);
+  color: var(--c-mid);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.queries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.query {
   padding: 2px 8px;
   border-radius: var(--bl-border-radius-pill);
   background: var(--c-chip);
   color: var(--c-mid);
   font-size: var(--bl-font-size-s);
 }
-.d-uyari {
+.note {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: var(--bl-font-size-s);
-  color: var(--warn-text);
-  line-height: 1.5;
-}
-.satir {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-}
-/* Ayrıntı alanı daraldığında her düzenleme sütununa yeterli yer bırak. */
-@container catalog-detail (max-width: 680px) {
-  .satir {
-    grid-template-columns: 1fr;
-  }
-}
-@container catalog-detail (max-width: 520px) {
-  .ic { padding-inline: 20px; }
-  .bas-ad h1 { min-width: 0; overflow-wrap: anywhere; }
-}
-.s-bas {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--bl-font-size-s);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--c-faint);
-  margin-bottom: 12px;
-}
-.lbl {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: var(--bl-font-size-s);
-  font-weight: var(--bl-font-weight-medium);
-  color: var(--c-mid);
-  margin: 12px 0 4px;
-}
-.say {
-  font-size: var(--bl-font-size-xs);
-  color: var(--c-faint);
-  font-variant-numeric: tabular-nums;
-}
-.say.asti {
-  color: var(--red);
-  font-weight: var(--bl-font-weight-semibold);
-}
-.mevcut {
-  border: 1px solid var(--c-border);
-  border-radius: var(--bl-border-radius-l);
-  padding: 8px 12px;
-  background: var(--c-panel);
-  color: var(--c-mid);
-  font-size: var(--bl-font-size-s);
-  line-height: 1.5;
-  min-height: 34px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.mevcut.uzun {
-  max-height: 220px;
-  overflow-y: auto;
-}
-.yok {
   margin: 12px 0 0;
   font-size: var(--bl-font-size-s);
   line-height: 1.55;
   color: var(--c-faint);
 }
-.uyari {
-  margin: 16px 0 0;
-  padding: 8px 12px;
-  border: 1px solid var(--warn-border);
-  border-radius: var(--bl-border-radius-l);
-  background: var(--warn-bg);
-  color: var(--warn-text);
-  font-size: var(--bl-font-size-s);
+.field-head + .note { margin-top: 0; }
+.note.warn { color: var(--warn-text); }
+.note :deep(svg) { flex: none; margin-top: 2px; }
+.verify-note {
+  display: block;
+  margin-top: 16px;
+}
+.publish-note {
+  margin: 0;
+  color: var(--c-mid);
   line-height: 1.55;
 }
-.secim-yok {
+@container catalog-detail (max-width: 520px) {
+  .ic { padding-inline: 20px; }
+}
+.no-sel {
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -829,7 +943,7 @@ h1 {
   color: var(--c-faint);
   padding: 40px;
 }
-.sy-ikon {
+.no-sel-icon {
   width: 64px;
   height: 64px;
   border-radius: var(--bl-border-radius-l);
@@ -838,15 +952,17 @@ h1 {
   align-items: center;
   justify-content: center;
   margin-bottom: 20px;
+  color: var(--c-faint);
 }
-.sy-bas {
+.no-sel-title {
   font-size: var(--bl-font-size-l);
   font-weight: var(--bl-font-weight-semibold);
   color: var(--c-soft);
 }
-.sy-alt {
+.no-sel-sub {
   font-size: var(--bl-font-size-m);
   margin-top: 8px;
+  color: var(--c-faint);
   text-align: center;
   max-width: 360px;
   line-height: 1.55;
