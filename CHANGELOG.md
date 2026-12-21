@@ -13,6 +13,12 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.23.8
+
+- **Kategori, marka ve içerik ekranları yenilendi.** Detay alanı artık ürün ekranındaki düzende: hedef kelime ve Üret, Kaydet, Gönder düğmeleri üstte sabit; başlık ve açıklama uzunluk çubuğu ve kontrollerle; tanıtım metni ayrı kartta.
+- **Mağazadaki hâl yerinde.** Mağazadaki değer yalnızca taslaktan farklıysa, ilgili alanın altında görünür.
+- **Belge önce kaydeder.** Teklifte kaydedilmemiş değişiklik varken Belge'ye basınca önce kaydedilir; ödeme türü ve müşteri belgeye hemen yansır.
+
 ## v0.23.7
 
 - **Yeni teklifte ödeme türü.** Ödeme türü, teklif kaynağı ve ürün segmenti artık yeni oluşturulan teklifte de hemen görünür; önceki sürümde yalnızca mevcut tekliflerde çıkıyordu.
