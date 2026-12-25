@@ -2,20 +2,24 @@
 /**
  * Teklif listesi (Faz T).
  *
- * Sıralama teklifin son işlemine göre yapılır. Durum süzgeci aynı sıraya uygulanır.
+ * Varsayılan sıra teklifin son işlemine göredir; kullanıcı kayıt tarihine göre de sıralayabilir.
+ * Durum süzgeci aynı sıraya uygulanır.
  *
  * Kroma (`.list-panel`, `.search`, `.filters`) `styles.css`ten.
  */
-import { computed, onMounted, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useStore } from "../../store";
 import { teamClient, teamSession, teamUser, teamWorkspace } from "../../teamConnection";
 import { teamQuoteCanEdit, teamQuoteQueue, teamQuoteSaving, teamQuotesOffline } from "../../teamQuotes";
 import Icon from "../Icon.vue";
-import ListPanel from "../ListPanel.vue";
+import ListPanel, { type ListSort } from "../ListPanel.vue";
+import type { Quote } from "../../types";
+
+type QuoteRow = Quote;
 
 const store = useStore();
-// Teklif listesinde arama kutusu yok (sayı az). ⌘F sözleşmesi boş geçiliyor.
-defineExpose({ focusSearch: () => {} });
+const panel = ref<{ focusSearch: () => void } | null>(null);
+defineExpose({ focusSearch: () => panel.value?.focusSearch() });
 
 onMounted(() => void store.loadQuotes());
 watch([teamClient, teamSession, teamWorkspace], ([client, session, workspace], _, onCleanup) => {
@@ -78,6 +82,33 @@ const statusFilter = computed({
   },
 });
 
+const sorts: ListSort<QuoteRow>[] = [
+  { key: "activity", label: "Son işlem" },
+  { key: "newest", label: "Tarih: yeni → eski", compare: (a, b) => byDate(b.created_at, a.created_at) },
+  { key: "oldest", label: "Tarih: eski → yeni", compare: (a, b) => byDate(a.created_at, b.created_at) },
+  { key: "total", label: "Tutar: yüksek → düşük", compare: (a, b) => b.grand_total - a.grand_total },
+];
+/** ISO tarihleri metin olarak sıralanır; tarihi olmayan kayıt sona düşer. */
+function byDate(a: string | null | undefined, b: string | null | undefined) {
+  if (!a || !b) return a ? -1 : b ? 1 : 0;
+  return a.localeCompare(b);
+}
+// Teklif sayısı binleri buldu: numara ya da müşteri adıyla aranabilmeli.
+const search = ref("");
+const visibleQuotes = computed(() => {
+  const terms = search.value.toLocaleLowerCase("tr").trim().split(/\s+/).filter(Boolean);
+  if (!terms.length) return store.quotes;
+  return store.quotes.filter((quote) => {
+    const text = `${quote.no} ${quote.contact_name ?? ""}`.toLocaleLowerCase("tr");
+    return terms.every((term) => text.includes(term));
+  });
+});
+const dayFormat = new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric" });
+function createdDate(value: string | null | undefined) {
+  const date = value ? new Date(value) : null;
+  return date && Number.isFinite(date.getTime()) ? dayFormat.format(date) : "";
+}
+
 function deletionDate(value: string) {
   const date = new Date(value);
   return Number.isFinite(date.getTime()) ? dateFormat.format(date) : "";
@@ -86,20 +117,21 @@ function deletionDate(value: string) {
 
 <template>
   <ListPanel
+    ref="panel"
     v-model:filter="statusFilter"
-    :items="trashOpen ? [] : store.quotes"
+    v-model:search="search"
+    :search-placeholder="trashOpen ? '' : 'Teklif no veya müşteri ara'"
+    :sorts="trashOpen ? [] : sorts"
+    sort-id="quotes"
+    :noun="trashOpen ? '' : 'teklif'"
+    :items="trashOpen ? [] : visibleQuotes"
     :item-key="(q) => q.id"
     :selected-key="store.quote?.id"
     :filters="trashOpen ? [] : DURUMLAR"
     @select="(q) => store.openQuote(q.id)"
   >
     <template #toolbar>
-      <div class="baslik">
-        <b>{{ trashOpen ? "Silinenler" : `${store.quotes.length} teklif` }}</b>
-        <span v-if="!trashOpen && acikTeklifler.length" class="lp-sub">
-          {{ acikTeklifler.length }} açık · {{ acikToplamlar }}
-        </span>
-      </div>
+      <div v-if="trashOpen" class="baslik"><b>Silinenler</b></div>
       <bl-button v-if="teamUser && teamQuoteCanEdit" variant="secondary" kind="neutral" size="small"
         :icon="trashOpen ? 'edit' : 'archive'" :disabled="store.quoteLifecycleBusy || teamQuoteSaving"
         @bl-click="store.setQuoteTrashOpen(!trashOpen)">
@@ -108,6 +140,10 @@ function deletionDate(value: string) {
       <bl-button v-if="!trashOpen" icon="plus" title="Yeni teklif" label="Yeni teklif"
         :disabled="!!teamUser && (!teamQuoteCanEdit || teamQuoteSaving || store.quoteLifecycleBusy)"
         @bl-click="store.createQuote()" />
+    </template>
+
+    <template v-if="!trashOpen && acikTeklifler.length" #info>
+      <span>{{ acikTeklifler.length }} açık · {{ acikToplamlar }}</span>
     </template>
 
     <template #summary>
@@ -157,7 +193,8 @@ function deletionDate(value: string) {
     <template #row="{ item: q }">
       <div class="lp-name">{{ q.no }}</div>
       <div class="lp-sub">
-        {{ q.contact_name || "kişi seçilmedi" }} · {{ q.items.length }} kalem
+        <time v-if="createdDate(q.created_at)" :datetime="q.created_at" title="Teklifin kayıt tarihi">{{ createdDate(q.created_at) }}</time>
+        <template v-if="createdDate(q.created_at)"> · </template>{{ q.contact_name || "kişi seçilmedi" }} · {{ q.items.length }} kalem
         <template v-if="q.version_count"> · v{{ q.version_count + (q.status === 'draft' ? 1 : 0) }}</template>
       </div>
       <div class="lp-badges">

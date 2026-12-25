@@ -15,7 +15,7 @@ import { useStore } from "../../store";
 import type { StorePageFilter } from "../../store";
 import type { StorePageDetail } from "../../types";
 import Icon from "../Icon.vue";
-import ListPanel from "../ListPanel.vue";
+import ListPanel, { type ListSort } from "../ListPanel.vue";
 
 const props = defineProps<{ kind: string; createTitle: string }>();
 const emit = defineEmits<{ create: [] }>();
@@ -69,6 +69,19 @@ const ARAMA_IPUCU: Record<string, string> = {
 const filtreler = computed(() => SUZGEC.map((f) => ({ key: f.key, label: f.label, count: sayilar.value[f.key] })));
 
 const sayi = (n: number) => Math.round(n).toLocaleString("tr-TR");
+
+const ADLAR: Record<string, string> = { category: "kategori", brand: "marka", blog: "yazı" };
+const sorts: ListSort<StorePageDetail>[] = [
+  { key: "impressions", label: "Gösterim: çok → az" },
+  { key: "name", label: "Ad: A → Z", compare: (a, b) => a.name.localeCompare(b.name, "tr") },
+  // Hiç gönderilmemiş kayıtlar sona düşer.
+  { key: "pushed", label: "Gönderim: yeni → eski", compare: (a, b) => (b.pushed_at || "").localeCompare(a.pushed_at || "") },
+];
+const dayFormat = new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric" });
+function gun(value: string | null | undefined) {
+  const date = value ? new Date(value) : null;
+  return date && Number.isFinite(date.getTime()) ? dayFormat.format(date) : "";
+}
 </script>
 
 <template>
@@ -81,6 +94,9 @@ const sayi = (n: number) => Math.round(n).toLocaleString("tr-TR");
     :selected-key="store.storePage?.remote_id"
     :search-placeholder="ARAMA_IPUCU[props.kind] || 'Ara'"
     :filters="filtreler"
+    :sorts="sorts"
+    :sort-id="`catalog-${props.kind}`"
+    :noun="ADLAR[props.kind] || 'kayıt'"
     @select="(r) => store.selectStorePage(r.remote_id)"
   >
     <template #toolbar>
@@ -90,20 +106,23 @@ const sayi = (n: number) => Math.round(n).toLocaleString("tr-TR");
 
     <template #row="{ item: r }">
       <div class="lp-name">{{ r.name }}</div>
-      <div class="lp-sub">/{{ r.slug }}</div>
+      <div class="lp-sub">
+        <template v-if="gun(r.pushed_at)"><time :datetime="r.pushed_at" title="Mağazaya son gönderim">{{ gun(r.pushed_at) }}</time> · </template>/{{ r.slug }}
+      </div>
+      <div v-if="r.team_draft_conflict || r.status === 0 || r.draft_page_title.trim() || eksik(r)" class="lp-badges">
+        <bl-badge v-if="r.team_draft_conflict" size="small" class="tone-eksik">Taslak çakışması</bl-badge>
+        <bl-badge v-if="r.status === 0" size="small" class="tone-tamamlandi">Pasif</bl-badge>
+        <bl-badge v-if="r.draft_page_title.trim()" size="small" class="tone-bekliyor">Taslak</bl-badge>
+        <bl-badge v-if="eksik(r)" size="small" class="tone-eksik">Eksik</bl-badge>
+      </div>
     </template>
 
+    <!-- ⚠️ Gösterim yalnızca görünen sayfalarda: "0 gösterim" yazmak satırların çoğunu
+         sıfırla doldurup asıl işi görünmez yapardı. -->
     <template #meta="{ item: r }">
-      <span class="lp-stack">
-        <!-- ⚠️ Gösterim yalnızca görünen sayfalarda: "0 gösterim" yazmak satırların çoğunu
-             sıfırla doldurup asıl işi görünmez yapardı. -->
-        <span v-if="r.impressions > 0" class="lp-sub" :title="`${sayi(r.impressions)} gösterim · ${sayi(r.clicks)} tıklama`">
-          {{ sayi(r.impressions) }}
-        </span>
-        <bl-badge v-if="r.team_draft_conflict" size="small" class="tone-eksik">Taslak çakışması</bl-badge>
-        <bl-badge v-else-if="r.status === 0" size="small" class="tone-tamamlandi">Pasif</bl-badge>
-        <bl-badge v-else-if="r.draft_page_title.trim()" size="small" class="tone-bekliyor">Taslak</bl-badge>
-        <bl-badge v-else-if="eksik(r)" size="small" class="tone-eksik">Eksik</bl-badge>
+      <span v-if="r.impressions > 0" class="lp-stack" :title="`${sayi(r.impressions)} gösterim · ${sayi(r.clicks)} tıklama`">
+        <span class="lp-name">{{ sayi(r.impressions) }}</span>
+        <span class="lp-sub">gösterim</span>
       </span>
     </template>
 

@@ -4,6 +4,17 @@
  * Kişiler · Teklifler). Arama `bl-input`, filtreler `bl-tag`, satırlar `bl-table`,
  * sayfalama `bl-pagination`. Ekranlar yalnızca satırın içeriğini verir; panelin
  * geometrisi ve davranışı tek yerde durur.
+ *
+ * **Tek düzen, her ekranda aynı sırayla:**
+ *   1. arama + ekranın eylem düğmeleri
+ *   2. durum etiketleri (`filters`, ek etiketler `#filters`)
+ *   3. açılır süzgeçler (`#selects`, iki sütunlu ızgara)
+ *   4. bilgi satırı: kayıt sayısı (+ `#info`) solda, sıralama sağda
+ *   5. liste, sayfalama
+ * Bir ekranın ihtiyacı yoksa o satır hiç çizilmez; yeri değişmez.
+ *
+ * Sıralama burada uygulanır: ilk seçenek verinin geldiği sıradır (`compare` yok), diğerleri
+ * istemcide karşılaştırır. Seçim `sortId` ile cihazda saklanır.
  */
 import { computed, ref, watch } from "vue";
 
@@ -11,6 +22,12 @@ export interface ListFilter {
   key: string;
   label: string;
   count?: number;
+}
+export interface ListSort<T> {
+  key: string;
+  label: string;
+  /** Verilmezse liste geldiği sırada kalır (ekranın varsayılan sırası). */
+  compare?: (a: T, b: T) => number;
 }
 
 const props = withDefaults(
@@ -24,8 +41,15 @@ const props = withDefaults(
     pageSize?: number;
     /** Satıra ek sınıf (ör. arşivlenmiş kayıt). */
     rowClass?: (item: T) => string | undefined;
+    /** Sıralama seçenekleri; ilki varsayılandır. Verilmezse sıralama seçimi çizilmez. */
+    sorts?: ListSort<T>[];
+    /** Sıralama seçiminin cihazda saklandığı ad (ekran başına bir tane). */
+    sortId?: string;
+    /** Sayının yanındaki ad: "58 kategori". Verilmezse bilgi satırında sayı yazılmaz. */
+    noun?: string;
   }>(),
-  { selectedKey: null, searchPlaceholder: "", filters: () => [], pageSize: 15, rowClass: undefined },
+  { selectedKey: null, searchPlaceholder: "", filters: () => [], pageSize: 15, rowClass: undefined,
+    sorts: () => [], sortId: "", noun: "" },
 );
 const search = defineModel<string>("search", { default: "" });
 const filter = defineModel<string>("filter", { default: "" });
@@ -34,17 +58,32 @@ const emit = defineEmits<{ select: [item: T] }>();
 const searchInput = ref<HTMLElement | null>(null);
 defineExpose({ focusSearch: () => searchInput.value?.focus() });
 
+const sortStore = computed(() => (props.sortId ? `list-sort:${props.sortId}` : ""));
+const sort = ref("");
+watch(sortStore, (name) => { sort.value = name ? localStorage.getItem(name) ?? "" : ""; }, { immediate: true });
+const activeSort = computed(() => props.sorts.find((item) => item.key === sort.value) ?? props.sorts[0]);
+function pickSort(event: Event) {
+  const key = (event as CustomEvent<{ value?: string } | null>).detail?.value;
+  if (!key || !props.sorts.some((item) => item.key === key)) return;
+  sort.value = key;
+  if (sortStore.value) localStorage.setItem(sortStore.value, key);
+}
+const rows = computed(() => {
+  const compare = activeSort.value?.compare;
+  return compare ? [...props.items].sort(compare) : props.items;
+});
+
 const page = ref(1);
-const pageCount = computed(() => Math.max(1, Math.ceil(props.items.length / props.pageSize)));
-const pageItems = computed(() => props.items.slice((page.value - 1) * props.pageSize, page.value * props.pageSize));
+const pageCount = computed(() => Math.max(1, Math.ceil(rows.value.length / props.pageSize)));
+const pageItems = computed(() => rows.value.slice((page.value - 1) * props.pageSize, page.value * props.pageSize));
 watch(pageCount, (count) => { if (page.value > count) page.value = 1; });
 // Arama ve filtre değişince ilk sayfaya dönülür; seçim değişince seçili kaydın sayfasına geçilir.
-watch([search, filter], () => { page.value = 1; });
+watch([search, filter, sort], () => { page.value = 1; });
 watch(
   () => [props.selectedKey, props.items.length] as const,
   ([key]) => {
     if (key === null || key === undefined) return;
-    const index = props.items.findIndex((item) => props.itemKey(item) === key);
+    const index = rows.value.findIndex((item) => props.itemKey(item) === key);
     if (index >= 0) page.value = Math.floor(index / props.pageSize) + 1;
   },
   { immediate: true },
@@ -90,11 +129,26 @@ function pickFilter(event: Event, key: string) {
       <slot name="filters" />
     </div>
 
+    <div v-if="$slots.selects" class="lp-selects"><slot name="selects" /></div>
+
+    <div v-if="noun || $slots.info || sorts.length > 1" class="lp-info">
+      <span class="lp-info-text">
+        <b v-if="noun">{{ items.length.toLocaleString("tr-TR") }} {{ noun }}</b>
+        <slot name="info" />
+      </span>
+      <label v-if="sorts.length > 1" class="lp-sort">
+        <span>Sırala</span>
+        <bl-select size="small" :value="activeSort?.key" @bl-select="pickSort">
+          <bl-select-option v-for="item in sorts" :key="item.key" :value="item.key">{{ item.label }}</bl-select-option>
+        </bl-select>
+      </label>
+    </div>
+
     <slot name="summary" />
 
     <div class="lp-rows om-scroll">
       <slot name="body">
-        <bl-table v-if="items.length" class="dense lp-table">
+        <bl-table v-if="rows.length" class="dense lp-table">
           <bl-table-body>
             <bl-table-row
               v-for="item in pageItems"
@@ -139,6 +193,34 @@ function pickFilter(event: Event, key: string) {
   gap: var(--bl-size-3xs);
   padding: 0 var(--bl-size-xs) var(--bl-size-2xs);
 }
+.lp-selects {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--bl-size-3xs);
+  padding: 0 var(--bl-size-xs) var(--bl-size-2xs);
+}
+/* Tek kalan süzgeç satırı doldurur; yarım genişlikte boşluk bırakmaz. */
+.lp-selects > :deep(:last-child:nth-child(odd)) { grid-column: 1 / -1; }
+.lp-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bl-size-2xs);
+  min-height: var(--bl-size-2xl);
+  padding: 0 var(--bl-size-xs) var(--bl-size-2xs);
+  font: var(--bl-font-body-text-3);
+  color: var(--bl-color-neutral-dark);
+}
+.lp-info-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bl-size-3xs) var(--bl-size-2xs);
+  min-width: 0;
+}
+.lp-info-text b { font: var(--bl-font-title-4-medium); color: var(--bl-color-neutral-darkest); }
+.lp-sort { display: flex; align-items: center; gap: var(--bl-size-2xs); flex: none; }
+.lp-sort bl-select { width: 11.5rem; }
 .lp-count { margin-inline-start: var(--bl-size-3xs); opacity: 0.7; font-variant-numeric: tabular-nums; }
 .lp-rows { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--bl-size-xs) var(--bl-size-xs); }
 .lp-table { height: auto; }

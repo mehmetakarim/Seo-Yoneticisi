@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useStore } from "../store";
-import type { FilterKey } from "../types";
+import type { FilterKey, ProductRow } from "../types";
 import Icon from "./Icon.vue";
-import ListPanel from "./ListPanel.vue";
+import ListPanel, { type ListSort } from "./ListPanel.vue";
 import Tip from "./Tip.vue";
 
 const store = useStore();
@@ -24,6 +24,13 @@ const filter = computed({ get: () => store.filter as string, set: (key: string) 
 const search = computed({ get: () => store.search, set: (value: string) => store.setSearch(value) });
 
 const okBadge = (b: string) => b === "uygun" || b === "tamamlandi";
+
+const sorts: ListSort<ProductRow>[] = [
+  { key: "default", label: "Katalog sırası" },
+  { key: "name", label: "Ad: A → Z", compare: (a, b) => a.name.localeCompare(b.name, "tr") },
+  { key: "health-low", label: "SEO skoru: düşük → yüksek", compare: (a, b) => a.health - b.health },
+  { key: "health-high", label: "SEO skoru: yüksek → düşük", compare: (a, b) => b.health - a.health },
+];
 </script>
 
 <template>
@@ -36,6 +43,9 @@ const okBadge = (b: string) => b === "uygun" || b === "tamamlandi";
     :selected-key="store.selectedSku"
     search-placeholder="Ürün adı veya SKU ara"
     :filters="filters"
+    :sorts="sorts"
+    sort-id="products"
+    noun="ürün"
     @select="(p) => store.select(p.sku)"
   >
     <template #row="{ item: p }">
@@ -46,30 +56,34 @@ const okBadge = (b: string) => b === "uygun" || b === "tamamlandi";
         </div>
         <div class="product-text">
           <div class="lp-name">{{ p.name }}</div>
-          <div class="lp-sub">{{ p.sku }}</div>
+          <div class="lp-sub">{{ p.sku }}<template v-if="p.brand"> · {{ p.brand }}</template></div>
+          <!-- Durum rozetleri adın altında: sağ sütunda dururken adı dört satıra bölüyorlardı. -->
+          <div class="lp-badges">
+            <bl-badge v-if="p.feed_changed" size="small" icon="change" class="tone-hatali"
+              :title="`Onaydan sonra feed verisi değişti: ${p.feed_changed}`">Değişti</bl-badge>
+            <!-- ⚠️ "Tamamlandı" rozeti mağazaya gönderime BAKMIYOR (`overall` öyle tanımlı).
+                 Skor bakıyor: 85 gösteren bir ürün yerelde tamamlanmış ama Google onu hiç
+                 görmemiş olabilir. Ölçümde 1 ürün tam böyleydi (Faz D). -->
+            <bl-badge v-else-if="p.meta_done && p.details_done" size="small" icon="check" class="tone-uygun">Tamamlandı</bl-badge>
+            <template v-else>
+              <bl-badge size="small" :icon="okBadge(p.meta_badge) ? 'check' : undefined"
+                :class="okBadge(p.meta_badge) ? 'tone-uygun' : 'tone-tamamlandi'">Meta</bl-badge>
+              <bl-badge size="small" :icon="okBadge(p.details_badge) ? 'check' : undefined"
+                :class="okBadge(p.details_badge) ? 'tone-uygun' : 'tone-tamamlandi'">Açıklama</bl-badge>
+            </template>
+          </div>
         </div>
       </div>
     </template>
 
     <template #meta="{ item: p }">
-      <span class="product-meta">
-        <bl-badge v-if="p.feed_changed" size="small" icon="change" class="tone-hatali"
-          :title="`Onaydan sonra feed verisi değişti: ${p.feed_changed}`">Değişti</bl-badge>
-        <!-- ⚠️ "Tamamlandı" rozeti mağazaya gönderime BAKMIYOR (`overall` öyle tanımlı).
-             Skor bakıyor: 85 gösteren bir ürün yerelde tamamlanmış ama Google onu hiç
-             görmemiş olabilir. Ölçümde 1 ürün tam böyleydi (Faz D). -->
-        <bl-badge v-else-if="p.meta_done && p.details_done" size="small" icon="check" class="tone-uygun">Tamamlandı</bl-badge>
-        <template v-else>
-          <bl-badge size="small" :icon="okBadge(p.meta_badge) ? 'check' : undefined"
-            :class="okBadge(p.meta_badge) ? 'tone-uygun' : 'tone-tamamlandi'">Meta</bl-badge>
-          <bl-badge size="small" :icon="okBadge(p.details_badge) ? 'check' : undefined"
-            :class="okBadge(p.details_badge) ? 'tone-uygun' : 'tone-tamamlandi'">Açıklama</bl-badge>
-        </template>
-        <Tip v-if="p.health < 100" placement="left"
-          :text="`SEO sağlık skoru ${p.health}/100 · eksik: ${p.health_missing.map((m) => m.label).join(', ')}`">
-          <bl-badge size="small" :class="p.health < 50 ? 'tone-eksik' : 'tone-bekliyor'">{{ p.health }}</bl-badge>
-        </Tip>
-      </span>
+      <Tip placement="left"
+        :text="p.health < 100 ? `SEO sağlık skoru ${p.health}/100 · eksik: ${p.health_missing.map((m) => m.label).join(', ')}` : 'SEO sağlık skoru 100/100'">
+        <span class="lp-stack">
+          <span class="lp-name" :class="{ low: p.health < 50 }">{{ p.health }}</span>
+          <span class="lp-sub">SEO</span>
+        </span>
+      </Tip>
     </template>
 
     <template #empty>
@@ -95,7 +109,8 @@ const okBadge = (b: string) => b === "uygun" || b === "tamamlandi";
 <style scoped>
 .product-row { display: flex; align-items: center; gap: var(--bl-size-2xs); min-width: 0; }
 .product-text { min-width: 0; }
-.product-meta { display: flex; align-items: center; justify-content: flex-end; gap: var(--bl-size-3xs); }
+.product-row { align-items: flex-start; }
+.lp-name.low { color: var(--red); }
 .thumb {
   width: var(--bl-size-3xl);
   height: var(--bl-size-3xl);

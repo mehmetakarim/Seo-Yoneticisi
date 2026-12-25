@@ -676,6 +676,8 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
           <bl-table-row>
             <bl-table-header-cell>Kalem</bl-table-header-cell>
             <bl-table-header-cell style="--bl-table-header-cell-width: 90px"><span class="cell-end">Adet</span></bl-table-header-cell>
+            <!-- 🔴 Maliyet yalnızca ekranda: ekip fiyat verirken alışı başka ekranda aramasın. Belgede yok. -->
+            <bl-table-header-cell style="--bl-table-header-cell-width: 104px"><span class="cell-end" title="Birim alış fiyatı. Müşteriye giden belgede yer almaz.">Maliyet</span></bl-table-header-cell>
             <bl-table-header-cell style="--bl-table-header-cell-width: 120px"><span class="cell-end">Birim</span></bl-table-header-cell>
             <bl-table-header-cell style="--bl-table-header-cell-width: 84px"><span class="cell-end">KDV</span></bl-table-header-cell>
             <bl-table-header-cell style="--bl-table-header-cell-width: 120px"><span class="cell-end">Tutar</span></bl-table-header-cell>
@@ -692,6 +694,10 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
             <bl-table-cell>
               <bl-input size="small" :readonly="satirKilidi" type="number" min="0" step="1" :value="it.qty" @bl-change="satirKaydet(it, { qty: Number($event.detail) })" />
             </bl-table-cell>
+            <bl-table-cell><span class="cell-end">
+              <span v-if="it.cost != null" class="maliyet">{{ bicim(it.cost) }}</span>
+              <span v-else class="maliyet yok" title="Elle eklenen satırın maliyeti bilinmiyor.">—</span>
+            </span></bl-table-cell>
             <bl-table-cell>
               <bl-input size="small" :readonly="satirKilidi" type="number" min="0" step="0.01" :value="it.unit_price" @bl-change="satirKaydet(it, { unit_price: Number($event.detail) })" />
             </bl-table-cell>
@@ -965,8 +971,13 @@ input {
 .marj.negative {
   color: var(--badge-eksik-c);
 }
-.marj.yok {
+.marj.yok,
+.maliyet.yok {
   color: var(--c-faint);
+}
+.maliyet {
+  font-variant-numeric: tabular-nums;
+  color: var(--c-soft);
 }
 .sil {
   border: none;
