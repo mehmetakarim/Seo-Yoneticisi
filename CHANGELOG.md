@@ -13,6 +13,15 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.23.9
+
+- **Listelerde tek düzen.** Ürünler, Kategoriler, Markalar, İçerikler, Kişiler ve Teklifler aynı sırayı izler: arama, durum etiketleri, süzgeçler, kayıt sayısı ve sıralama.
+- **Sıralama.** Her listede Sırala seçimi var (tarih, ad, tutar, gösterim, SEO skoru gibi); seçiminiz ekran başına hatırlanır.
+- **Kartlarda tarih.** Teklifte kayıt tarihi, kişide son temas, kategori ve markada son gönderim tarihi kartın üzerinde.
+- **Teklif araması.** Teklifler numara ya da müşteri adıyla aranabilir.
+- **Daha sade kartlar.** Durum rozetleri adın altında; ürün adları artık rozetler yüzünden bölünmez.
+- **Teklifte maliyet.** Kalem tablosunda birim alış fiyatı görünür; müşteriye giden belgede yer almaz.
+
 ## v0.23.8
 
 - **Kategori, marka ve içerik ekranları yenilendi.** Detay alanı artık ürün ekranındaki düzende: hedef kelime ve Üret, Kaydet, Gönder düğmeleri üstte sabit; başlık ve açıklama uzunluk çubuğu ve kontrollerle; tanıtım metni ayrı kartta.
