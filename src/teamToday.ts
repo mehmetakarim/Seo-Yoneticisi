@@ -8,6 +8,7 @@ import { loadGscReport } from "./teamGscReport";
 import { storeKinds } from "./ideasoftInventory";
 import { listTeamProductSeo } from "./teamProductSeo";
 import { listTeamStorePages } from "./teamStorePages";
+import { listSalesAbandoned, type SalesAbandoned } from "./teamSales";
 import type { Contact, ItemRef, OpportunityReport, StorePageDetail } from "./types";
 
 type Kind = ItemRef["kind"];
@@ -33,7 +34,44 @@ export type TeamTodayInputs = {
   pages: Pick<StorePageDetail, "kind" | "slug" | "remote_id" | "status">[];
   contacts: ContactForQueue[];
   decisions: Decision[];
+  abandoned: AbandonedForQueue[];
 };
+/** Rust `SharedTodayAbandoned` ile birebir. */
+type AbandonedForQueue = {
+  reference: string; name: string; kind: "order" | "cart"; amount: number; first_item: string;
+  item_count: number; age_days: number; phone: string; handled: boolean;
+};
+/** Bu kadar günden eski terk edilen kayıt artık aranacak iş sayılmaz. */
+export const ABANDONED_TASK_DAYS = 14;
+
+/** Görev olacak terk edilen kayıtlar: yeni, tutarı olan ve ulaşılabilecek (telefon ya da e-posta) olanlar. */
+export function abandonedForQueue(rows: readonly SalesAbandoned[], now = Date.now()): AbandonedForQueue[] {
+  return rows.flatMap((row) => {
+    const stamp = Date.parse(row.remote_updated_at ?? row.started_at ?? "");
+    const age = Number.isFinite(stamp) ? Math.floor((now - stamp) / 86_400_000) : NaN;
+    if (!Number.isFinite(age) || age > ABANDONED_TASK_DAYS || !(row.amount && row.amount > 0)) return [];
+    if (!row.customer_phone && !row.customer_email) return [];
+    return [{
+      reference: `${row.kind}:${row.session_id}`, name: row.customer_name || row.customer_email || row.customer_phone,
+      kind: row.kind, amount: row.amount, first_item: row.items[0]?.name ?? "", item_count: row.items.length,
+      age_days: Math.max(0, age), phone: row.customer_phone, handled: !!row.handled_at,
+    }];
+  });
+}
+// Önbellekten kurulan ilk kuyrukta da terk edilenler görünsün diye son okunan liste tutulur.
+let lastAbandoned: { scope: string; rows: AbandonedForQueue[] } | undefined;
+async function loadAbandoned(scope: string, cachedOnly: boolean) {
+  const known = lastAbandoned?.scope === scope ? lastAbandoned.rows : [];
+  if (cachedOnly) return known;
+  try {
+    const rows = abandonedForQueue(await listSalesAbandoned());
+    lastAbandoned = { scope, rows };
+    return rows;
+  } catch {
+    // Sipariş tabloları kurulmamış ya da bağlantı yok: kuyruk terk edilenler olmadan kurulur.
+    return known;
+  }
+}
 type DecisionRequest = {
   target_workspace: string;
   operation_id: string;
@@ -146,12 +184,13 @@ async function decisionOverlay(scope: string, canEdit?: boolean) {
 
 export async function loadTeamTodayInputs(scope: string, cachedOnly = false): Promise<TeamTodayInputs> {
   current(scope);
-  const [report, catalog, seo, outcomes, contacts, pages, decisions] = await Promise.all([
+  const [report, catalog, seo, outcomes, contacts, pages, decisions, abandoned] = await Promise.all([
     loadGscReport(cachedOnly), cachedOnly ? readCachedTeamCatalog() : refreshTeamCatalog(),
     listTeamProductSeo(cachedOnly), teamOutcomeInputs(cachedOnly),
     teamContacts.list("", false, "", "", cachedOnly),
     Promise.all(storeKinds.map((kind) => listTeamStorePages(kind, cachedOnly))),
     cachedOnly ? decisionOverlay(scope) : readDecisions(scope, true),
+    loadAbandoned(scope, cachedOnly),
   ]);
   current(scope);
   return {
@@ -169,6 +208,7 @@ export async function loadTeamTodayInputs(scope: string, cachedOnly = false): Pr
     contacts: contacts.flatMap(({ id, revision, name, company, last_contact_at, next_step_at, next_step_note, archived }) =>
       typeof id === "string" ? [{ id, revision, name, company, last_contact_at, next_step_at, next_step_note, archived }] : []),
     decisions,
+    abandoned,
   };
 }
 

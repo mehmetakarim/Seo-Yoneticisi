@@ -6,18 +6,21 @@
  */
 import { computed, ref, watch } from "vue";
 import { couponKey, suggestMatches, type MatchQuote } from "../../salesMatching";
-import type { MatchMethod } from "../../teamSales";
+import type { MatchMethod, SalesAbandoned, SalesContact } from "../../teamSales";
 import { orderStatusLabel, salesState } from "../../teamSales";
 import Icon from "../Icon.vue";
 import SeoCard from "../SeoCard.vue";
 import { STATE, abandonedTitle, dateTime, day, money, orderTitle, quantity, type SalesRow } from "./salesView";
 
-const props = defineProps<{ row: SalesRow | null; quotes: MatchQuote[]; busy: boolean }>();
+const props = defineProps<{ row: SalesRow | null; quotes: MatchQuote[]; busy: boolean; contact: SalesContact | null }>();
 const emit = defineEmits<{
   match: [order: number, quote: string, method: MatchMethod];
   unmatch: [order: number];
   count: [order: number, decision: boolean | null];
   openQuote: [quote: string];
+  openContact: [contact: string];
+  addContact: [row: SalesAbandoned];
+  handled: [key: string];
 }>();
 const order = computed(() => props.row?.type === "order" ? props.row.order : null);
 const abandoned = computed(() => props.row?.type === "abandoned" ? props.row.abandoned : null);
@@ -204,9 +207,38 @@ const totals = computed(() => {
         <p v-else class="note">Sepet içeriği IdeaSoft yanıtında gelmedi.</p>
       </SeoCard>
 
+      <SeoCard icon="phone" title="Takip" stack
+        :sub="abandoned.handled_at ? 'Bu kayıtla ilgilenildi' : 'Müşteriyi arayın; temas ve sonraki adım kişi kartında tutulur'"
+        :badge-label="abandoned.handled_at ? 'İlgilenildi' : 'Aranacak'"
+        :badge-style="abandoned.handled_at ? { background: 'var(--badge-tamamlandi-bg)', color: 'var(--badge-tamamlandi-c)' } : { background: 'var(--badge-bekliyor-bg)', color: 'var(--badge-bekliyor-c)' }">
+        <div class="match">
+          <div class="match-main">
+            <template v-if="contact">
+              <span class="match-no">{{ contact.name }}<template v-if="contact.company"> · {{ contact.company }}</template></span>
+              <span class="soft">Kişilerde kayıtlı. Temas eklemek ve sonraki adım vermek için kartını açın.</span>
+            </template>
+            <template v-else>
+              <span class="match-no">Kişilerde kayıtlı değil</span>
+              <span class="soft">Eklerseniz ad, e-posta, telefon ve bıraktığı sepet kişi kartına yazılır; temas oradan eklenir.</span>
+            </template>
+          </div>
+          <bl-button v-if="contact" size="small" icon="external_link" @bl-click="emit('openContact', contact.id)">Kişi kartını aç</bl-button>
+          <bl-button v-else size="small" icon="plus" :disabled="busy || !(abandoned.customer_email || abandoned.customer_phone)"
+            @bl-click="emit('addContact', abandoned)">Kişilere ekle ve aç</bl-button>
+        </div>
+        <div class="match">
+          <div class="match-main">
+            <span class="soft">{{ abandoned.handled_at ? `İlgilenildi · ${dateTime(abandoned.handled_at)}` : "Aradıktan sonra işaretleyin; kayıt Görevler listesinden düşer." }}</span>
+          </div>
+          <bl-button v-if="!abandoned.handled_at" variant="secondary" kind="neutral" size="small" icon="check" :disabled="busy"
+            @bl-click="row && emit('handled', row.key)">İlgilenildi</bl-button>
+        </div>
+      </SeoCard>
+
       <SeoCard icon="users" title="İletişim">
         <dl class="facts">
           <dt>Ad</dt><dd>{{ abandoned.customer_name || "—" }}</dd>
+          <dt>Telefon</dt><dd>{{ abandoned.customer_phone || "—" }}</dd>
           <dt>E-posta</dt><dd>{{ abandoned.customer_email || "—" }}</dd>
           <dt>İlk hareket</dt><dd>{{ dateTime(abandoned.started_at) }}</dd>
         </dl>

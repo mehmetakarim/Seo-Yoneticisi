@@ -7,11 +7,11 @@
  * Bu ekran yalnızca OKUR ve eşitler; teklifle eşleştirme ve "satış say / sayma" kararı
  * sonraki adımın işi. Durum rozeti şimdiden kuralı gösteriyor ki rakamlar sürpriz olmasın.
  */
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { teamUser, teamWorkspace } from "../../teamConnection";
 import {
   countSalesOrder, listSalesAbandoned, listSalesOrders, loadMatchQuotes, markQuoteWon, matchCouponOrders,
-  matchSalesOrder, orderStatusLabel, salesState, syncSales,
+  findSalesContact, matchSalesOrder, orderStatusLabel, salesOffline, salesState, syncSales,
   type MatchMethod, type MatchQuotes, type SalesAbandoned, type SalesOrder, type SalesState,
 } from "../../teamSales";
 import { useStore } from "../../store";
@@ -31,11 +31,12 @@ const selected = ref<string | null>(null);
 const orders = ref<SalesOrder[]>([]);
 const abandoned = ref<SalesAbandoned[]>([]);
 const loading = ref(false);
+const offline = ref(false);
 const error = ref("");
 const syncing = ref(false);
 const progress = ref("");
 const workspaceOpen = computed(() => !!(teamUser.value && teamWorkspace.value));
-const quotes = ref<MatchQuotes>({ list: [], byId: new Map() });
+const quotes = ref<MatchQuotes>({ list: [], byId: new Map(), contacts: [] });
 const saving = ref(false);
 
 /** Teklifler eşleştirme için ayrıca yüklenir; yüklenemezse sipariş listesi yine çalışır. */
@@ -66,6 +67,53 @@ const match = (id: number, quote: string, method: MatchMethod) => decide(async (
 });
 const unmatch = (id: number) => decide(async () => { await matchSalesOrder(id, null, null); return "Eşleşme kaldırıldı. Teklifin durumu değişmedi."; });
 const count = (id: number, decision: boolean | null) => decide(() => countSalesOrder(id, decision));
+
+// --- Terk edilen kaydın takibi: kişi kartı ve "ilgilenildi" işareti ---
+function openContact(id: string) {
+  store.page = "contacts";
+  void store.openContact(id);
+}
+/** Kişilerde yoksa ekler; temas ve sonraki adım oradan yürür. */
+async function addContact(row: SalesAbandoned) {
+  if (saving.value) return;
+  saving.value = true;
+  try {
+    const items = row.items.map((item) => item.name).filter(Boolean).slice(0, 3).join(", ");
+    const id = await store.saveContact({
+      id: null, name: row.customer_name || row.customer_email || row.customer_phone, company: "", email: row.customer_email,
+      phone: row.customer_phone, channel: "site müşterisi",
+      note: `Sitede ${row.kind === "order" ? "ödeme adımında" : "sepette"} bıraktı (${day(row.remote_updated_at ?? row.started_at)}): ` +
+        `${items || "sepet içeriği bilinmiyor"} — ${money(row.amount, "TL")}`,
+      nextStepAt: null, nextStepNote: "",
+    });
+    if (id === null) return;
+    // Sepetteki ürünler kişinin "İlgilendiği ürünler" listesine de eklenir.
+    for (const sku of [...new Set(row.items.map((item) => item.sku).filter(Boolean))].slice(0, 5)) {
+      await store.linkContactProduct(id, sku);
+    }
+    await loadQuotes();
+    store.page = "contacts";
+  } finally {
+    saving.value = false;
+  }
+}
+/** Görevler'deki "Yapıldı" ile aynı kayıt: kayıt ilgilenildi olur ve bir daha görev olarak çıkmaz. */
+async function markHandled(key: string) {
+  if (saving.value) return;
+  saving.value = true;
+  try {
+    if (!store.today) await store.loadToday();
+    await store.completeQueueItem("cart", key);
+    // Karar Supabase'e yazıldıktan sonra kaydın "ilgilenildi" bilgisi geri okunur.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await load();
+  } finally {
+    saving.value = false;
+  }
+}
+const currentContact = computed(() => current.value?.type === "abandoned"
+  ? findSalesContact(quotes.value.contacts, current.value.abandoned.customer_email, current.value.abandoned.customer_phone) : null);
+
 function openQuote(id: string) {
   store.page = "quotes";
   void store.openQuote(id);
@@ -77,6 +125,7 @@ async function load() {
   error.value = "";
   try {
     [orders.value, abandoned.value] = await Promise.all([listSalesOrders(), listSalesAbandoned()]);
+    offline.value = salesOffline.value;
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause);
   } finally {
@@ -113,7 +162,18 @@ async function sync() {
   }
 }
 
-onMounted(() => { void load(); void loadQuotes(); });
+// Siparişleri sunucudaki zamanlanmış toplayıcı alır; ekran açıkken liste kendiliğinden yenilenir.
+let refresh: ReturnType<typeof setInterval> | undefined;
+onMounted(() => {
+  void load();
+  void loadQuotes();
+  refresh = setInterval(() => { if (!syncing.value && !saving.value && document.visibilityState === "visible") void load(); }, 5 * 60_000);
+});
+onBeforeUnmount(() => clearInterval(refresh));
+const lastSync = computed(() => {
+  const latest = orders.value.reduce((max, order) => order.synced_at && order.synced_at > max ? order.synced_at : max, "");
+  return latest ? new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(latest)) : "";
+});
 watch(teamWorkspace, () => { selected.value = null; void load(); void loadQuotes(); });
 
 const orderRows = computed<SalesRow[]>(() => orders.value.map((order) => ({
@@ -153,6 +213,16 @@ const rows = computed(() => {
     return terms.every((term) => text.includes(term));
   });
 });
+// Görevler'den gelen odak: terk edilen kayıt kendi sekmesinde seçili açılır.
+watch(() => [store.focus, leftOrders.value.length + leftCarts.value.length] as const, ([focus]) => {
+  if (focus?.page !== "sales") return;
+  const row = [...leftOrders.value, ...leftCarts.value].find((item) => item.key === focus.id);
+  if (!row) return;
+  view.value = focus.id.startsWith("order:") ? "abandoned_orders" : "abandoned_carts";
+  search.value = "";
+  queueMicrotask(() => { selected.value = row.key; });
+  store.focus = null;
+}, { immediate: true });
 const current = computed(() => [...orderRows.value, ...leftOrders.value, ...leftCarts.value].find((row) => row.key === selected.value) ?? null);
 watch(view, () => { selected.value = null; });
 
@@ -192,9 +262,10 @@ const sorts: ListSort<SalesRow>[] = [
       @select="(row) => selected = row.key"
     >
       <template #toolbar>
-        <bl-button variant="secondary" kind="neutral" size="small" icon="change" :loading="syncing"
-          :disabled="syncing || !workspaceOpen" title="Siparişleri ve terk edilen kayıtları IdeaSoft'tan alır"
-          @bl-click="sync">Eşitle</bl-button>
+        <bl-button variant="tertiary" kind="neutral" size="small" icon="change" :loading="syncing"
+          :disabled="syncing || !workspaceOpen || offline"
+          title="Siparişler saat başı kendiliğinden alınır. Beklemeden şimdi almak için kullanın."
+          @bl-click="sync">Şimdi al</bl-button>
       </template>
 
       <template v-if="activeView === 'orders'" #selects>
@@ -213,6 +284,10 @@ const sorts: ListSort<SalesRow>[] = [
       <template #summary>
         <p v-if="syncing && progress" class="durum" role="status"><bl-spinner size="var(--bl-size-m)" /> {{ progress }}</p>
         <bl-alert v-if="error" class="uyari" variant="warning" :description="error" />
+        <div v-else-if="offline || lastSync" class="durum">
+          <bl-badge v-if="offline" size="small" class="tone-tamamlandi">Çevrimdışı · Bu cihazdaki son kayıtlar</bl-badge>
+          <span v-if="lastSync">Son eşitleme {{ lastSync }}</span>
+        </div>
       </template>
 
       <template #row="{ item: row }">
@@ -265,7 +340,8 @@ const sorts: ListSort<SalesRow>[] = [
         </template>
       </template>
     </ListPanel>
-    <SalesDetail :row="current" :quotes="quotes.list" :busy="saving" @match="match" @unmatch="unmatch" @count="count" @open-quote="openQuote" />
+    <SalesDetail :row="current" :quotes="quotes.list" :busy="saving" @match="match" @unmatch="unmatch" @count="count" @open-quote="openQuote"
+      :contact="currentContact" @open-contact="openContact" @add-contact="addContact" @handled="markHandled" />
   </div>
 </template>
 

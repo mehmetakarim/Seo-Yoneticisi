@@ -54,6 +54,53 @@ pub struct SharedTodayInputs {
     contacts: Vec<SharedTodayContact>,
     decisions: Vec<SharedTodayDecision>,
     focus_scope: Option<String>,
+    /// Eski istemci bu alanı göndermez; o zaman terk edilen işi çıkmaz.
+    #[serde(default)]
+    abandoned: Vec<SharedTodayAbandoned>,
+}
+
+/// Sitede yarıda bırakılmış sepet ya da ödeme adımı. Yaş ve süzme istemcide hesaplanır;
+/// burası yalnızca metni biçimler ve "ilgilenildi" kaydına bakar.
+#[derive(serde::Deserialize)]
+struct SharedTodayAbandoned {
+    /// `order:<oturum>` ya da `cart:<oturum>` — karar kaydının anahtarı.
+    reference: String,
+    name: String,
+    /// "order" = ödeme adımında bıraktı, "cart" = sepette bıraktı.
+    kind: String,
+    amount: f64,
+    first_item: String,
+    item_count: usize,
+    age_days: i64,
+    phone: String,
+    handled: bool,
+}
+
+fn tl(amount: f64) -> String {
+    let digits = (amount.max(0.0).round() as i64).to_string();
+    let mut out = String::new();
+    for (i, ch) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push('.');
+        }
+        out.push(ch);
+    }
+    format!("{out} TL")
+}
+
+fn abandoned_reason(row: &SharedTodayAbandoned) -> String {
+    let mut parts = vec![
+        if row.kind == "order" { "ödeme adımında bıraktı".to_string() } else { "sepette bıraktı".to_string() },
+        tl(row.amount),
+    ];
+    if !row.first_item.is_empty() {
+        parts.push(if row.item_count > 1 { format!("{} +{} ürün", row.first_item, row.item_count - 1) } else { row.first_item.clone() });
+    }
+    parts.push(match row.age_days { d if d <= 0 => "bugün".into(), 1 => "dün".into(), d => format!("{d} gün önce") });
+    if !row.phone.is_empty() {
+        parts.push(row.phone.clone());
+    }
+    parts.join(" · ")
 }
 
 #[derive(serde::Deserialize)]
@@ -249,6 +296,7 @@ pub(crate) fn ref_key(r: &ItemRef) -> (&'static str, String) {
         ItemRef::Page(s) => ("page", s.clone()),
         ItemRef::Contact(s) => ("contact", s.clone()),
         ItemRef::Query(s) => ("query", s.clone()),
+        ItemRef::Cart(s) => ("cart", s.clone()),
     }
 }
 
@@ -261,6 +309,7 @@ fn ref_from(kind: &str, r: String) -> ItemRef {
         "page" => ItemRef::Page(r),
         "contact" => ItemRef::Contact(r),
         "query" => ItemRef::Query(r),
+        "cart" => ItemRef::Cart(r),
         _ => ItemRef::Product(r),
     }
 }
@@ -327,6 +376,8 @@ struct CandidateData<'a> {
     decided_pages: HashSet<String>,
     active_slugs: HashSet<String>,
     contacts: Vec<(String, DueContact)>,
+    /// Bugün işaretlenen terk edilen kayıtlar; "yapıldı" madde gün boyu listede kalsın diye.
+    done_carts: HashSet<String>,
     shared: Option<&'a SharedTodayInputs>,
 }
 
@@ -363,6 +414,7 @@ fn candidates(
         decided_pages: decided_pages(conn),
         active_slugs,
         contacts: local_contact_work(conn, &report.analyzed_at),
+        done_carts: HashSet::new(),
         shared: None,
     })
 }
@@ -603,6 +655,27 @@ fn build_candidates(
         });
     }
 
+    // ===== Terk edilen sepet =====
+    // Yalnızca ekip çalışma alanında: kayıtlar Supabase'deki sipariş eşitlemesinden gelir.
+    // İlgilenildi diye işaretlenen kayıt bir daha çıkmaz; bugün işaretlenen gün boyu üstü çizili kalır.
+    for row in input.shared.map(|shared| shared.abandoned.as_slice()).unwrap_or_default() {
+        if row.handled && !input.done_carts.contains(&row.reference) {
+            continue;
+        }
+        out.push(Candidate {
+            reference: ItemRef::Cart(row.reference.clone()),
+            bucket: Bucket::Abandoned,
+            title: row.name.clone(),
+            reason: abandoned_reason(row),
+            // ⚠️ `clicks` alanı bu kovada SEPET TUTARI (TL) taşıyor (bkz. `queue::score`).
+            clicks: row.amount.max(0.0),
+            page: "sales".into(),
+            focus_id: row.reference.clone(),
+            minutes: sure(Bucket::Abandoned, 5).0,
+            minutes_measured: sure(Bucket::Abandoned, 5).1,
+        });
+    }
+
     // ===== İçerik açığı (Faz İ) =====
     // ⚠️ Yalnızca **eylemi olan** maddeler kuyruğa giriyor: sıralanan sayfanın envanterde
     // karşılığı olmalı ki panel açılabilsin. "Sayfa yok" kovasındaki maddeler bu yüzden
@@ -773,6 +846,10 @@ pub(super) fn build_shared_today_queue(conn: &Connection, shared: &SharedTodayIn
         decided_pages: HashSet::new(),
         active_slugs: shared.pages.iter().filter(|page| page.status == 1).map(|page| page.slug.to_lowercase()).collect(),
         contacts: shared_contact_work(conn, &shared.contacts, &done, now.date()),
+        done_carts: done.iter().filter_map(|reference| match reference {
+            ItemRef::Cart(key) => Some(key.clone()),
+            _ => None,
+        }).collect(),
         shared: Some(shared),
     };
     let all = build_candidates(conn, report, &in_flight, candidates_data);
@@ -827,6 +904,7 @@ fn assemble_today_queue(
         Bucket::Upkeep,
         Bucket::Contact,
         Bucket::Content,
+        Bucket::Abandoned,
     ] {
         bucket_counts.push(BucketCount {
             bucket: b,
@@ -1014,6 +1092,48 @@ mod tests {
         let shared = build_shared_today_queue(&conn, &SharedTodayInputs::default());
         assert!(shared.items.is_empty());
         assert_eq!((shared.hidden, shared.done_count, shared.in_flight), (0, 0, 0));
+    }
+
+    #[test]
+    fn team_queue_lists_abandoned_carts_until_someone_handles_them() {
+        let conn = Connection::open_in_memory().unwrap();
+        db::init(&conn).unwrap();
+        let now = Utc::now();
+        let report = "2026-12-29T10:00:00";
+        let row = |reference: &str, kind: &str, amount: f64, handled: bool| json!({
+            "reference": reference, "name": "Ali Demir", "kind": kind, "amount": amount,
+            "first_item": "Bambu Lab P1S", "item_count": 2, "age_days": 3, "phone": "+90 532 111 22 33", "handled": handled
+        });
+        let scoped = serde_json::from_value(json!({
+            "report": { "analyzed_at": report }, "products": [], "events": [], "pages": [], "contacts": [],
+            "abandoned": [
+                row("order:open", "order", 48_000.0, false),
+                row("cart:handled", "cart", 90_000.0, true),
+                row("cart:today", "cart", 1_000.0, true),
+                row("cart:hidden", "cart", 5_000.0, false)
+            ],
+            "decisions": [
+                { "kind": "cart", "reference": "cart:today", "action": "done", "occurred_at": now.naive_utc().to_string(), "analyzed_at": report },
+                { "kind": "cart", "reference": "cart:hidden", "action": "dismiss", "occurred_at": now.to_rfc3339() }
+            ]
+        })).unwrap();
+        let queue = build_shared_today_queue(&conn, &scoped);
+        let item = |key| queue.items.iter().find(|item| item.reference.key() == key);
+        let open = item("order:open").unwrap();
+        assert_eq!((open.bucket, open.page.as_str(), open.focus_id.as_str()), (Bucket::Abandoned, "sales", "order:open"));
+        assert_eq!(open.reason, "ödeme adımında bıraktı · 48.000 TL · Bambu Lab P1S +1 ürün · 3 gün önce · +90 532 111 22 33");
+        assert_eq!(open.score, 64.0);
+        // İlgilenilen kayıt çıkmaz; bugün işaretlenen gün boyu üstü çizili kalır; gizlenen hiç çıkmaz.
+        assert!(item("cart:handled").is_none());
+        assert!(item("cart:today").unwrap().done);
+        assert!(item("cart:hidden").is_none());
+        assert_eq!(ref_key(&open.reference), ("cart", "order:open".to_string()));
+
+        // Eski istemci alanı göndermezse kuyruk terk edilenler olmadan kurulur.
+        let old = serde_json::from_value(json!({
+            "report": { "analyzed_at": report }, "products": [], "events": [], "pages": [], "contacts": [], "decisions": []
+        })).unwrap();
+        assert!(build_shared_today_queue(&conn, &old).items.is_empty());
     }
 
     #[test]

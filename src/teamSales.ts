@@ -4,7 +4,8 @@
  * Satırlar cihaza IdeaSoft'tan değil Supabase'den gelir: `team-ideasoft` işlevi her sayfayı
  * sunucuda alıp yazar, bu dosya yalnızca "bir sayfa daha al" der ve sonra tabloyu okur.
  */
-import { teamAccessIssue, teamClient, teamSession, teamWorkspace } from "./teamConnection";
+import { invoke } from "@tauri-apps/api/core";
+import { teamAccessIssue, teamClient, teamProject, teamReachable, teamSession, teamUser, teamWorkspace } from "./teamConnection";
 import { fetchTeamCouponOrders, fetchTeamCoupons, syncTeamSalesPage, type SalesSource } from "./teamIdeasoft";
 import { teamContacts } from "./teamContacts";
 import { teamQuotes } from "./teamQuotes";
@@ -36,6 +37,8 @@ export interface SalesOrder {
   item_count: number | null;
   ordered_at: string | null;
   counted: boolean | null;
+  /** Bu kaydın IdeaSoft'tan en son alındığı an. */
+  synced_at: string | null;
   quote_id: string | null;
   match_method: "coupon" | "suggested" | "manual" | null;
   team_order_items: SalesOrderItem[];
@@ -45,6 +48,8 @@ export interface SalesAbandoned {
   session_id: string;
   customer_name: string;
   customer_email: string;
+  /** Telefon göçü uygulanmadıysa boş gelir. */
+  customer_phone: string;
   amount: number | null;
   items: { sku: string; name: string; qty: number | null }[];
   mail_sent: boolean | null;
@@ -56,7 +61,7 @@ export type SalesState = "sale" | "pending" | "excluded";
 
 const orderColumns = "remote_id,transaction_id,status,payment_status,payment_type,currency,amount,tax_amount,coupon_discount,promotion_discount,shipping_amount,final_amount," +
   "customer_name,customer_email,customer_phone,member_group,billing_name,billing_tax_no,billing_tax_office,billing_city,item_count,ordered_at," +
-  "counted,quote_id,match_method,team_order_items(sku,name,qty,unit_price,currency)";
+  "counted,synced_at,quote_id,match_method,team_order_items(sku,name,qty,unit_price,currency)";
 const abandonedColumns = "kind,session_id,customer_name,customer_email,amount,items,mail_sent,started_at,remote_updated_at,handled_at";
 const missingTables = "Sipariş tabloları bu Supabase projesinde henüz kurulmadı. Önce göçü çalıştırın.";
 // `personal_status_2`: mağazanın kendi tanımladığı "Kargoya Verildi (Drop)" durumu — ürün distribütör
@@ -94,24 +99,47 @@ function context() {
   return { client, workspace };
 }
 
+/**
+ * Çevrimdışı çalışma: Supabase'den okunan son liste cihazda saklanır. Bağlantı yoksa ya da istek
+ * ağ hatasıyla düşerse saklanan liste döner; tablo yok / yetki yok gibi gerçek hatalar gizlenmez.
+ */
+const cacheScope = () => JSON.stringify([teamProject.value, teamUser.value, teamWorkspace.value, "sales"]);
+/** Son okuma cihazdaki kopyadan geldiyse true; ekran "çevrimdışı" notunu buna göre gösterir. */
+export const salesOffline = { value: false };
+async function cachedRead<T>(key: string, read: () => Promise<{ data: unknown; error: { code?: string } | null; status: number }>): Promise<T[]> {
+  const scope = cacheScope();
+  const saved = () => invoke<T[] | null>("team_cache", { scope, request: { action: "read", key } }).then((rows) => rows ?? []);
+  if (teamReachable.value === false || !navigator.onLine) { salesOffline.value = true; return saved(); }
+  const result = await read().catch(() => null);
+  if (!result || (result.error && (result.status === 0 || result.status >= 500))) { salesOffline.value = true; return saved(); }
+  if (result.error) throw readError(result.error);
+  salesOffline.value = false;
+  if (scope === cacheScope()) {
+    await invoke("team_cache", { scope, request: { action: "write", key, data: result.data } }).catch(() => undefined);
+  }
+  return result.data as T[];
+}
+
 function readError(error: { code?: string; message?: string }) {
   return new Error(error.code === "PGRST205" || error.code === "42P01" ? missingTables : "Sipariş verisi Supabase’den okunamadı.");
 }
 
 export async function listSalesOrders(limit = 500): Promise<SalesOrder[]> {
   const { client, workspace } = context();
-  const result = await client.from("team_orders").select(orderColumns).eq("workspace_id", workspace)
-    .order("ordered_at", { ascending: false, nullsFirst: false }).limit(limit).retry(false);
-  if (result.error) throw readError(result.error);
-  return result.data as unknown as SalesOrder[];
+  return cachedRead<SalesOrder>("orders", async () => await client.from("team_orders").select(orderColumns).eq("workspace_id", workspace)
+    .order("ordered_at", { ascending: false, nullsFirst: false }).limit(limit).retry(false));
 }
 
 export async function listSalesAbandoned(limit = 500): Promise<SalesAbandoned[]> {
   const { client, workspace } = context();
-  const result = await client.from("team_abandoned").select(abandonedColumns).eq("workspace_id", workspace)
+  const read = (columns: string) => client.from("team_abandoned").select(columns).eq("workspace_id", workspace)
     .order("remote_updated_at", { ascending: false, nullsFirst: false }).limit(limit).retry(false);
-  if (result.error) throw readError(result.error);
-  return result.data as unknown as SalesAbandoned[];
+  const rows = await cachedRead<SalesAbandoned>("abandoned", async () => {
+    const result = await read(`${abandonedColumns},customer_phone`);
+    // Telefon sütunu henüz eklenmemiş projede liste yine açılsın.
+    return result.error?.code === "42703" ? await read(abandonedColumns) : result;
+  });
+  return rows.map((row) => ({ ...row, customer_phone: row.customer_phone ?? "" }));
 }
 
 const day = (date: Date) => date.toISOString().slice(0, 10);
@@ -167,7 +195,8 @@ export async function syncSales(progress: (text: string) => void): Promise<Sales
 
 export type MatchMethod = "coupon" | "suggested" | "manual";
 const writeError = (error: { code?: string }) => new Error(
-  error.code === "42501" ? "Bu işlem için çalışma alanında düzenleme yetkisi gerekiyor."
+  !navigator.onLine || teamReachable.value === false ? "Bu işlem için internet ve Supabase bağlantısı gerekiyor."
+    : error.code === "42501" ? "Bu işlem için çalışma alanında düzenleme yetkisi gerekiyor."
     : error.code === "PGRST202" ? "Eşleştirme göçü bu Supabase projesinde henüz uygulanmadı."
     : error.code === "PT404" ? "Sipariş ya da teklif bulunamadı. Listeyi yenileyin."
     : "İşlem Supabase’e kaydedilemedi.");
@@ -188,14 +217,26 @@ export async function countSalesOrder(order: number, decision: boolean | null) {
   if (result.error) throw writeError(result.error);
 }
 
-export interface MatchQuotes { list: MatchQuote[]; byId: Map<string, Quote> }
+/** Terk edilen kaydı kişi kartına bağlamak için gereken kadar kişi bilgisi. */
+export interface SalesContact { id: string; name: string; company: string; email: string; phone: string }
+export interface MatchQuotes { list: MatchQuote[]; byId: Map<string, Quote>; contacts: SalesContact[] }
+
+const phoneKey = (text: string) => { const digits = text.replace(/\D/g, ""); return digits.length >= 10 ? digits.slice(-10) : ""; };
+/** Aynı e-posta ya da aynı telefonla kayıtlı kişi. */
+export function findSalesContact(contacts: readonly SalesContact[], email: string, phone: string) {
+  const mail = email.trim().toLocaleLowerCase("en"), number = phoneKey(phone);
+  if (!mail && !number) return null;
+  return contacts.find((contact) => (mail && contact.email.trim().toLocaleLowerCase("en") === mail)
+    || (number && phoneKey(contact.phone) === number)) ?? null;
+}
 
 /** Eşleştirmede kullanılan teklifler; kişi bilgisi (firma, e-posta, telefon) teklife eklenir. */
 export async function loadMatchQuotes(): Promise<MatchQuotes> {
   context();
   let quotes = await teamQuotes.list(true);
   if (!quotes.length) quotes = await teamQuotes.list();
-  const contacts = new Map((await teamContacts.list("", true, "", "", true)).map((contact) => [String(contact.id), contact]));
+  const people = await teamContacts.list("", true, "", "", true);
+  const contacts = new Map(people.map((contact) => [String(contact.id), contact]));
   const byId = new Map<string, Quote>();
   const list: MatchQuote[] = [];
   for (const quote of quotes) {
@@ -209,7 +250,11 @@ export async function loadMatchQuotes(): Promise<MatchQuotes> {
       skus: quote.items.flatMap((item) => item.sku ? [item.sku] : []),
     });
   }
-  return { list, byId };
+  return {
+    list, byId,
+    contacts: people.flatMap(({ id, name, company, email, phone, archived }) =>
+      typeof id === "string" && !archived ? [{ id, name, company, email, phone }] : []),
+  };
 }
 
 /** Sipariş satış sayılıyorsa ve teklif hâlâ "gönderildi" ise teklifi kazanıldı yapar; olmazsa sessizce bırakır. */

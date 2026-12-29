@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handleIdeasoft, setCartPauseForTests } from "./handler.ts";
+import { handleIdeasoft, handleSalesCollector, setCartPauseForTests } from "./handler.ts";
 setCartPauseForTests(0);
 
 const workspace = "11111111-1111-4111-8111-111111111111";
@@ -744,7 +744,7 @@ test("catalog pages return only the light product summary used for EOL matching"
   assert.equal((await fixture({ role: "viewer" }).run({ operation: "catalog", page: 1 })).status, 403);
 });
 
-function salesFixture(remote: unknown, options: { role?: string; ingestStatus?: number; cart?: (id: string) => Response } = {}) {
+function salesFixture(remote: unknown, options: { role?: string; ingestStatus?: number; cart?: (id: string) => Response; extra?: (url: string) => Response } = {}) {
   const ingests: { target_workspace: string; source: string; payload: Record<string, unknown>[] }[] = [];
   const merchantUrls: string[] = [];
   const f = fixture({
@@ -757,6 +757,7 @@ function salesFixture(remote: unknown, options: { role?: string; ingestStatus?: 
       merchantUrls.push(url);
       const cart = /\/admin-api\/carts\/(\d+)$/.exec(url);
       if (cart) return options.cart ? options.cart(cart[1]) : Response.json({ error: "not found" }, { status: 404 });
+      if (/\/admin-api\/(pre_order_infos\/|member_addresses\?)/.test(url)) return options.extra ? options.extra(url) : Response.json({}, { status: 404 });
       return Response.json(remote);
     },
   });
@@ -822,7 +823,7 @@ test("sales sync stores abandoned orders and carts by session", async () => {
   // Sepet okunamazsa kayıt yine yazılır, yalnızca içeriği boş kalır.
   assert.deepEqual(orders.merchantUrls, [`${configuredOrigin}/admin-api/abandoned_orders?limit=20&page=1`, `${configuredOrigin}/admin-api/carts/3`]);
   assert.deepEqual(orders.ingests[0].payload, [{
-    session_id: "abc", customer_name: "Ali Demir", customer_email: "ali@example.com", member_id: null, amount: 480.5,
+    session_id: "abc", customer_name: "Ali Demir", customer_email: "ali@example.com", customer_phone: "", member_id: null, amount: 480.5,
     cart_id: 3, items: [], mail_sent: true, started_at: "2026-12-22T05:00:00.000Z", remote_updated_at: null,
   }]);
 
@@ -831,7 +832,7 @@ test("sales sync stores abandoned orders and carts by session", async () => {
     { sessionId: "s1", mailStatus: 0, member: { id: 4 }, priceWithTax: 90, cart: { id: 8 } },
     { sessionId: "s2", mailStatus: 0, member: { id: 5 }, priceWithTax: 10, cart: { id: 9 } },
     { sessionId: "s3", mailStatus: 0, priceWithTax: 10, cart: { id: 10 } },
-  ], { cart: (id) => id === "8" ? Response.json({ id: 8, member: { id: 4, firstname: "Ece", surname: "Ak", email: "ECE@example.com" },
+  ], { cart: (id) => id === "8" ? Response.json({ id: 8, member: { id: 4, firstname: "Ece", surname: "Ak", email: "ECE@example.com", phoneNumber: "0216 000", mobilePhoneNumber: "+90 (532) 111 22 33" },
     items: [{ id: 1, quantity: 2, product: { sku: "SKU-9", fullName: "Kablo 2 m", name: "Kablo" } }, { id: 2, productSku: "SKU-7", productName: "Adaptör", productQuantity: 1 }] })
     : Response.json({}, { status: 429 }) });
   const reply = await carts.run({ operation: "sales_sync", source: "abandoned_carts", page: 1 });
@@ -841,6 +842,7 @@ test("sales sync stores abandoned orders and carts by session", async () => {
   assert.equal(carts.ingests[0].source, "abandoned_carts");
   assert.equal(carts.ingests[0].payload[0].customer_name, "Ece Ak");
   assert.equal(carts.ingests[0].payload[0].customer_email, "ece@example.com");
+  assert.equal(carts.ingests[0].payload[0].customer_phone, "+90 (532) 111 22 33");
   assert.deepEqual(carts.ingests[0].payload[0].items, [{ sku: "SKU-9", name: "Kablo 2 m", qty: 2 }, { sku: "SKU-7", name: "Adaptör", qty: 1 }]);
   assert.deepEqual(carts.ingests[0].payload[1].items, []);
 });
@@ -867,6 +869,24 @@ test("sales sync rejects bad requests, viewers and a failed store write", async 
   assert.equal(empty.ingests.length, 0);
 });
 
+test("abandoned records get a phone from the checkout address, else from the member's saved addresses", async () => {
+  const f = salesFixture([
+    { sessionId: "p1", customerFirstname: "Ali", customerSurname: "Demir", priceWithTax: 100, cart: { id: 1 }, preOrderInfo: { id: 7 } },
+    { sessionId: "p2", priceWithTax: 100, cart: { id: 2 }, member: { id: 9 } },
+    { sessionId: "p3", priceWithTax: 100, cart: { id: 3 }, member: { id: 10 }, preOrderInfo: { id: 8, billingPhoneNumber: "0212 555 00 00" } },
+  ], {
+    cart: (id) => Response.json({ id: Number(id), items: [], member: id === "2" ? { id: 9, firstname: "Ece", surname: "Ak", mobilePhoneNumber: "" } : undefined }),
+    extra: (url) => url.includes("/pre_order_infos/7") ? Response.json({ id: 7, shippingPhoneNumber: "0312 111 22 33", shippingMobilePhoneNumber: "+90 (532) 000 11 22" })
+      : url.includes("member_addresses?limit=5&member=9") ? Response.json([{ id: 1, phoneNumber: "-" }, { id: 2, mobilePhoneNumber: "0533 444 55 66" }])
+      : Response.json({}, { status: 404 }),
+  });
+  assert.equal((await f.run({ operation: "sales_sync", source: "abandoned_orders", page: 1 })).status, 200);
+  assert.deepEqual(f.ingests[0].payload.map((row) => row.customer_phone), ["+90 (532) 000 11 22", "0533 444 55 66", "0212 555 00 00"]);
+  // Telefonu liste yanıtında gelen kayıt için ek okuma yapılmaz.
+  assert.deepEqual(f.merchantUrls.slice(1).map((url) => url.replace(`${configuredOrigin}/admin-api/`, "")),
+    ["carts/1", "pre_order_infos/7", "carts/2", "member_addresses?limit=5&member=9", "carts/3"]);
+});
+
 test("coupons lists only used coupon codes and coupon_orders asks per code", async () => {
   const list = salesFixture([{ id: 3, code: " T-2026-AB12 ", currentUsage: 2 }, { id: 2, code: "YENI10", currentUsage: 0 }, { id: 1, code: "abc" }, { id: 4, code: "BILINMEYEN" }]);
   assert.deepEqual(await (await list.run({ operation: "coupons", page: 1 })).json(),
@@ -884,4 +904,78 @@ test("coupons lists only used coupon codes and coupon_orders asks per code", asy
     assert.equal((await salesFixture([]).run({ operation: "coupon_orders", codes })).status, 400);
   }
   assert.equal((await salesFixture([], { role: "viewer" }).run({ operation: "coupon_orders", codes: ["KUPON1"] })).status, 403);
+});
+
+const syncToken = "sales-sync-token-0123456789abcdef0123";
+function collectorFixture(options: { orders?: unknown[]; pendingCoupons?: boolean; coupons?: unknown[]; couponOrders?: unknown[]; ingestStatus?: number } = {}) {
+  const merchantUrls: string[] = [], rpcs: { name: string; body: Record<string, unknown> }[] = [];
+  const env = (key: string) => ({
+    SUPABASE_URL: "https://project.supabase.co", SUPABASE_SECRET_KEYS: '{"default":"sb_secret_test-only"}',
+    TEAM_SALES_SYNC_TOKEN: syncToken, TEAM_SALES_SYNC_WORKSPACE: workspace,
+    [`TEAM_IDEASOFT_${workspace.replaceAll("-", "_")}`]: JSON.stringify({ origin: configuredOrigin, token: "server-only-token" }),
+  })[key];
+  const request: typeof fetch = async (input, init) => {
+    const url = String(input);
+    const rpc = /\/rest\/v1\/rpc\/(\w+)$/.exec(url)?.[1];
+    if (rpc) {
+      if (rpc.startsWith("team_ideasoft_oauth_")) return Response.json({ status: "none" });
+      if (rpc === "team_get_ideasoft_token") return Response.json(null);
+      rpcs.push({ name: rpc, body: JSON.parse(String(init?.body)) });
+      if (rpc === "team_ingest_sales") return Response.json(1, { status: options.ingestStatus ?? 200 });
+      if (rpc === "team_coupon_quotes") return Response.json([{ code: "T-2026-AB12", quote: "44444444-4444-4444-8444-444444444444" }]);
+      if (rpc === "team_apply_coupon_matches") return Response.json(1);
+      if (rpc === "team_apply_order_contacts") return Response.json(2);
+      return Response.json(null, { status: 404 });
+    }
+    if (url.includes("/rest/v1/team_orders?select=remote_updated_at")) return Response.json([{ remote_updated_at: "2026-12-28T10:00:00+00:00" }]);
+    if (url.includes("/rest/v1/team_orders?select=remote_id")) return Response.json(options.pendingCoupons ? [{ remote_id: 41 }] : []);
+    merchantUrls.push(url.replace(`${configuredOrigin}/admin-api/`, ""));
+    if (url.includes("/admin-api/coupons?")) return Response.json(options.coupons ?? []);
+    if (url.includes("couponCode=")) return Response.json(options.couponOrders ?? []);
+    if (url.includes("/admin-api/orders?")) return Response.json(options.orders ?? []);
+    return Response.json([]);
+  };
+  const run = (token: string | null = syncToken, body: unknown = { mode: "collect_sales" }) => handleSalesCollector(new Request("https://function.example.com", {
+    method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}, body: JSON.stringify(body),
+  }), env, request, () => Date.parse("2026-12-29T12:00:00Z"));
+  return { run, merchantUrls, rpcs };
+}
+
+test("the sales collector needs its own token and a fixed request", async () => {
+  for (const token of [null, "short", `${syncToken}x`, syncToken.replace("0", "1")]) {
+    const f = collectorFixture();
+    assert.equal((await f.run(token)).status, 401);
+    assert.equal(f.merchantUrls.length, 0);
+  }
+  assert.equal((await collectorFixture().run(syncToken, { mode: "collect_sales", workspace })).status, 400);
+  assert.equal((await collectorFixture().run(syncToken, { mode: "other" })).status, 400);
+});
+
+test("the sales collector syncs changes since the last order, matches coupons and completes contact cards", async () => {
+  const f = collectorFixture({
+    orders: [{ id: 41, status: "approved", orderItems: [], orderItemCount: 0, billingAddress: { address: "Atatürk Cd. 5", subLocation: { name: "Çankaya" }, zipCode: "06680" } }],
+    pendingCoupons: true, coupons: [{ code: "T-2026-AB12", currentUsage: 1 }, { code: "YENI", currentUsage: 0 }], couponOrders: [{ id: 41 }],
+  });
+  const response = await f.run();
+  assert.deepEqual(await response.json(), { orders: 1, abandoned: 0, coupons: 1, contacts: 2, partial: false });
+  assert.deepEqual(f.merchantUrls, [
+    "orders?limit=100&page=1&sort=id&startUpdatedAt=2026-12-27",
+    "abandoned_orders?limit=20&page=1&startUpdatedAt=2026-12-22", "abandoned_carts?limit=20&page=1&startUpdatedAt=2026-12-22",
+    "coupons?limit=100&page=1&sort=-id", "orders?limit=20&couponCode=T-2026-AB12",
+  ]);
+  assert.deepEqual(f.rpcs.map((call) => call.name), ["team_ingest_sales", "team_coupon_quotes", "team_apply_coupon_matches", "team_apply_order_contacts"]);
+  const order = (f.rpcs[0].body.payload as Record<string, unknown>[])[0];
+  assert.deepEqual([order.billing_address, order.billing_zip, order.shipping_address], ["Atatürk Cd. 5, Çankaya", "06680", ""]);
+  assert.deepEqual(f.rpcs[1].body, { target_workspace: workspace, codes: ["T-2026-AB12"] });
+  assert.deepEqual(f.rpcs[2].body, { target_workspace: workspace, matches: [{ quote: "44444444-4444-4444-8444-444444444444", orders: [41] }] });
+});
+
+test("the sales collector skips coupon lookups when nothing waits and stops on a failed write", async () => {
+  const quiet = collectorFixture();
+  assert.deepEqual(await (await quiet.run()).json(), { orders: 0, abandoned: 0, coupons: 0, contacts: 2, partial: false });
+  assert.equal(quiet.merchantUrls.some((url) => url.startsWith("coupons")), false);
+  assert.deepEqual(quiet.rpcs.map((call) => call.name), ["team_apply_order_contacts"]);
+  const failed = collectorFixture({ orders: [{ id: 1, orderItems: [], orderItemCount: 0 }], ingestStatus: 500 });
+  assert.equal((await failed.run()).status, 503);
+  assert.equal(failed.rpcs.some((call) => call.name === "team_apply_order_contacts"), false);
 });

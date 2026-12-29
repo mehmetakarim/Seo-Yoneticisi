@@ -47,7 +47,9 @@ pub const PER_BUCKET: usize = 3;
 /// ⚠️ Faz İ'de 13 → 14. İçerik kovası eklendi ve mevcut kovalardan slot ÇALMAMASI için
 /// toplam bir arttırıldı — aynı gerekçe Faz C'de de geçerliydi (CRM eklenince SEO 10'da
 /// kalsın diye 10 → 13).
-pub const TOTAL: usize = 14;
+/// ⚠️ Terk edilen sepet kovasıyla 14 → 16: yeni kova mevcutlardan slot çalmasın ve sekiz
+/// kovanın her biri en az iki slot bulabilsin (bkz. `yeni_kova_mevcut_slotlari_calmiyor`).
+pub const TOTAL: usize = 16;
 
 /// Bir olayın sonucunun kontrol edilebilmesi için gereken gün.
 ///
@@ -80,6 +82,8 @@ pub enum Bucket {
     Contact,
     /// Sıralanıyoruz ama sayfanın tipi sorgunun niyetini karşılamıyor (Faz İ).
     Content,
+    /// Sitede sepeti ya da ödeme adımını yarıda bırakmış müşteri — aranacak sıcak satış.
+    Abandoned,
 }
 
 impl Bucket {
@@ -92,6 +96,7 @@ impl Bucket {
             Bucket::Upkeep => "Bakım",
             Bucket::Contact => "Müşteri",
             Bucket::Content => "İçerik",
+            Bucket::Abandoned => "Terk edilen sepet",
         }
     }
 
@@ -121,6 +126,8 @@ impl Bucket {
             // "sayfa yok" kovasındaysa yazılacak sayfa uygulamanın dışında; ortalaması
             // Leak ile aynı yere düşüyor. Eylem tamamen içeri alınırsa yükseltilmeli.
             Bucket::Content => 0.6,
+            // Terk edilende de ağırlık değil taban kullanılıyor (bkz. ABANDONED_BASE).
+            Bucket::Abandoned => 1.0,
         }
     }
 
@@ -133,6 +140,7 @@ impl Bucket {
             Bucket::Review => "kayıp değil, zamanı gelmiş bir kontrol",
             Bucket::Contact => "bekleyen insan bozulabilir bir iştir — sayfa bir gün beklemekle kaybetmez",
             Bucket::Content => "kaçırılan tıklama gerçek; metni uygulama üretip gönderebiliyor ama yeni sayfa açmak dışarıda",
+            Bucket::Abandoned => "müşteri almaya niyetlenmiş; arama gecikirse satış soğur",
         }
     }
 
@@ -171,6 +179,13 @@ pub const CONTACT_BASE: f64 = 40.0;
 /// sınırı da onu düşüremezdi — [`PER_BUCKET`] sayıyı sınırlıyor, sırayı değil.
 pub const CONTACT_OVERDUE_CAP: f64 = 30.0;
 
+/// Terk edilen sepetin tabanı — müşteriyle aynı sınıf: bekleyen insan.
+pub const ABANDONED_BASE: f64 = 40.0;
+/// Sepet tutarının skora katkısı: her bu kadar TL bir puan.
+pub const ABANDONED_TL_PER_POINT: f64 = 2_000.0;
+/// Tutarın ekleyebileceği en fazla puan; tek büyük sepet listeyi ele geçirmesin.
+pub const ABANDONED_AMOUNT_CAP: f64 = 30.0;
+
 /// Kuyruk maddesinin kimliği. Ürün maddeleri sku, EOL maddeleri slug, müşteri maddeleri
 /// kişi kimliği taşır.
 ///
@@ -193,12 +208,14 @@ pub enum ItemRef {
     /// Kimliği sayfaya bağlasaydık farklı işler tek maddeye çökerdi; sorguya bağlayınca
     /// "hangi aramada sorun var" sorusu kuyrukta da cevaplı kalıyor.
     Query(String),
+    /// Terk edilen kayıt: `order:<oturum>` ya da `cart:<oturum>`.
+    Cart(String),
 }
 
 impl ItemRef {
     pub fn key(&self) -> &str {
         match self {
-            ItemRef::Product(s) | ItemRef::Page(s) | ItemRef::Contact(s) | ItemRef::Query(s) => s,
+            ItemRef::Product(s) | ItemRef::Page(s) | ItemRef::Contact(s) | ItemRef::Query(s) | ItemRef::Cart(s) => s,
         }
     }
 }
@@ -303,6 +320,8 @@ pub fn score(c: &Candidate) -> f64 {
         // ⚠️ Müşteride `clicks` alanı **gecikme günü** taşıyor — tıklama değil. Alan adı
         // kuyruğun SEO geçmişinden geliyor; kova bazında ne anlama geldiği burada belli.
         Bucket::Contact => CONTACT_BASE + c.clicks.clamp(0.0, CONTACT_OVERDUE_CAP),
+        // ⚠️ Terk edilende `clicks` alanı **sepet tutarını (TL)** taşıyor.
+        Bucket::Abandoned => ABANDONED_BASE + (c.clicks / ABANDONED_TL_PER_POINT).clamp(0.0, ABANDONED_AMOUNT_CAP),
         b => c.clicks * b.weight(),
     }
 }
@@ -658,13 +677,34 @@ mod tests {
         assert!(!set.contains(&b));
     }
 
+    /// Terk edilen sepette skor tabandan başlar, tutarla artar ve tavanda durur.
+    #[test]
+    fn terk_edilen_skoru_tutarla_artar_ve_tavanda_durur() {
+        let aday = |tutar: f64| Candidate {
+            reference: ItemRef::Cart("order:abc".into()),
+            bucket: Bucket::Abandoned,
+            title: "Ali".into(),
+            reason: String::new(),
+            clicks: tutar,
+            page: "sales".into(),
+            focus_id: "order:abc".into(),
+            minutes: 5,
+            minutes_measured: false,
+        };
+        assert_eq!(score(&aday(0.0)), ABANDONED_BASE);
+        assert_eq!(score(&aday(20_000.0)), ABANDONED_BASE + 10.0);
+        assert_eq!(score(&aday(5_000_000.0)), ABANDONED_BASE + ABANDONED_AMOUNT_CAP);
+        assert!(!Bucket::Abandoned.evidence_lags(), "terk edilen iş GSC'ye bağlı değil");
+        assert_ne!(ItemRef::Cart("x".into()), ItemRef::Contact("x".into()));
+    }
+
     /// Kova sayısı arttıkça toplam da artmalı: yeni kova mevcutlardan slot ÇALMAMALI.
     /// (Faz C'de aynı karar verildi: CRM eklenince SEO 10'da kalsın diye 10 → 13.)
     #[test]
     fn yeni_kova_mevcut_slotlari_calmiyor() {
         let kovalar = [
             Bucket::Urgent, Bucket::Leverage, Bucket::Leak,
-            Bucket::Review, Bucket::Upkeep, Bucket::Contact, Bucket::Content,
+            Bucket::Review, Bucket::Upkeep, Bucket::Contact, Bucket::Content, Bucket::Abandoned,
         ];
         assert!(
             TOTAL >= kovalar.len() * 2,

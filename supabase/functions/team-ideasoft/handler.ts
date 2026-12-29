@@ -43,6 +43,12 @@ function instant(value: unknown): string | null {
 const fullName = (row: Row, first: string, last: string) => `${clipped(row[first], 255)} ${clipped(row[last], 255)}`.trim();
 const reference = (value: unknown) => object(value) && positiveId(value.id) ? value.id : null;
 
+/** Açık adres ve ilçe; şehir ayrı alanda tutulur. */
+function postalAddress(value: Row) {
+  const district = clipped(object(value.subLocation) ? value.subLocation.name : value.subLocation, 128) || clipped(value.subLocationName, 128);
+  return [clipped(value.address, 500), district].filter(Boolean).join(", ");
+}
+
 function salesOrder(row: Row) {
   const billing = object(row.billingAddress) ? row.billingAddress : {};
   const group = object(row.member) && object(row.member.memberGroup) ? clipped(row.member.memberGroup.name, 255) : "";
@@ -67,6 +73,8 @@ function salesOrder(row: Row) {
     billing_name: fullName(billing, "firstname", "surname"), billing_tax_no: clipped(billing.taxNo ?? billing.taxNumber, 32),
     billing_tax_office: clipped(billing.taxOffice, 128),
     billing_city: clipped(object(billing.location) ? billing.location.name : billing.location, 128),
+    billing_address: postalAddress(billing), billing_zip: clipped(billing.zipCode, 16),
+    shipping_address: postalAddress(object(row.shippingAddress) ? row.shippingAddress : {}),
     source: clipped(row.source, 64), item_count: count ?? lines?.length ?? null,
     ordered_at: instant(row.createdAt), remote_updated_at: instant(row.updatedAt),
     items: detailed ? lines!.slice(0, 500).map((line) => ({
@@ -90,7 +98,18 @@ function cartLines(cart: Row) {
   });
 }
 
-function salesAbandoned(row: Row, detail: Row | null) {
+/** Kayıttaki ilk dolu telefon: önce cep, sonra sabit. Teslimat, fatura ve üye alan adları birlikte denenir. */
+function phoneOf(value: unknown): string {
+  if (!object(value)) return "";
+  for (const key of ["shippingMobilePhoneNumber", "billingMobilePhoneNumber", "mobilePhoneNumber",
+    "shippingPhoneNumber", "billingPhoneNumber", "phoneNumber"]) {
+    const phone = clipped(value[key], 64);
+    if (phone.replace(/\D/g, "").length >= 7) return phone;
+  }
+  return "";
+}
+
+function salesAbandoned(row: Row, detail: Row | null, phone = "") {
   const cart = detail ?? (object(row.cart) ? row.cart : {});
   const member = object(cart.member) ? cart.member : object(row.member) ? row.member : {};
   return {
@@ -98,6 +117,8 @@ function salesAbandoned(row: Row, detail: Row | null) {
     customer_name: fullName(row, "customerFirstname", "customerSurname") || fullName(member, "firstname", "surname") ||
       clipped(member.commercialName, 255),
     customer_email: (clipped(row.customerEmail, 320) || clipped(member.email, 320)).toLowerCase(),
+    // Ekip arayabilsin diye: ödeme adımındaki adres, üye kaydı ya da üyenin kayıtlı adresi.
+    customer_phone: clipped(row.customerPhone, 64) || phoneOf(row.preOrderInfo) || phoneOf(member) || phone,
     member_id: reference(row.member), amount: amount(row.priceWithTax), cart_id: reference(row.cart),
     items: cartLines(cart),
     mail_sent: row.mailStatus === 1 ? true : row.mailStatus === 0 ? false : null,
@@ -821,6 +842,60 @@ async function handleProductWrite(
   return pendingPush(data, receipt);
 }
 
+type SalesPage = { has_more: boolean; received: number; written: number; without_items: number; cart_item_keys?: string[] };
+
+/** IdeaSoft'tan gelen bir sayfayı sadeleştirip Supabase'e yazar. Yazılamazsa `null` döner. */
+async function ingestSalesPage(
+  merchant: MerchantRequest, rpc: ServiceRpc, workspace: string, source: SalesSource, data: Row[],
+): Promise<SalesPage | null> {
+  // Aynı kayıt bir sayfada iki kez gelirse sonuncusu yazılır (toplu yazım tekrarı kabul etmez).
+  const rows = new Map<string | number, Row>();
+  let cartsBlocked = false, cartItemKeys: string[] = [];
+  for (const row of data) {
+    if (source === "orders") { if (positiveId(row.id)) rows.set(row.id, salesOrder(row)); }
+    else {
+      // Liste yanıtında sepet yalnızca kimliğiyle gelir; içerik için sepetin kendisi okunur.
+      // Ek okuma: hız sınırına ya da yetki hatasına takılınca bu sayfada kalan ek okumalar atlanır.
+      const read = async (path: string): Promise<unknown> => {
+        if (cartsBlocked) return null;
+        await new Promise((resolve) => setTimeout(resolve, cartPause));
+        const response = await merchant(path).catch(() => null);
+        if (response?.ok) return await response.json().catch(() => null);
+        if (response?.status === 429 || response?.status === 401 || response?.status === 403) cartsBlocked = true;
+        else await response?.body?.cancel().catch(() => undefined);
+        return null;
+      };
+      const cart = reference(row.cart);
+      const body = cart === null ? null : await read(`carts/${cart}`);
+      const detail = object(body) ? body : null;
+      const first = detail && Array.isArray(detail.items) ? detail.items.find(object) : undefined;
+      if (first && !cartItemKeys.length) cartItemKeys = Object.keys(first).slice(0, 30);
+      // Telefon: ödeme adımına gelmişse orada yazdığı adres, yoksa üyenin kayıtlı adresleri.
+      let phone = phoneOf(row.preOrderInfo) || phoneOf(detail?.member) || phoneOf(row.member);
+      const preOrder = reference(row.preOrderInfo);
+      if (!phone && preOrder !== null) phone = phoneOf(await read(`pre_order_infos/${preOrder}`));
+      const member = reference(detail?.member) ?? reference(row.member);
+      if (!phone && member !== null) {
+        const addresses = await read(`member_addresses?limit=5&member=${member}`);
+        if (Array.isArray(addresses)) phone = addresses.map(phoneOf).find(Boolean) ?? "";
+      }
+      const entry = salesAbandoned(row, detail, phone);
+      if (entry.session_id) rows.set(entry.session_id, entry);
+    }
+  }
+  const payload = [...rows.values()];
+  if (payload.length) {
+    const saved = await rpc("team_ingest_sales", { target_workspace: workspace, source, payload }).catch(() => null);
+    if (!saved?.ok) return null;
+  }
+  return {
+    has_more: data.length === salesPageSize(source), received: data.length, written: payload.length,
+    ...(source === "orders" ? { without_items: payload.filter((row) => row.items === null).length }
+      // Alan adları (değer değil): sepet kalemi beklenen biçimde değilse teşhis için.
+      : { without_items: payload.filter((row) => !(row.items as unknown[]).length).length, cart_item_keys: cartItemKeys }),
+  };
+}
+
 export async function handleIdeasoft(req: Request, env: Env, request: typeof fetch = fetch): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
@@ -960,44 +1035,8 @@ export async function handleIdeasoft(req: Request, env: Env, request: typeof fet
     }
     if (input.operation === "sales_sync") {
       if (data.length > 100) return reply({ error: "invalid_ideasoft_response" }, 502);
-      const source = input.source as SalesSource;
-      // Aynı kayıt bir sayfada iki kez gelirse sonuncusu yazılır (toplu yazım tekrarı kabul etmez).
-      const rows = new Map<string | number, Row>();
-      let cartsBlocked = false, cartItemKeys: string[] = [];
-      for (const row of data) {
-        if (source === "orders") { if (positiveId(row.id)) rows.set(row.id, salesOrder(row)); }
-        else {
-          // Liste yanıtında sepet yalnızca kimliğiyle gelir; içerik için sepetin kendisi okunur.
-          const cart = reference(row.cart);
-          let detail: Row | null = null;
-          if (cart !== null && !cartsBlocked) {
-            await new Promise((resolve) => setTimeout(resolve, cartPause));
-            const response = await merchant(`carts/${cart}`).catch(() => null);
-            if (response?.ok) {
-              const body: unknown = await response.json().catch(() => null);
-              if (object(body)) {
-                detail = body;
-                const first = Array.isArray(body.items) ? body.items.find(object) : undefined;
-                if (first && !cartItemKeys.length) cartItemKeys = Object.keys(first).slice(0, 30);
-              }
-            } else if (response?.status === 429 || response?.status === 401 || response?.status === 403) cartsBlocked = true;
-            else await response?.body?.cancel().catch(() => undefined);
-          }
-          const entry = salesAbandoned(row, detail);
-          if (entry.session_id) rows.set(entry.session_id, entry);
-        }
-      }
-      const payload = [...rows.values()];
-      if (payload.length) {
-        const saved = await rpc("team_ingest_sales", { target_workspace: workspace, source, payload });
-        if (!saved.ok) return reply({ error: "sales_store_unavailable" }, 503);
-      }
-      return reply({
-        configured: true, has_more: data.length === salesPageSize(source), received: data.length, written: payload.length,
-        ...(source === "orders" ? { without_items: payload.filter((row) => row.items === null).length }
-          // Alan adları (değer değil): sepet kalemi beklenen biçimde değilse teşhis için.
-          : { without_items: payload.filter((row) => !(row.items as unknown[]).length).length, cart_item_keys: cartItemKeys }),
-      });
+      const page = await ingestSalesPage(merchant, rpc, workspace, input.source as SalesSource, data);
+      return page ? reply({ configured: true, ...page }) : reply({ error: "sales_store_unavailable" }, 503);
     }
     if (input.operation === "catalog") {
       if (data.length > 100) return reply({ error: "invalid_ideasoft_response" }, 502);
@@ -1021,5 +1060,128 @@ export async function handleIdeasoft(req: Request, env: Env, request: typeof fet
       showcase_content: typeof row.showcaseContent === "string" ? row.showcaseContent : null,
       status: Number.isSafeInteger(row.status) ? row.status : 1,
     })) });
+  } catch { return reply({ error: "ideasoft_service_unavailable" }, 502); }
+}
+
+// ---------------------------------------------------------------------------
+// Zamanlanmış sipariş toplayıcısı: kimse düğmeye basmadan siparişleri ve terk edilenleri alır,
+// kuponla gelen siparişi teklifine bağlar, kayıtlı kişilerin kartını tamamlar.
+// ---------------------------------------------------------------------------
+
+const collectorBudgetMs = 50_000;
+const isoDate = (time: number) => new Date(time).toISOString().slice(0, 10);
+
+export async function handleSalesCollector(req: Request, env: Env, request: typeof fetch = fetch, now = Date.now): Promise<Response> {
+  if (req.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
+  const expected = env("TEAM_SALES_SYNC_TOKEN") ?? "";
+  const supplied = /^Bearer ([\w.-]{32,512})$/.exec(req.headers.get("Authorization") ?? "")?.[1] ?? "";
+  // Uzunluk ve içerik sabit sürede karşılaştırılır.
+  let difference = expected.length ^ supplied.length;
+  for (let index = 0; index < expected.length; index++) difference |= expected.charCodeAt(index) ^ (supplied.charCodeAt(index) || 0);
+  if (!/^[\w.-]{32,512}$/.test(expected) || difference !== 0) return reply({ error: "collection_access_denied" }, 401);
+  try {
+    const raw = await req.text();
+    const body: unknown = raw.length <= 100 ? JSON.parse(raw) : null;
+    if (!object(body) || body.mode !== "collect_sales" || Object.keys(body).length !== 1) return reply({ error: "invalid_request" }, 400);
+  } catch { return reply({ error: "invalid_request" }, 400); }
+
+  const workspace = (env("TEAM_SALES_SYNC_WORKSPACE") ?? "").toLowerCase();
+  const supabase = env("SUPABASE_URL"), serviceKey = serviceSecret(env);
+  const value = workspaceId.test(workspace) ? env(`TEAM_IDEASOFT_${workspace.toUpperCase().replaceAll("-", "_")}`) : undefined;
+  if (!supabase || !serviceKey || !value) return reply({ error: "service_unavailable" }, 503);
+  let base: string, fallbackToken: string | null;
+  try {
+    const cfg: unknown = JSON.parse(value);
+    if (!object(cfg)) throw new Error();
+    base = origin(cfg.origin);
+    fallbackToken = bearerToken(cfg.token);
+  } catch { return reply({ error: "invalid_configuration" }, 503); }
+
+  const started = now();
+  const timeLeft = () => collectorBudgetMs - (now() - started);
+  const result = { orders: 0, abandoned: 0, coupons: 0, contacts: 0, partial: false };
+  try {
+    const rpc = serviceRpc(supabase, serviceKey, request);
+    await refreshOauthToken(rpc, workspace, base, request);
+    const stored = await readStoredToken(rpc, workspace, base);
+    if (stored === undefined) return reply({ error: "ideasoft_token_store_unavailable" }, 503);
+    const token = stored?.token ?? fallbackToken;
+    if (!token) return reply({ error: "service_unavailable" }, 503);
+    const merchant = merchantRequest(base, token, request);
+    const rest = (path: string) => request(`${supabase}/rest/v1/${path}`, {
+      headers: { apikey: serviceKey, ...(!serviceKey.startsWith("sb_secret_") ? { Authorization: `Bearer ${serviceKey}` } : {}) },
+      redirect: "error", signal: signal(),
+    });
+
+    // Siparişler: son eşitlenen güncellemeden bir gün öncesinden başlar; hiç yoksa son bir yıl.
+    const latest = await rest(`team_orders?select=remote_updated_at&workspace_id=eq.${workspace}&remote_updated_at=not.is.null&order=remote_updated_at.desc&limit=1`);
+    if (!latest.ok) return reply({ error: "sales_store_unavailable" }, 503);
+    const known: unknown = await latest.json();
+    const last = Array.isArray(known) && object(known[0]) ? Date.parse(String(known[0].remote_updated_at)) : NaN;
+    const plan: [SalesSource, string][] = [
+      ["orders", isoDate(Number.isFinite(last) ? last - 86_400_000 : started - 365 * 86_400_000)],
+      // Terk edilenlerde her kayıt için ek okuma yapıldığından yalnızca son bir hafta taranır.
+      ["abandoned_orders", isoDate(started - 7 * 86_400_000)], ["abandoned_carts", isoDate(started - 7 * 86_400_000)],
+    ];
+    for (const [source, since] of plan) {
+      for (let page = 1; page <= 200; page++) {
+        if (timeLeft() < 15_000) { result.partial = true; break; }
+        const query = new URLSearchParams({ limit: String(salesPageSize(source)), page: String(page) });
+        if (source === "orders") query.set("sort", "id");
+        query.set("startUpdatedAt", since);
+        const remote = await merchant(`${source}?${query}`);
+        if (!remote.ok) return merchantError(remote.status);
+        const data: unknown = await remote.json();
+        if (!Array.isArray(data) || data.length > 100 || !data.every(object)) return reply({ error: "invalid_ideasoft_response" }, 502);
+        const saved = await ingestSalesPage(merchant, rpc, workspace, source, data);
+        if (!saved) return reply({ error: "sales_store_unavailable" }, 503);
+        if (source === "orders") result.orders += saved.written; else result.abandoned += saved.written;
+        if (!saved.has_more) break;
+        await new Promise((resolve) => setTimeout(resolve, cartPause * 4));
+      }
+    }
+
+    // Kupon: yalnızca kupon indirimi olan, eşleşmemiş sipariş varsa IdeaSoft'a sorulur.
+    const waiting = await rest(`team_orders?select=remote_id&workspace_id=eq.${workspace}&quote_id=is.null&coupon_discount=gt.0&limit=1`);
+    const pending: unknown = waiting.ok ? await waiting.json() : null;
+    if (Array.isArray(pending) && pending.length && timeLeft() > 15_000) {
+      const codes: string[] = [];
+      for (let page = 1; page <= 3 && timeLeft() > 12_000; page++) {
+        const remote = await merchant(`coupons?limit=100&page=${page}&sort=-id`);
+        if (!remote.ok) break;
+        const data: unknown = await remote.json();
+        if (!Array.isArray(data) || !data.every(object)) break;
+        for (const row of data) {
+          const code = clipped(row.code, 50);
+          if (code.length >= 4 && row.currentUsage !== 0 && /^[!-~]+$/.test(code)) codes.push(code);
+        }
+        if (data.length < 100) break;
+      }
+      const wanted = codes.length ? await rpc("team_coupon_quotes", { target_workspace: workspace, codes }) : null;
+      const pairs: unknown = wanted?.ok ? await wanted.json() : null;
+      const matches: { quote: string; orders: number[] }[] = [];
+      for (const pair of Array.isArray(pairs) ? pairs.filter(object).slice(0, 20) : []) {
+        if (timeLeft() < 8_000) { result.partial = true; break; }
+        if (typeof pair.code !== "string" || typeof pair.quote !== "string") continue;
+        await new Promise((resolve) => setTimeout(resolve, cartPause));
+        const remote = await merchant(`orders?${new URLSearchParams({ limit: "20", couponCode: pair.code })}`);
+        if (!remote.ok) continue;
+        const rows: unknown = await remote.json();
+        // Sayfa dolusu sipariş dönen kod süzgecin çalışmadığına işarettir; güvenli tarafta kalınır.
+        if (!Array.isArray(rows) || rows.length >= 20) continue;
+        matches.push({ quote: pair.quote, orders: rows.filter(object).flatMap((row) => positiveId(row.id) ? [row.id] : []) });
+      }
+      if (matches.length) {
+        const applied = await rpc("team_apply_coupon_matches", { target_workspace: workspace, matches });
+        const count: unknown = applied.ok ? await applied.json() : null;
+        if (typeof count === "number") result.coupons = count;
+      }
+    }
+
+    // Kayıtlı kişilerin kartı siparişle tamamlanır.
+    const contacts = await rpc("team_apply_order_contacts", { target_workspace: workspace });
+    const updated: unknown = contacts.ok ? await contacts.json() : null;
+    if (typeof updated === "number") result.contacts = updated; else result.partial = true;
+    return reply(result);
   } catch { return reply({ error: "ideasoft_service_unavailable" }, 502); }
 }

@@ -2668,6 +2668,8 @@ export const useStore = defineStore("app", {
             ? "Yapıldı — sonucu 28 gün sonra ölçülecek."
             : kind === "contact"
               ? "Dönüş yapıldı olarak kaydedildi."
+              : kind === "cart"
+              ? "Müşteriyle ilgilenildi olarak kaydedildi."
               : "Yapıldı olarak işaretlendi.",
           "ok",
         );

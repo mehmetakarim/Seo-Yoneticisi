@@ -275,6 +275,32 @@ rastgele belirteç girilir. Belirteç 32–128 karakterlik URL güvenli bir değ
 depo değişkeni `GSC_DAILY_ENABLED` değeri `true` yapılır. Saatlik koşular bekleyen hedefleri
 sınırlı gruplar hâlinde işler ve GitHub günlüğüne yalnızca sonuç sayılarını yazar.
 
+## Siparişler ve otomatik eşitleme
+
+Siparişler, terk edilen siparişler ve sepetler IdeaSoft'tan `team_orders`, `team_order_items`
+ve `team_abandoned` tablolarına alınır. Geçişler sırasıyla `20261229003900_team_sales_orders.sql`,
+`20261229004000_team_order_matching.sql`, `20261229004100_team_abandoned_tasks.sql` ve
+`20261229004200_team_sales_automation.sql` dosyalarıdır.
+
+Eşitlemeyi `team-sales-collector` Edge Function'ı yapar; kodu `team-ideasoft/handler.ts`
+içindedir ve `--no-verify-jwt` ile dağıtılır. İşlev yalnızca kendi `TEAM_SALES_SYNC_TOKEN`
+değerini kabul eder, `TEAM_SALES_SYNC_WORKSPACE` ile ayarlanan çalışma alanında çalışır ve
+IdeaSoft bağlantısını `team-ideasoft` ile aynı kayıttan okur. Her çalışmada son eşitlemeden
+bu yana değişen siparişleri ve son bir haftanın terk edilen kayıtlarını alır, kodu bir teklif
+numarasına uyan kuponla gelen siparişi teklifine bağlar ve siparişi veren kişi Kişiler'de
+kayıtlıysa kartının boş alanlarını (telefon, firma, adres, müşteri türü, ödeme tercihi)
+doldurur, aldığı ürünleri ve bir sipariş notunu ekler. Ekibin yazdığı bilginin üzerine yazmaz.
+
+GitHub'da `sales-sync` ortamı varsayılan dalla sınırlandırılır. `SALES_SUPABASE_PROJECT_REF`
+değişkenine proje kimliği, `TEAM_SALES_SYNC_TOKEN` ortam sırrına Edge Function ile aynı
+rastgele belirteç girilir (32–128 karakter, URL güvenli). Önce elle tetiklenen
+**Sipariş eşitlemesi** koşusu doğrulanır; zamanlamayı açmak için depo değişkeni
+`SALES_SYNC_ENABLED` değeri `true` yapılır. Koşu saat başı çalışır ve GitHub günlüğüne
+yalnızca sonuç sayılarını yazar.
+
+Masaüstü uygulaması tabloları okur, son okunan listeyi cihazda saklar ve bağlantı yokken onu
+gösterir. Eşleştirme ve satış sayma kararları bağlantı ister.
+
 ## Bugün ve odak seansı
 
 Ekipte **Bugün** ekranı çalışma alanının kataloğunu, GSC raporunu, mağaza geçmişini ve

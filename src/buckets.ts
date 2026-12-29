@@ -23,6 +23,8 @@ export const BUCKET_TONE: Record<Bucket, string> = {
   // İçerik işi de bir sayfa hatası değil, eksik: "bekliyor" tonu Kaçak trafikle aynı
   // sınıfta olduğunu söylüyor (ikisinde de çözüm kısmen uygulamanın dışında).
   content: "bekliyor",
+  // Sıcak satış fırsatı: müşteri almaya niyetlenmiş. Yeşil ton "kazanılabilir" diyor.
+  abandoned: "uygun",
 };
 
 export const BUCKET_LABEL: Record<Bucket, string> = {
@@ -33,4 +35,5 @@ export const BUCKET_LABEL: Record<Bucket, string> = {
   upkeep: "Bakım",
   contact: "Müşteri",
   content: "İçerik",
+  abandoned: "Terk edilen sepet",
 };

@@ -53,6 +53,8 @@ function skorMetni(it: QueueItem): string {
     return `40 (acil tabanı) + ${Math.round(it.clicks)} tıklama = ${Math.round(it.score)}`;
   if (it.bucket === "review")
     return `sabit ${Math.round(it.score)} (kayıp değil, zamanı gelmiş kontrol)`;
+  if (it.bucket === "abandoned")
+    return `40 (terk edilen tabanı) + sepet tutarı ÷ 2.000 TL (en çok 30) = ${Math.round(it.score)}`;
   if (it.bucket === "contact")
     return `40 (müşteri tabanı) + ${Math.round(it.clicks)} gün gecikme = ${Math.round(it.score)}`;
   const w = it.bucket === "leverage" ? "1,0" : it.bucket === "upkeep" ? "0,8" : "0,6";
@@ -65,6 +67,7 @@ const AGIRLIKLAR = [
   { kova: "Kaçak trafik", agirlik: "0,6", gerekce: "tıklama gerçek, ama asıl çözüm 301 ve onu uygulama yapamıyor" },
   { kova: "Acil", agirlik: "40 + tıklama", gerekce: "tıklaması düşük olsa da canlıda yanlış içerik duruyor" },
   { kova: "Sonuç kontrolü", agirlik: "sabit 30", gerekce: "kayıp değil, zamanı gelmiş bir kontrol" },
+  { kova: "Terk edilen sepet", agirlik: "40 + tutar ÷ 2.000 TL", gerekce: "müşteri almaya niyetlenmiş; arama gecikirse satış soğur" },
   { kova: "Müşteri", agirlik: "40 + gecikme günü", gerekce: "bekleyen insan bozulabilir bir iştir — sayfa bir gün beklemekle kaybetmez" },
 ];
 

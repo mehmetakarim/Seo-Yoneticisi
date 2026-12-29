@@ -1,0 +1,46 @@
+name: Sipariş eşitlemesi
+
+on:
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: sales-sync
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: >-
+      github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch &&
+      (github.event_name == 'workflow_dispatch' || vars.SALES_SYNC_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    environment: sales-sync
+    steps:
+      - name: Siparişleri ve terk edilen kayıtları topla
+        env:
+          SALES_SUPABASE_PROJECT_REF: ${{ vars.SALES_SUPABASE_PROJECT_REF }}
+          TEAM_SALES_SYNC_TOKEN: ${{ secrets.TEAM_SALES_SYNC_TOKEN }}
+        run: |
+          node --input-type=module <<'JS'
+          const { SALES_SUPABASE_PROJECT_REF: project, TEAM_SALES_SYNC_TOKEN: token } = process.env;
+          if (!/^[a-z0-9]{20}$/.test(project ?? '') || !/^[A-Za-z0-9_-]{32,128}$/.test(token ?? '')) {
+            throw new Error('Sipariş zamanlayıcısının proje veya kimlik bilgisi eksik.');
+          }
+          const endpoint = `https://${project}.supabase.co/functions/v1/team-sales-collector`;
+          const response = await fetch(endpoint, {
+            method: 'POST', redirect: 'error', signal: AbortSignal.timeout(110_000),
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mode: 'collect_sales' }),
+          });
+          if (!response.ok) throw new Error(`Sipariş toplama yanıtı HTTP ${response.status}.`);
+          const { orders, abandoned, coupons, contacts, partial } = await response.json().catch(() => ({})) ?? {};
+          if (![orders, abandoned, coupons, contacts].every(value => Number.isInteger(value) && value >= 0)) {
+            throw new Error('Sipariş toplama sonucu doğrulanamadı.');
+          }
+          console.log(`${orders} sipariş, ${abandoned} terk edilen kayıt, ${coupons} kupon eşleşmesi, ${contacts} kişi kartı güncellendi.`);
+          if (partial) console.log('Süre doldu; kalan kayıtlar bir sonraki çalışmada alınacak.');
+          JS
