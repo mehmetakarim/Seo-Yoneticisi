@@ -13,6 +13,16 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.24.0
+
+- **Görevler.** "Bugün" ekranının adı "Görevler" oldu; günlük iş sayısı 16'ya çıktı.
+- **Siparişler ekranı.** Siteden gelen siparişler, terk edilen siparişler ve terk edilen sepetler Müşteriler grubunda; arama, satış durumu ve kişi süzgeci, sıralama ve sepet, müşteri, fatura, ödeme detayı.
+- **Kendiliğinden eşitleme.** Siparişler saat başı kendiliğinden alınır; ekran açıkken yenilenir ve bağlantı yokken son kayıtları gösterir.
+- **Teklif eşleşmesi.** Kuponu teklif numarası olan sipariş teklifine kendiliğinden bağlanır; kuponsuz siparişte aynı firma, e-posta ya da telefondan öneri çıkar, teklif numarasıyla elle de eşleştirilir.
+- **Satış sayma.** Ödemesi alınmış ve onaylı sipariş satış sayılır; diğerlerine "Satış say" ya da "Sayma" ile ekip karar verir.
+- **Terk edilen sepet görevleri.** Son 14 günde sepetini ya da ödeme adımını bırakan müşteriler, tutarı ve telefonuyla Görevler'e düşer; "Aç" ile kişi kartına geçilir, "İlgilenildi" ile kapanır.
+- **Site müşterileri Kişiler'de.** Siteden sipariş veren yeni müşteri Kişiler'e kendiliğinden eklenir; kartına adres, müşteri türü, ödeme tercihi, aldığı ürünler ve sipariş notu yazılır. Ekibin yazdığı bilgi değişmez.
+
 ## v0.23.9
 
 - **Listelerde tek düzen.** Ürünler, Kategoriler, Markalar, İçerikler, Kişiler ve Teklifler aynı sırayı izler: arama, durum etiketleri, süzgeçler, kayıt sayısı ve sıralama.
