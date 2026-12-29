@@ -13,6 +13,18 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.25.0
+
+- **Yönetim Ekranı.** Uygulama artık satış özetiyle açılır: bugünkü ve aylık ciro, dolar olarak tahmini kâr ve marj, günlük ciro grafiği, en çok satan ürünler, teklif hattı ve terk edilen sepetler.
+- **Aylık kâr hedefi.** Ekibin dolar kâr hedefi belirlenir; kart gerçekleşen oranı, kalanı ve gereken günlük kârı gösterir. Bilgi düğmesi hedefin bugünkü marjla ne kadar ciro demek olduğunu açıklar.
+- **Kârlılık ekranı.** Her ürünün gösterimi, tıklaması, satışı ve kârı tek tabloda; ürünler kazananlar, tıklanıp satmayanlar, gizli fırsatlar ve kâr bırakmayanlar olarak gruplanır. Bütün ürünlerin tıklaması için Genel Bakış'ta analizi bir kez yenileyin.
+- **Gerçek maliyetle kâr.** Satılan ürünün alış fiyatı sipariş alınırken mağazadan okunup saklanır; stoğu biten ürünlerin kârı da hesaplanır.
+- **Görevler yeniden tasarlandı.** İşler konusuna göre renkli gruplarda: terk edilen sepet, müşteri, ürün, alış fiyatı ve SEO. Üstteki düğmeler listeyi konuya göre süzer, bitenler altta toplanır.
+- **Yeni iş türleri.** Alış fiyatı girilmemiş satılan ürünler, satan ama sayfası eksik ürünler ve tıklanıp satmayan ürünler artık Görevler'de.
+- **Daha az SEO işi.** Tıklama oranı ince ayarı, bakım, içerik açığı ve sonuç kontrolü günlük işlerden çıkarıldı; satışı doğrudan etkileyen kaçak trafik ve acil işler kaldı.
+- **Yapıldı düğmesi.** Bir işi tamamlamak artık listedeki diğer düğmeleri kilitlemez.
+- **Daha sakin ekranlar.** Siparişler ve Yönetim her açılışta yeniden yüklenmez, durum satırı her dakika oynamaz, Görevler tek seferde gelir.
+
 ## v0.24.1
 
 - **Siparişler daha sık gelir.** Uygulama açıkken son eşitleme bir saati geçtiyse yeni siparişler ve terk edilen sepetler kendiliğinden alınır; Siparişler ve Görevler yenilenir. Sunucudaki zamanlanmış alım günde birkaç kez çalıştığı için bu, mesai içindeki gecikmeyi en çok bir saate indirir.
