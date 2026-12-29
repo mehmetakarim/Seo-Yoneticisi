@@ -10,8 +10,9 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { teamUser, teamWorkspace } from "../../teamConnection";
 import {
-  ORDER_STATUS, listSalesAbandoned, listSalesOrders, salesState, syncSales,
-  type SalesAbandoned, type SalesOrder, type SalesState,
+  countSalesOrder, listSalesAbandoned, listSalesOrders, loadMatchQuotes, markQuoteWon, matchCouponOrders,
+  matchSalesOrder, orderStatusLabel, salesState, syncSales,
+  type MatchMethod, type MatchQuotes, type SalesAbandoned, type SalesOrder, type SalesState,
 } from "../../teamSales";
 import { useStore } from "../../store";
 import Icon from "../Icon.vue";
@@ -34,6 +35,41 @@ const error = ref("");
 const syncing = ref(false);
 const progress = ref("");
 const workspaceOpen = computed(() => !!(teamUser.value && teamWorkspace.value));
+const quotes = ref<MatchQuotes>({ list: [], byId: new Map() });
+const saving = ref(false);
+
+/** Teklifler eşleştirme için ayrıca yüklenir; yüklenemezse sipariş listesi yine çalışır. */
+async function loadQuotes() {
+  if (!workspaceOpen.value) return;
+  try { quotes.value = await loadMatchQuotes(); } catch (cause) { console.warn(cause); }
+}
+
+async function decide(run: () => Promise<string | void>) {
+  if (saving.value) return;
+  saving.value = true;
+  try {
+    const message = await run();
+    await load();
+    if (message) store.toast(message, "ok");
+  } catch (cause) {
+    store.toast(cause instanceof Error ? cause.message : String(cause), "error");
+  } finally {
+    saving.value = false;
+  }
+}
+const match = (id: number, quote: string, method: MatchMethod) => decide(async () => {
+  await matchSalesOrder(id, quote, method);
+  const order = orders.value.find((item) => item.remote_id === id);
+  const won = order ? await markQuoteWon(quotes.value.byId.get(quote), order) : false;
+  if (won) await loadQuotes();
+  return won ? "Sipariş teklifle eşleşti; teklif kazanıldı olarak işaretlendi." : "Sipariş teklifle eşleşti.";
+});
+const unmatch = (id: number) => decide(async () => { await matchSalesOrder(id, null, null); return "Eşleşme kaldırıldı. Teklifin durumu değişmedi."; });
+const count = (id: number, decision: boolean | null) => decide(() => countSalesOrder(id, decision));
+function openQuote(id: string) {
+  store.page = "quotes";
+  void store.openQuote(id);
+}
 
 async function load() {
   if (!workspaceOpen.value) return;
@@ -53,7 +89,13 @@ async function sync() {
   syncing.value = true;
   try {
     const result = await syncSales((text) => { progress.value = text; });
-    await load();
+    await Promise.all([load(), loadQuotes()]);
+    const coupons = await matchCouponOrders(orders.value, quotes.value, (text) => { progress.value = text; })
+      .catch((cause) => { store.toast(`Kupon eşleştirmesi yapılamadı: ${cause instanceof Error ? cause.message : String(cause)}`, "error"); return 0; });
+    if (coupons) {
+      await Promise.all([load(), loadQuotes()]);
+      store.toast(`${coupons} sipariş kupon koduyla teklifine eşleşti.`, "ok");
+    }
     store.toast(`Eşitlendi: ${result.orders} sipariş, ${result.abandoned} terk edilen kayıt.` +
       (result.truncated ? " Kayıt çok fazla; kalanlar için yeniden eşitleyin." : ""), "ok");
     if (result.withoutItems) {
@@ -71,8 +113,8 @@ async function sync() {
   }
 }
 
-onMounted(load);
-watch(teamWorkspace, () => { selected.value = null; void load(); });
+onMounted(() => { void load(); void loadQuotes(); });
+watch(teamWorkspace, () => { selected.value = null; void load(); void loadQuotes(); });
 
 const orderRows = computed<SalesRow[]>(() => orders.value.map((order) => ({
   key: `o:${order.remote_id}`, type: "order", date: order.ordered_at, total: order.final_amount, order,
@@ -182,8 +224,9 @@ const sorts: ListSort<SalesRow>[] = [
           </div>
           <div class="lp-badges">
             <bl-badge size="small" :class="`tone-${STATE[salesState(row.order)].tone}`">{{ STATE[salesState(row.order)].label }}</bl-badge>
-            <bl-badge size="small">{{ ORDER_STATUS[row.order.status] ?? row.order.status }}</bl-badge>
-            <bl-badge v-if="row.order.coupon_discount" size="small" class="tone-uygun">kuponlu</bl-badge>
+            <bl-badge size="small">{{ orderStatusLabel(row.order.status) }}</bl-badge>
+            <bl-badge v-if="row.order.quote_id" size="small" class="tone-uygun">teklifle eşleşti</bl-badge>
+            <bl-badge v-else-if="row.order.coupon_discount" size="small" class="tone-bekliyor">kuponlu</bl-badge>
           </div>
         </template>
         <template v-else>
@@ -222,7 +265,7 @@ const sorts: ListSort<SalesRow>[] = [
         </template>
       </template>
     </ListPanel>
-    <SalesDetail :row="current" />
+    <SalesDetail :row="current" :quotes="quotes.list" :busy="saving" @match="match" @unmatch="unmatch" @count="count" @open-quote="openQuote" />
   </div>
 </template>
 

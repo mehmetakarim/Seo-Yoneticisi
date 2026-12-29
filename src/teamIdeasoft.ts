@@ -79,7 +79,7 @@ async function callIdeasoft<T>(operation: { operation: string } & Record<string,
       if (response.status === 400 && body?.error === "invalid_request" && operation.operation === "product_preview") {
         throw new IdeasoftCallError("Ortak IdeaSoft önizlemesi pilotta henüz etkinleşmedi veya içerik sınırı aşıldı.", 400);
       }
-      if (response.status === 400 && body?.error === "invalid_request" && operation.operation === "sales_sync") {
+      if (response.status === 400 && body?.error === "invalid_request" && ["sales_sync", "coupons", "coupon_orders"].includes(operation.operation)) {
         throw new IdeasoftCallError("Sipariş eşitlemesi için ortak IdeaSoft işlevinin güncel sürümü gerekli.", 400);
       }
       if (response.status === 400 && body?.error === "invalid_request" && operation.operation === "catalog") {
@@ -132,6 +132,16 @@ export type SalesSyncPage = { has_more: boolean; received: number; written: numb
 /** Bir sayfa sipariş / terk edilen kaydı IdeaSoft'tan alıp Supabase'e yazdırır; satırlar cihaza dönmez. */
 export function syncTeamSalesPage(source: SalesSource, page: number, since?: string) {
   return callIdeasoft<SalesSyncPage>({ operation: "sales_sync", source, page, ...(since ? { since } : {}) });
+}
+
+/** Kullanılmış kupon kodları (sayfa başına 100). */
+export function fetchTeamCoupons(page: number) {
+  return callIdeasoft<{ coupons: { code: string; usage: number | null }[]; has_more: boolean }>({ operation: "coupons", page });
+}
+
+/** Verilen kupon kodlarıyla gelen siparişlerin IdeaSoft kimlikleri (çağrı başına en çok 10 kod). */
+export function fetchTeamCouponOrders(codes: string[]) {
+  return callIdeasoft<{ matches: { code: string; orders: number[]; full: boolean }[] }>({ operation: "coupon_orders", codes });
 }
 
 export async function fetchTeamIdeasoftInventory() {

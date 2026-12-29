@@ -866,3 +866,22 @@ test("sales sync rejects bad requests, viewers and a failed store write", async 
     { configured: true, has_more: false, received: 0, written: 0, without_items: 0 });
   assert.equal(empty.ingests.length, 0);
 });
+
+test("coupons lists only used coupon codes and coupon_orders asks per code", async () => {
+  const list = salesFixture([{ id: 3, code: " T-2026-AB12 ", currentUsage: 2 }, { id: 2, code: "YENI10", currentUsage: 0 }, { id: 1, code: "abc" }, { id: 4, code: "BILINMEYEN" }]);
+  assert.deepEqual(await (await list.run({ operation: "coupons", page: 1 })).json(),
+    { configured: true, has_more: false, coupons: [{ code: "T-2026-AB12", usage: 2 }, { code: "BILINMEYEN", usage: null }] });
+  assert.deepEqual(list.merchantUrls, [`${configuredOrigin}/admin-api/coupons?limit=100&page=1&sort=-id`]);
+
+  const orders = salesFixture([{ id: 41 }, { id: 42 }, { id: 0 }]);
+  assert.deepEqual(await (await orders.run({ operation: "coupon_orders", codes: ["T-2026-AB12", "K&D 1"] })).json(), { error: "invalid_request" });
+  assert.deepEqual(await (await orders.run({ operation: "coupon_orders", codes: ["T-2026-AB12", "KOD&1"] })).json(),
+    { configured: true, matches: [{ code: "T-2026-AB12", orders: [41, 42], full: false }, { code: "KOD&1", orders: [41, 42], full: false }] });
+  assert.deepEqual(orders.merchantUrls, [
+    `${configuredOrigin}/admin-api/orders?limit=20&couponCode=T-2026-AB12`, `${configuredOrigin}/admin-api/orders?limit=20&couponCode=KOD%261`,
+  ]);
+  for (const codes of [[], ["abc"], "T-2026-AB12", Array(11).fill("KUPON1")]) {
+    assert.equal((await salesFixture([]).run({ operation: "coupon_orders", codes })).status, 400);
+  }
+  assert.equal((await salesFixture([], { role: "viewer" }).run({ operation: "coupon_orders", codes: ["KUPON1"] })).status, 403);
+});

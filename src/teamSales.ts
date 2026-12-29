@@ -5,7 +5,11 @@
  * sunucuda alıp yazar, bu dosya yalnızca "bir sayfa daha al" der ve sonra tabloyu okur.
  */
 import { teamAccessIssue, teamClient, teamSession, teamWorkspace } from "./teamConnection";
-import { syncTeamSalesPage, type SalesSource } from "./teamIdeasoft";
+import { fetchTeamCouponOrders, fetchTeamCoupons, syncTeamSalesPage, type SalesSource } from "./teamIdeasoft";
+import { teamContacts } from "./teamContacts";
+import { teamQuotes } from "./teamQuotes";
+import { couponKey, type MatchQuote } from "./salesMatching";
+import type { Quote } from "./types";
 
 export interface SalesOrderItem { sku: string; name: string; qty: number | null; unit_price: number | null; currency: string }
 export interface SalesOrder {
@@ -33,6 +37,7 @@ export interface SalesOrder {
   ordered_at: string | null;
   counted: boolean | null;
   quote_id: string | null;
+  match_method: "coupon" | "suggested" | "manual" | null;
   team_order_items: SalesOrderItem[];
 }
 export interface SalesAbandoned {
@@ -51,17 +56,27 @@ export type SalesState = "sale" | "pending" | "excluded";
 
 const orderColumns = "remote_id,transaction_id,status,payment_status,payment_type,currency,amount,tax_amount,coupon_discount,promotion_discount,shipping_amount,final_amount," +
   "customer_name,customer_email,customer_phone,member_group,billing_name,billing_tax_no,billing_tax_office,billing_city,item_count,ordered_at," +
-  "counted,quote_id,team_order_items(sku,name,qty,unit_price,currency)";
+  "counted,quote_id,match_method,team_order_items(sku,name,qty,unit_price,currency)";
 const abandonedColumns = "kind,session_id,customer_name,customer_email,amount,items,mail_sent,started_at,remote_updated_at,handled_at";
 const missingTables = "Sipariş tabloları bu Supabase projesinde henüz kurulmadı. Önce göçü çalıştırın.";
-const confirmed = new Set(["approved", "being_prepared", "on_accumulation", "fulfilled", "delivered"]);
+// `personal_status_2`: mağazanın kendi tanımladığı "Kargoya Verildi (Drop)" durumu — ürün distribütör
+// deposundan doğrudan kargolanmış, yani gerçekleşmiş satış (kullanıcı bilgisi, 29 Ara 2026).
+// IdeaSoft özel durumların adını vermiyor; yeni bir özel durum tanımlanırsa buraya eklenmeli.
+const confirmed = new Set(["approved", "being_prepared", "on_accumulation", "fulfilled", "delivered", "personal_status_2"]);
 const closed = new Set(["cancelled", "deleted", "refunded", "refund_requested", "returned"]);
 
 export const ORDER_STATUS: Record<string, string> = {
   waiting_for_approval: "Onay bekliyor", approved: "Onaylandı", being_prepared: "Hazırlanıyor",
   on_accumulation: "Tedarik sürecinde", fulfilled: "Kargoya verildi", delivered: "Teslim edildi",
+  personal_status_2: "Kargoya verildi (Drop)",
   waiting_for_payment: "Ödeme bekliyor", cancelled: "İptal", deleted: "Silindi", refunded: "İade edildi",
 };
+
+/** Durumun görünen adı. Mağazanın kendi tanımladığı durumlar `personal_status_N` olarak gelir. */
+export function orderStatusLabel(status: string) {
+  const custom = /^personal_status_(\d+)$/.exec(status);
+  return ORDER_STATUS[status] ?? (custom ? `Mağaza özel durumu ${custom[1]}` : status || "Durum yok");
+}
 
 /**
  * Satış sayma kuralı. Ekip kararı (`counted`) her zaman kuraldan önce gelir. Kural yalnızca
@@ -144,4 +159,112 @@ export async function syncSales(progress: (text: string) => void): Promise<Sales
     }
   }
   return result;
+}
+
+// ---------------------------------------------------------------------------
+// Teklif eşleştirme ve satış sayma kararı
+// ---------------------------------------------------------------------------
+
+export type MatchMethod = "coupon" | "suggested" | "manual";
+const writeError = (error: { code?: string }) => new Error(
+  error.code === "42501" ? "Bu işlem için çalışma alanında düzenleme yetkisi gerekiyor."
+    : error.code === "PGRST202" ? "Eşleştirme göçü bu Supabase projesinde henüz uygulanmadı."
+    : error.code === "PT404" ? "Sipariş ya da teklif bulunamadı. Listeyi yenileyin."
+    : "İşlem Supabase’e kaydedilemedi.");
+
+/** `quote` null ise eşleşme kaldırılır. */
+export async function matchSalesOrder(order: number, quote: string | null, method: MatchMethod | null) {
+  const { client, workspace } = context();
+  const result = await client.rpc("team_match_order", {
+    target_workspace: workspace, target_order: order, target_quote: quote, method: quote ? method : null,
+  });
+  if (result.error) throw writeError(result.error);
+}
+
+/** true = satış say, false = sayma, null = kurala bırak. */
+export async function countSalesOrder(order: number, decision: boolean | null) {
+  const { client, workspace } = context();
+  const result = await client.rpc("team_count_order", { target_workspace: workspace, target_order: order, decision });
+  if (result.error) throw writeError(result.error);
+}
+
+export interface MatchQuotes { list: MatchQuote[]; byId: Map<string, Quote> }
+
+/** Eşleştirmede kullanılan teklifler; kişi bilgisi (firma, e-posta, telefon) teklife eklenir. */
+export async function loadMatchQuotes(): Promise<MatchQuotes> {
+  context();
+  let quotes = await teamQuotes.list(true);
+  if (!quotes.length) quotes = await teamQuotes.list();
+  const contacts = new Map((await teamContacts.list("", true, "", "", true)).map((contact) => [String(contact.id), contact]));
+  const byId = new Map<string, Quote>();
+  const list: MatchQuote[] = [];
+  for (const quote of quotes) {
+    if (typeof quote.id !== "string") continue;
+    byId.set(quote.id, quote);
+    const contact = quote.contact_id === null ? undefined : contacts.get(String(quote.contact_id));
+    list.push({
+      id: quote.id, no: quote.no, status: quote.status, date: quote.sent_at ?? quote.created_at,
+      contact_name: contact?.name ?? quote.contact_name ?? "", contact_company: contact?.company ?? "",
+      contact_email: contact?.email ?? "", contact_phone: contact?.phone ?? "",
+      skus: quote.items.flatMap((item) => item.sku ? [item.sku] : []),
+    });
+  }
+  return { list, byId };
+}
+
+/** Sipariş satış sayılıyorsa ve teklif hâlâ "gönderildi" ise teklifi kazanıldı yapar; olmazsa sessizce bırakır. */
+export async function markQuoteWon(quote: Quote | undefined, order: Pick<SalesOrder, "status" | "payment_status" | "counted">) {
+  if (!quote || quote.status !== "sent" || salesState(order) !== "sale") return false;
+  try {
+    await teamQuotes.transition(quote, "won", "");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Kuponla kesin eşleştirme. Ekip kuponu teklif numarasıyla oluşturur; sipariş yanıtında kupon
+ * kodu olmadığı için önce kullanılmış kuponlar listelenir, teklif numarasına uyanlar için
+ * "bu kuponla gelen siparişler" sorulur. Yalnızca kupon indirimi olan, eşleşmemiş siparişler bağlanır.
+ */
+export async function matchCouponOrders(orders: readonly SalesOrder[], quotes: MatchQuotes, progress: (text: string) => void) {
+  const open = new Map(orders.filter((order) => !order.quote_id && order.coupon_discount).map((order) => [order.remote_id, order]));
+  if (!open.size) return 0;
+  const byCoupon = new Map<string, MatchQuote>();
+  for (const quote of quotes.list) {
+    const key = couponKey(quote.no);
+    if (key.length >= 4 && quote.status !== "draft" && quote.status !== "lost") byCoupon.set(key, quote);
+  }
+  const hits: { code: string; quote: MatchQuote }[] = [];
+  for (let page = 1; page <= 10; page++) {
+    progress(`Kuponlar okunuyor — sayfa ${page}`);
+    const batch = await fetchTeamCoupons(page);
+    for (const coupon of batch.coupons) {
+      const quote = byCoupon.get(couponKey(coupon.code));
+      if (quote) hits.push({ code: coupon.code, quote });
+    }
+    if (!batch.has_more) break;
+    await new Promise((resolve) => setTimeout(resolve, 1600));
+  }
+  let matched = 0;
+  for (let start = 0; start < hits.length; start += 10) {
+    const chunk = hits.slice(start, start + 10);
+    progress(`Kuponlu siparişler eşleştiriliyor — ${Math.min(start + 10, hits.length)} / ${hits.length}`);
+    const result = await fetchTeamCouponOrders(chunk.map((hit) => hit.code));
+    for (const found of result.matches) {
+      const quote = chunk.find((hit) => hit.code === found.code)?.quote;
+      // Sayfa dolusu sipariş dönen kod süzgecin çalışmadığına işarettir; güvenli tarafta kalınır.
+      if (!quote || found.full) continue;
+      for (const id of found.orders) {
+        const order = open.get(id);
+        if (!order) continue;
+        await matchSalesOrder(id, quote.id, "coupon");
+        await markQuoteWon(quotes.byId.get(quote.id), order);
+        open.delete(id);
+        matched++;
+      }
+    }
+  }
+  return matched;
 }

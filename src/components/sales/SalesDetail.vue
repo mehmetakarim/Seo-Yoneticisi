@@ -2,18 +2,51 @@
 /**
  * Siparişler ekranının sağ tarafı: seçilen siparişin ya da terk edilen kaydın detayı.
  * Düzen ve ölçüler ürün / katalog detayıyla aynı: yapışkan başlık, altında kartlar.
- * Yalnızca okur; satış sayma ve teklifle eşleştirme düğmeleri sonraki adımda buraya gelecek.
+ * Ekip iki karar verir: sipariş hangi teklifin sonucu, ve satış sayılsın mı.
  */
-import { computed } from "vue";
-import { ORDER_STATUS, salesState } from "../../teamSales";
+import { computed, ref, watch } from "vue";
+import { couponKey, suggestMatches, type MatchQuote } from "../../salesMatching";
+import type { MatchMethod } from "../../teamSales";
+import { orderStatusLabel, salesState } from "../../teamSales";
 import Icon from "../Icon.vue";
 import SeoCard from "../SeoCard.vue";
-import { STATE, abandonedTitle, dateTime, money, orderTitle, quantity, type SalesRow } from "./salesView";
+import { STATE, abandonedTitle, dateTime, day, money, orderTitle, quantity, type SalesRow } from "./salesView";
 
-const props = defineProps<{ row: SalesRow | null }>();
+const props = defineProps<{ row: SalesRow | null; quotes: MatchQuote[]; busy: boolean }>();
+const emit = defineEmits<{
+  match: [order: number, quote: string, method: MatchMethod];
+  unmatch: [order: number];
+  count: [order: number, decision: boolean | null];
+  openQuote: [quote: string];
+}>();
 const order = computed(() => props.row?.type === "order" ? props.row.order : null);
 const abandoned = computed(() => props.row?.type === "abandoned" ? props.row.abandoned : null);
 const state = computed(() => order.value ? STATE[salesState(order.value)] : null);
+
+const METHOD: Record<MatchMethod, string> = { coupon: "Kuponla", suggested: "Öneriden", manual: "Elle" };
+const QUOTE_STATUS: Record<string, string> = { draft: "Taslak", sent: "Gönderildi", won: "Kazanıldı", lost: "Kaybedildi", expired: "Süresi doldu" };
+const matched = computed(() => order.value?.quote_id ? props.quotes.find((quote) => quote.id === order.value!.quote_id) ?? null : null);
+const suggestions = computed(() => {
+  const o = order.value;
+  if (!o || o.quote_id) return [];
+  return suggestMatches({
+    remote_id: o.remote_id, ordered_at: o.ordered_at, customer_name: o.customer_name, customer_email: o.customer_email,
+    customer_phone: o.customer_phone, billing_name: o.billing_name, skus: o.team_order_items.map((item) => item.sku),
+  }, props.quotes);
+});
+/** Elle eşleştirme: teklif numarası tire ve büyük/küçük harf farkı gözetmeden aranır. */
+const manualNo = ref("");
+const manualError = ref("");
+watch(() => props.row?.key, () => { manualNo.value = ""; manualError.value = ""; });
+function matchManually() {
+  const key = couponKey(manualNo.value);
+  const quote = key ? props.quotes.find((item) => couponKey(item.no) === key) : undefined;
+  if (!order.value || !quote) { manualError.value = "Bu numarayla teklif bulunamadı."; return; }
+  manualError.value = "";
+  emit("match", order.value.remote_id, quote.id, "manual");
+}
+const quoteLine = (quote: MatchQuote) =>
+  [quote.contact_company || quote.contact_name || "kişi seçilmedi", day(quote.date), QUOTE_STATUS[quote.status] ?? quote.status].filter(Boolean).join(" · ");
 
 const PAYMENT: Record<string, string> = { success: "Ödeme alındı", in_transaction: "Ödeme sürüyor", failed: "Ödeme başarısız" };
 
@@ -47,7 +80,7 @@ const totals = computed(() => {
             <h1>{{ orderTitle(order) }}</h1>
             <div class="meta-line">
               <bl-badge v-if="state" size="small" :class="`tone-${state.tone}`">{{ state.label }}</bl-badge>
-              <span>{{ ORDER_STATUS[order.status] ?? order.status }}</span>
+              <span>{{ orderStatusLabel(order.status) }}</span>
               <span class="sep">·</span>
               <span>{{ dateTime(order.ordered_at) }}</span>
               <span class="sep">·</span>
@@ -80,6 +113,44 @@ const totals = computed(() => {
         </dl>
       </SeoCard>
 
+      <SeoCard icon="fileEdit" title="Teklif eşleşmesi" stack
+        :sub="order.quote_id ? 'Bu sipariş bir teklifin sonucu' : 'Her siparişin teklifi olmak zorunda değil; varsa buradan bağlanır'"
+        :badge-label="order.quote_id ? 'Eşleşti' : suggestions.length ? `${suggestions.length} öneri` : undefined"
+        :badge-style="order.quote_id ? { background: 'var(--badge-tamamlandi-bg)', color: 'var(--badge-tamamlandi-c)' } : { background: 'var(--badge-bekliyor-bg)', color: 'var(--badge-bekliyor-c)' }">
+        <template v-if="order.quote_id">
+          <div class="match">
+            <div class="match-main">
+              <span class="match-no">{{ matched?.no ?? "Teklif bulunamadı" }}</span>
+              <span class="soft">{{ matched ? quoteLine(matched) : "Teklif silinmiş ya da bu cihazda henüz yüklenmemiş olabilir." }}</span>
+            </div>
+            <bl-badge v-if="order.match_method" size="small" class="tone-tamamlandi">{{ METHOD[order.match_method] }}</bl-badge>
+            <bl-button v-if="matched" variant="secondary" kind="neutral" size="small" @bl-click="emit('openQuote', matched.id)">Teklifi aç</bl-button>
+            <bl-button variant="tertiary" kind="neutral" size="small" :disabled="busy" @bl-click="emit('unmatch', order.remote_id)">Eşleşmeyi kaldır</bl-button>
+          </div>
+        </template>
+        <template v-else>
+          <div v-for="item in suggestions" :key="item.quote.id" class="match">
+            <div class="match-main">
+              <span class="match-no">{{ item.quote.no }}</span>
+              <span class="soft">{{ quoteLine(item.quote) }}</span>
+              <span class="soft">{{ item.reasons.join(" · ") }}</span>
+            </div>
+            <bl-badge size="small" :class="item.strength === 'strong' ? 'tone-uygun' : 'tone-bekliyor'">{{ item.strength === "strong" ? "Güçlü" : "Olası" }}</bl-badge>
+            <bl-button variant="secondary" size="small" :disabled="busy" @bl-click="emit('match', order.remote_id, item.quote.id, 'suggested')">Eşleştir</bl-button>
+          </div>
+          <p v-if="!suggestions.length" class="note">
+            Bu siparişle ilişkili bir teklif görünmüyor; müşteri teklif almadan doğrudan siteden sipariş vermiş olabilir.
+            Bir teklifin sonucuysa numarasıyla eşleştirebilirsiniz.
+          </p>
+          <div class="manual">
+            <bl-input class="manual-input" size="small" label="Teklif numarasıyla eşleştir" label-fixed placeholder="T-2026-…"
+              :value="manualNo" :invalid-text="manualError || undefined" @bl-input="manualNo = $event.detail; manualError = ''" />
+            <bl-button variant="secondary" kind="neutral" size="small" :disabled="busy || !manualNo.trim()" @bl-click="matchManually">Eşleştir</bl-button>
+          </div>
+          <p v-if="manualError" class="note warn" role="alert">{{ manualError }}</p>
+        </template>
+      </SeoCard>
+
       <SeoCard icon="users" title="Müşteri ve fatura" sub="Teklifle eşleştirme bu bilgilere dayanır">
         <dl class="facts">
           <template v-for="[label, value] in customer" :key="label"><dt>{{ label }}</dt><dd>{{ value }}</dd></template>
@@ -90,13 +161,18 @@ const totals = computed(() => {
         <dl class="facts">
           <dt>Ödeme türü</dt><dd>{{ order.payment_type || "—" }}</dd>
           <dt>Ödeme durumu</dt><dd>{{ PAYMENT[order.payment_status] ?? (order.payment_status || "—") }}</dd>
-          <dt>Sipariş durumu</dt><dd>{{ ORDER_STATUS[order.status] ?? order.status }}</dd>
+          <dt>Sipariş durumu</dt><dd>{{ orderStatusLabel(order.status) }}</dd>
           <dt>Satış sayımı</dt>
           <dd>
             {{ state?.label }}
             <span class="soft">— {{ order.counted === null ? "kurala göre; ödemesi başarılı ve onaylı siparişler satış sayılır" : "ekip kararı" }}</span>
           </dd>
         </dl>
+        <div class="decide">
+          <bl-button variant="secondary" kind="neutral" size="small" :disabled="busy || order.counted === true" @bl-click="emit('count', order.remote_id, true)">Satış say</bl-button>
+          <bl-button variant="secondary" kind="neutral" size="small" :disabled="busy || order.counted === false" @bl-click="emit('count', order.remote_id, false)">Sayma</bl-button>
+          <bl-button v-if="order.counted !== null" variant="tertiary" kind="neutral" size="small" :disabled="busy" @bl-click="emit('count', order.remote_id, null)">Kurala bırak</bl-button>
+        </div>
       </SeoCard>
     </div>
 
@@ -194,6 +270,14 @@ h1 {
 .lines .num { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; padding-inline: 16px 0; }
 .sku { color: var(--c-mid); }
 .note { margin: 0; font-size: var(--bl-font-size-s); color: var(--c-mid); }
+.note.warn { color: var(--red); }
+.match { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.match + .match { padding-top: 12px; border-top: 1px solid var(--c-border); }
+.match-main { flex: 1 1 14rem; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.match-no { font-weight: var(--bl-font-weight-semibold); color: var(--c-text); overflow-wrap: anywhere; }
+.manual { display: flex; align-items: flex-end; gap: 8px; padding-top: 12px; border-top: 1px solid var(--c-border); }
+.manual-input { flex: 0 1 280px; min-width: 0; }
+.decide { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .totals, .facts { display: grid; margin: 0; font-size: var(--bl-font-size-s); }
 .totals { grid-template-columns: 1fr auto; gap: 6px 24px; justify-content: end; margin-inline-start: auto; width: min(100%, 320px); }
 .totals dt { color: var(--c-mid); }

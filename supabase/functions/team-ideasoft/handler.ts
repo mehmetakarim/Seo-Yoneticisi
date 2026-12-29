@@ -13,7 +13,7 @@ let cartPause = 250;
 export const setCartPauseForTests = (ms: number) => { cartPause = ms; };
 const resources = { category: "categories", brand: "brands", blog: "blogs" } as const;
 type PageKind = keyof typeof resources;
-type Input = { workspace: string; operation: string; id?: number; sku?: string; kind?: PageKind; page?: number; changes?: unknown; confirmation?: unknown; receipt?: unknown; token?: unknown; origin?: unknown; replace_valid?: unknown; draft?: unknown; revision?: unknown; source?: unknown; since?: unknown };
+type Input = { workspace: string; operation: string; id?: number; sku?: string; kind?: PageKind; page?: number; changes?: unknown; confirmation?: unknown; receipt?: unknown; token?: unknown; origin?: unknown; replace_valid?: unknown; draft?: unknown; revision?: unknown; source?: unknown; since?: unknown; codes?: unknown };
 type Row = Record<string, unknown>;
 const workspaceId = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 const string = (row: Row, key: string) => typeof row[key] === "string" ? row[key] as string : "";
@@ -24,6 +24,8 @@ const pageKind = (kind: unknown): kind is PageKind => typeof kind === "string" &
 const salesSources = ["orders", "abandoned_orders", "abandoned_carts"] as const;
 type SalesSource = typeof salesSources[number];
 const salesSource = (value: unknown): value is SalesSource => salesSources.includes(value as SalesSource);
+const couponCodes = (value: unknown): value is string[] => Array.isArray(value) && value.length >= 1 && value.length <= 10 &&
+  value.every((code) => typeof code === "string" && /^[!-~]{4,50}$/.test(code));
 const salesPageSize = (source: SalesSource) => source === "orders" ? 100 : 20;
 const clipped = (value: unknown, limit: number) => typeof value === "string" ? value.trim().slice(0, limit) : "";
 const amount = (value: unknown) => {
@@ -151,6 +153,18 @@ function target(input: Input): string {
         if (input.source === "orders") query.set("sort", "id");
         if (input.since) query.set("startUpdatedAt", input.since);
         return `${input.source}?${query}`;
+      }
+      break;
+    case "coupons":
+      // Kullanılmış kuponların kodları; teklif numarasıyla verilen kuponu bulmak için.
+      if (positiveId(input.page) && input.page <= 50 &&
+          Object.keys(input).every((key) => ["workspace", "operation", "page"].includes(key))) {
+        return `coupons?limit=100&page=${input.page}&sort=-id`;
+      }
+      break;
+    case "coupon_orders":
+      if (couponCodes(input.codes) && Object.keys(input).every((key) => ["workspace", "operation", "codes"].includes(key))) {
+        return `orders?${new URLSearchParams({ limit: "20", couponCode: input.codes[0] })}`;
       }
       break;
     case "page_create":
@@ -912,6 +926,19 @@ export async function handleIdeasoft(req: Request, env: Env, request: typeof fet
       const readShared = sharedPageReader(supabase, headers, workspace, pageAction.kind, pageAction.id, request);
       return await handlePageUpdate(path, pageAction, merchant, readShared, record);
     }
+    if (input.operation === "coupon_orders") {
+      // Sipariş yanıtında kupon kodu yok; kod yalnızca süzgeç. Her kod için o kuponla gelen siparişler sorulur.
+      const matches: { code: string; orders: number[]; full: boolean }[] = [];
+      for (const code of input.codes as string[]) {
+        if (matches.length) await new Promise((resolve) => setTimeout(resolve, cartPause));
+        const response = await merchant(`orders?${new URLSearchParams({ limit: "20", couponCode: code })}`);
+        if (!response.ok) return merchantError(response.status);
+        const rows: unknown = await response.json();
+        if (!Array.isArray(rows) || rows.length > 20 || !rows.every(object)) return reply({ error: "invalid_ideasoft_response" }, 502);
+        matches.push({ code, orders: rows.flatMap((row) => positiveId(row.id) ? [row.id] : []), full: rows.length === 20 });
+      }
+      return reply({ configured: true, matches });
+    }
     const remote = await merchant(path);
     if (!remote.ok) return merchantError(remote.status);
     if (changes) return await handleProductWrite(input, user.id, token, changes, remote, merchant, event);
@@ -922,6 +949,15 @@ export async function handleIdeasoft(req: Request, env: Env, request: typeof fet
     }
     if (!Array.isArray(data) || !data.every(object)) return reply({ error: "invalid_ideasoft_response" }, 502);
     if (input.operation === "health") return reply({ configured: true, connected: true });
+    if (input.operation === "coupons") {
+      if (data.length > 100) return reply({ error: "invalid_ideasoft_response" }, 502);
+      return reply({ configured: true, has_more: data.length === 100, coupons: data.flatMap((row) => {
+        const code = clipped(row.code, 50);
+        const usage = Number.isSafeInteger(row.currentUsage) ? row.currentUsage as number : null;
+        // Kullanım sayısı bilinmiyorsa kupon elenmez; sıfırsa hiç sipariş yoktur.
+        return code.length >= 4 && usage !== 0 ? [{ code, usage }] : [];
+      }) });
+    }
     if (input.operation === "sales_sync") {
       if (data.length > 100) return reply({ error: "invalid_ideasoft_response" }, 502);
       const source = input.source as SalesSource;
