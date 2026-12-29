@@ -57,6 +57,72 @@ pub struct SharedTodayInputs {
     /// Eski istemci bu alanı göndermez; o zaman terk edilen işi çıkmaz.
     #[serde(default)]
     abandoned: Vec<SharedTodayAbandoned>,
+    /// Satılmış ama alış fiyatı bilinmeyen ürünler; eski istemci göndermez.
+    #[serde(default)]
+    costs: Vec<SharedTodayCost>,
+    /// Satış verisinden çıkan ürün işleri (satan ama sayfası eksik; trafik var, satış yok).
+    #[serde(default)]
+    product_tasks: Vec<SharedTodayProductTask>,
+}
+
+/// Satışla ilişkilendirilmiş ürün işi. Hangi ürünün aday olduğunu istemci hesaplar (sipariş +
+/// katalog + Search Console raporu); burası metni biçimler. Kimlik ürünün stok kodudur ve
+/// `ItemRef::Product` kullanılır: aynı ürünün "Acil" işiyle tek maddede birleşir.
+#[derive(serde::Deserialize)]
+struct SharedTodayProductTask {
+    reference: String,
+    name: String,
+    /// "sold_page" ya da "no_sales".
+    kind: String,
+    /// Dönemdeki KDV'siz satış geliri (TL) ve adet; "no_sales"te sıfır.
+    revenue: f64,
+    qty: f64,
+    clicks: f64,
+    impressions: f64,
+    /// "sold_page"te eksik olan şey: "başlık ve meta açıklaması", "ürün açıklaması"…
+    missing: String,
+    /// Satışa bakılan gün sayısı.
+    days: i64,
+}
+
+fn product_task_reason(row: &SharedTodayProductTask) -> String {
+    if row.kind == "no_sales" {
+        format!(
+            "{} tıklama, {} gösterim aldı · son {} günde satış yok — fiyatı, stoğu ve sayfayı kontrol edin",
+            row.clicks.round() as i64, row.impressions.round() as i64, row.days
+        )
+    } else {
+        format!(
+            "son {} günde {} adet, {} sattı · eksik: {}",
+            row.days, row.qty.round() as i64, tl(row.revenue), row.missing
+        )
+    }
+}
+
+/// Son dönemde satılmış, alış fiyatı bilinmeyen ya da güvenilmeyen ürün. Hangi ürünün eksik
+/// olduğunu istemci hesaplar (sipariş + katalog); burası yalnızca metni biçimler.
+#[derive(serde::Deserialize)]
+struct SharedTodayCost {
+    /// Stok kodu — karar kaydının anahtarı.
+    reference: String,
+    name: String,
+    /// Dönemdeki KDV'siz satış geliri (TL).
+    revenue: f64,
+    qty: f64,
+    /// "missing" = alış fiyatı girilmemiş, "suspect" = girilmiş ama liste fiyatına göre tutarsız.
+    problem: String,
+}
+
+fn cost_reason(row: &SharedTodayCost) -> String {
+    let problem = if row.problem == "suspect" {
+        "alış fiyatı liste fiyatına göre tutarsız"
+    } else {
+        "alış fiyatı girilmemiş"
+    };
+    format!(
+        "{problem} · {} adet satıldı · {} · IdeaSoft ürün kartında alış fiyatını girin (stok kodu {})",
+        row.qty.round() as i64, tl(row.revenue), row.reference
+    )
 }
 
 /// Sitede yarıda bırakılmış sepet ya da ödeme adımı. Yaş ve süzme istemcide hesaplanır;
@@ -297,6 +363,7 @@ pub(crate) fn ref_key(r: &ItemRef) -> (&'static str, String) {
         ItemRef::Contact(s) => ("contact", s.clone()),
         ItemRef::Query(s) => ("query", s.clone()),
         ItemRef::Cart(s) => ("cart", s.clone()),
+        ItemRef::Cost(s) => ("cost", s.clone()),
     }
 }
 
@@ -310,6 +377,7 @@ fn ref_from(kind: &str, r: String) -> ItemRef {
         "contact" => ItemRef::Contact(r),
         "query" => ItemRef::Query(r),
         "cart" => ItemRef::Cart(r),
+        "cost" => ItemRef::Cost(r),
         _ => ItemRef::Product(r),
     }
 }
@@ -676,6 +744,42 @@ fn build_candidates(
         });
     }
 
+    // ===== Alış fiyatı eksik ürün =====
+    // Ürün alış fiyatı girilince istemci onu göndermeyi bırakır ve iş kendiliğinden düşer;
+    // "tamamlandı" yalnızca bugün için üstünü çizer.
+    for row in input.shared.map(|shared| shared.costs.as_slice()).unwrap_or_default() {
+        out.push(Candidate {
+            reference: ItemRef::Cost(row.reference.clone()),
+            bucket: Bucket::Cost,
+            title: row.name.clone(),
+            reason: cost_reason(row),
+            // ⚠️ `clicks` alanı bu kovada ürünün SATIŞ GELİRİNİ (TL) taşıyor (bkz. `queue::score`).
+            clicks: row.revenue.max(0.0),
+            page: "sales".into(),
+            focus_id: format!("sku:{}", row.reference),
+            minutes: sure(Bucket::Cost, 3).0,
+            minutes_measured: sure(Bucket::Cost, 3).1,
+        });
+    }
+
+    // ===== Satış verisinden ürün işleri =====
+    for row in input.shared.map(|shared| shared.product_tasks.as_slice()).unwrap_or_default() {
+        let no_sales = row.kind == "no_sales";
+        let bucket = if no_sales { Bucket::NoSales } else { Bucket::SoldPage };
+        out.push(Candidate {
+            reference: ItemRef::Product(row.reference.clone()),
+            bucket,
+            title: row.name.clone(),
+            reason: product_task_reason(row),
+            // ⚠️ `clicks`: satan üründe GELİR (TL), satmayanda tıklama (bkz. `queue::score`).
+            clicks: if no_sales { row.clicks.max(0.0) } else { row.revenue.max(0.0) },
+            page: "products".into(),
+            focus_id: row.reference.clone(),
+            minutes: sure(bucket, if no_sales { 5 } else { 8 }).0,
+            minutes_measured: sure(bucket, 5).1,
+        });
+    }
+
     // ===== İçerik açığı (Faz İ) =====
     // ⚠️ Yalnızca **eylemi olan** maddeler kuyruğa giriyor: sıralanan sayfanın envanterde
     // karşılığı olmalı ki panel açılabilsin. "Sayfa yok" kovasındaki maddeler bu yüzden
@@ -895,6 +999,8 @@ fn assemble_today_queue(
     done: DecisionKeys,
     oldest_store_event: Option<&str>,
 ) -> TodayQueue {
+    // Kuyruktan çıkarılan iş türleri aday üretmez ve slot tutmaz (bkz. `Bucket::retired`).
+    let all: Vec<Candidate> = all.into_iter().filter(|c| !c.bucket.retired()).collect();
     let mut bucket_counts: Vec<BucketCount> = Vec::new();
     for b in [
         Bucket::Urgent,
@@ -905,7 +1011,13 @@ fn assemble_today_queue(
         Bucket::Contact,
         Bucket::Content,
         Bucket::Abandoned,
+        Bucket::Cost,
+        Bucket::SoldPage,
+        Bucket::NoSales,
     ] {
+        if b.retired() {
+            continue;
+        }
         bucket_counts.push(BucketCount {
             bucket: b,
             label: b.label().into(),
@@ -1095,6 +1207,66 @@ mod tests {
     }
 
     #[test]
+    fn team_queue_lists_sold_products_without_a_buying_price() {
+        let conn = Connection::open_in_memory().unwrap();
+        db::init(&conn).unwrap();
+        let now = Utc::now();
+        let report = "2026-12-29T10:00:00";
+        let scoped = serde_json::from_value(json!({
+            "report": { "analyzed_at": report }, "products": [], "events": [], "pages": [], "contacts": [],
+            "costs": [
+                { "reference": "NB.LEN.21U0", "name": "Lenovo ThinkBook", "revenue": 78_094.0, "qty": 1.0, "problem": "missing" },
+                { "reference": "SUS-1", "name": "Şüpheli", "revenue": 900_000.0, "qty": 4.0, "problem": "suspect" },
+                { "reference": "BITTI", "name": "Bugün girildi", "revenue": 1_000.0, "qty": 1.0, "problem": "missing" }
+            ],
+            "decisions": [
+                { "kind": "cost", "reference": "BITTI", "action": "done", "occurred_at": now.naive_utc().to_string(), "analyzed_at": report }
+            ]
+        })).unwrap();
+        let queue = build_shared_today_queue(&conn, &scoped);
+        let item = |key| queue.items.iter().find(|item| item.reference.key() == key);
+        let open = item("NB.LEN.21U0").unwrap();
+        assert_eq!((open.bucket, open.page.as_str(), open.focus_id.as_str()), (Bucket::Cost, "sales", "sku:NB.LEN.21U0"));
+        assert_eq!(open.reason, "alış fiyatı girilmemiş · 1 adet satıldı · 78.094 TL · IdeaSoft ürün kartında alış fiyatını girin (stok kodu NB.LEN.21U0)");
+        // 20 taban + 78.094 / 10.000; gelir katkısı 15 puanla sınırlı.
+        assert!((open.score - 27.8094).abs() < 1e-9);
+        let suspect = item("SUS-1").unwrap();
+        assert_eq!(suspect.score, 35.0);
+        assert!(suspect.reason.starts_with("alış fiyatı liste fiyatına göre tutarsız"));
+        assert!(item("BITTI").unwrap().done);
+        // Ürünün SEO işiyle aynı kimlik uzayında değil.
+        assert_eq!(ref_key(&open.reference), ("cost", "NB.LEN.21U0".to_string()));
+    }
+
+    #[test]
+    fn team_queue_lists_product_work_derived_from_sales() {
+        let conn = Connection::open_in_memory().unwrap();
+        db::init(&conn).unwrap();
+        let scoped = serde_json::from_value(json!({
+            "report": { "analyzed_at": "2026-12-29T10:00:00" }, "products": [], "events": [], "pages": [], "contacts": [],
+            "decisions": [],
+            "product_tasks": [
+                { "reference": "SOLD-1", "name": "Satan ürün", "kind": "sold_page", "revenue": 151_151.0, "qty": 9.0,
+                  "clicks": 0.0, "impressions": 0.0, "missing": "ürün açıklaması", "days": 30 },
+                { "reference": "IDLE-1", "name": "Satmayan ürün", "kind": "no_sales", "revenue": 0.0, "qty": 0.0,
+                  "clicks": 48.0, "impressions": 1455.0, "missing": "", "days": 30 }
+            ]
+        })).unwrap();
+        let queue = build_shared_today_queue(&conn, &scoped);
+        let item = |key| queue.items.iter().find(|item| item.reference.key() == key).unwrap();
+        let sold = item("SOLD-1");
+        assert_eq!((sold.bucket, sold.page.as_str(), sold.focus_id.as_str()), (Bucket::SoldPage, "products", "SOLD-1"));
+        assert_eq!(sold.reason, "son 30 günde 9 adet, 151.151 TL sattı · eksik: ürün açıklaması");
+        assert_eq!(sold.score, 40.0); // 25 taban + gelir katkısı 15 ile sınırlı
+        let idle = item("IDLE-1");
+        assert_eq!(idle.bucket, Bucket::NoSales);
+        assert_eq!(idle.reason, "48 tıklama, 1455 gösterim aldı · son 30 günde satış yok — fiyatı, stoğu ve sayfayı kontrol edin");
+        assert!((idle.score - 19.8).abs() < 1e-9);
+        // Ürün kimliği: karar kaydında mevcut 'product' türü kullanılır.
+        assert_eq!(ref_key(&sold.reference), ("product", "SOLD-1".to_string()));
+    }
+
+    #[test]
     fn team_queue_lists_abandoned_carts_until_someone_handles_them() {
         let conn = Connection::open_in_memory().unwrap();
         db::init(&conn).unwrap();
@@ -1187,9 +1359,11 @@ mod tests {
         assert_eq!(item(due_id).unwrap().focus_id, due_id);
         assert!(item(done_id).unwrap().done);
         assert!(item("PUBLISHED").unwrap().done);
-        let review = item("kuyruk").unwrap();
-        assert_eq!(review.bucket, Bucket::Review);
-        assert_eq!((review.page.as_str(), review.focus_id.as_str()), ("categories", "123"));
+        // Sonuç kontrolü kuyruktan çıkarıldı (`Bucket::retired`): 28 günü dolan kategori sayfası
+        // artık günlük iş olarak listelenmez.
+        assert!(item("kuyruk").is_none());
+        assert!(queue.items.iter().all(|item| !item.bucket.retired()));
+        assert!(queue.bucket_counts.iter().all(|count| !count.bucket.retired()));
         assert!(item("restored").is_some());
         for omitted in [future_id, "snoozed", "REMOVED", "ambiguous", "OFFLINE_DONE"] {
             assert!(item(omitted).is_none(), "{omitted}");

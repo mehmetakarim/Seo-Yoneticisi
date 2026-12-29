@@ -38,6 +38,15 @@ export interface NavItem {
 export const NAV = [
   // Menünün en üstü: sabah açan kişinin ilk gördüğü ekran. Diğer ekranlar "nerede ne var"
   // sorusuna cevap verir, bu ekran "bugün ne yapayım" sorusuna.
+  // Açılış ekranı: "iş nasıl gidiyor" sorusunun cevabı. Görevler hemen altında, "bugün ne yapayım".
+  {
+    key: "dashboard",
+    label: "Yönetim",
+    icon: "chartLine",
+    title: "Yönetim Ekranı",
+    sub: "Ciro, tahmini kâr, hedef ve satış hattı — site siparişlerinden",
+    group: "",
+  },
   {
     key: "today",
     label: "Görevler",

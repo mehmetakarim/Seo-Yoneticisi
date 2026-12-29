@@ -125,7 +125,7 @@ test("a missing shared SKU leaves the current screen and filters available", asy
 
   await store.openChatProduct("retired", workspace);
 
-  assert.equal(store.page, "today");
+  assert.equal(store.page, "dashboard");
   assert.equal(store.detail.sku, "D1");
   assert.equal(store.search, "yazıcı");
   assert.equal(store.filter, "eksik");
@@ -148,7 +148,7 @@ test("a shared SKU cannot open from a different workspace or after the active wo
   resolveRead();
   await opening;
 
-  assert.equal(store.page, "today");
+  assert.equal(store.page, "dashboard");
   assert.equal(store.detail, null);
   assert.deepEqual(report, []);
 });

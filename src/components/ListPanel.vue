@@ -74,6 +74,7 @@ const rows = computed(() => {
 });
 
 const page = ref(1);
+let located: unknown = null;
 const pageCount = computed(() => Math.max(1, Math.ceil(rows.value.length / props.pageSize)));
 const pageItems = computed(() => rows.value.slice((page.value - 1) * props.pageSize, page.value * props.pageSize));
 watch(pageCount, (count) => { if (page.value > count) page.value = 1; });
@@ -81,10 +82,13 @@ watch(pageCount, (count) => { if (page.value > count) page.value = 1; });
 watch([search, filter, sort], () => { page.value = 1; });
 watch(
   () => [props.selectedKey, props.items.length] as const,
-  ([key]) => {
+  ([key], previous) => {
     if (key === null || key === undefined) return;
+    // Seçim aynıyken liste yalnızca yenilendiyse kullanıcının açtığı sayfa korunur; seçili kaydın
+    // sayfasına ancak seçim değiştiğinde ya da kayıt ilk kez bulunduğunda gidilir.
+    if (previous && previous[0] === key && located === key) return;
     const index = rows.value.findIndex((item) => props.itemKey(item) === key);
-    if (index >= 0) page.value = Math.floor(index / props.pageSize) + 1;
+    if (index >= 0) { page.value = Math.floor(index / props.pageSize) + 1; located = key; }
   },
   { immediate: true },
 );

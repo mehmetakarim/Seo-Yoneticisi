@@ -281,6 +281,13 @@ Siparişler, terk edilen siparişler ve sepetler IdeaSoft'tan `team_orders`, `te
 ve `team_abandoned` tablolarına alınır. Geçişler sırasıyla `20261229003900_team_sales_orders.sql`,
 `20261229004000_team_order_matching.sql`, `20261229004100_team_abandoned_tasks.sql` ve
 `20261229004200_team_sales_automation.sql`; ardından `20261229004300_team_order_new_contacts.sql`.
+Yönetim Ekranı'ndaki aylık USD kâr hedefi için `20261229004600_team_sales_targets.sql` ve
+`20261229004700_team_profit_target_usd.sql` gerekir.
+Satılan ürünlerin alış fiyatı `20261229004800_team_order_costs.sql` ile gelen `team_order_costs`
+tablosunda saklanır (sipariş alınırken IdeaSoft ürün kartından okunur, ilk yazılan değer korunur);
+aynı göç Görevler'deki "Alış fiyatı" işi için karar türünü ekler. Göçten sonra `handler.ts` iki
+işleve de (`team-ideasoft`, `team-sales-collector`) yeniden yayımlanmalıdır. Hedef göçü
+uygulanmadıysa ekran hedef kartında bunu söyler, geri kalanı çalışır.
 
 Eşitlemeyi `team-sales-collector` Edge Function'ı yapar; kodu `team-ideasoft/handler.ts`
 içindedir ve `--no-verify-jwt` ile dağıtılır. İşlev yalnızca kendi `TEAM_SALES_SYNC_TOKEN`

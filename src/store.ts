@@ -84,6 +84,8 @@ let quoteLifecycleRequest = 0;
 let productsRequest = 0;
 let productRequest = 0;
 let chatProductRequest = 0;
+/** `storePages` listesinin o an hangi türe (kategori, marka, blog) ait olduğu. */
+let storePagesShown = "";
 let storePagesRequest = 0;
 let todayRequest = 0;
 let todayInputs: TeamTodayInputs | undefined;
@@ -294,7 +296,8 @@ export const useStore = defineStore("app", {
     // ⚠️ Açılış ekranı Faz K'de "products"tan "today"e alındı: fazın amacı sabah açan
     // kişinin karar vermek zorunda kalmadan işe başlaması. Analiz yoksa ekran bunu
     // söylüyor ve Genel Bakış'a yönlendiriyor, boş kalmıyor.
-    page: "today",
+    // Açılış ekranı Yönetim Ekranı (29 Ara 2026): önce "iş nasıl gidiyor", Görevler bir tık altında.
+    page: "dashboard",
     settingsTarget: null,
     theme: "light",
     allRows: [],
@@ -1933,7 +1936,9 @@ export const useStore = defineStore("app", {
       }
       this.todayBusy = true;
       try {
-        if (source && !reuseInputs) {
+        // Önbellekteki kuyruk yalnızca ekran boşken gösterilir; doluyken araya girmesi listeyi bir
+        // an eski hâline döndürüp sonra yenisiyle değiştiriyor, ekran "yenileniyor" gibi oynuyordu.
+        if (source && !reuseInputs && !this.today) {
           const local = await loadTeamTodayInputs(source, true);
           const cached = await api.getTodayQueue(local);
           if (request !== todayRequest || source !== todaySource()) return;
@@ -1999,6 +2004,7 @@ export const useStore = defineStore("app", {
     resetStorePagesSource() {
       storePagesRequest++;
       this.storePages = [];
+      storePagesShown = "";
       this.storePage = null;
       this.storePagesBusy = false;
     },
@@ -2008,13 +2014,19 @@ export const useStore = defineStore("app", {
       this.storePagesBusy = true;
       try {
         const current = () => request === storePagesRequest && this.page === PAGE_BY_KIND[kind];
-        const cached = await listTeamStorePages(kind, true);
-        if (!current()) return;
-        this.storePages = cached;
+        // Aynı türün listesi zaten ekrandaysa önbellek araya girmez (iki kez çizilmesin); başka
+        // türe geçildiyse (Kategoriler → Markalar) önbellekteki liste hemen gösterilir.
+        if (storePagesShown !== kind || !this.storePages.length) {
+          const cached = await listTeamStorePages(kind, true);
+          if (!current()) return;
+          this.storePages = cached;
+          storePagesShown = kind;
+        }
         if (!teamUser.value) return;
         const rows = await listTeamStorePages(kind);
         if (!current()) return;
         this.storePages = rows;
+        storePagesShown = kind;
         const secili = this.storePage?.remote_id;
         if (secili != null) {
           this.storePage =
@@ -2670,6 +2682,8 @@ export const useStore = defineStore("app", {
               ? "Dönüş yapıldı olarak kaydedildi."
               : kind === "cart"
               ? "Müşteriyle ilgilenildi olarak kaydedildi."
+              : kind === "cost"
+              ? "Kaydedildi — alış fiyatı sonraki sipariş eşitlemesinde okunur."
               : "Yapıldı olarak işaretlendi.",
           "ok",
         );

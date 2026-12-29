@@ -22,7 +22,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useStore } from "../../store";
 import { teamTodayMode, teamTodayScope, teamTodaySync, todayLocalDay } from "../../teamToday";
 import type { QueueItem } from "../../types";
-import { BUCKET_LABEL as LABEL, BUCKET_TONE as TONE } from "../../buckets";
+import { BUCKET_LABEL as LABEL } from "../../buckets";
 import Icon from "../Icon.vue";
 import ModalShell from "../ModalShell.vue";
 
@@ -43,9 +43,62 @@ const q = computed(() => store.today);
 const items = computed(() => q.value?.items ?? []);
 const bitti = computed(() => q.value?.done_count ?? 0);
 
-/** Skor çubuğu = skor ÷ listenin en yükseği. Sayı tek başına anlamsız (309 mu iyi, 37 mi?). */
-const enYuksek = computed(() => Math.max(1, ...items.value.map((i) => i.score)));
-const cubukYuzde = (it: QueueItem) => Math.max(6, Math.round((it.score / enYuksek.value) * 100));
+/**
+ * Konular (yeniden tasarım, 30 Ara 2026). Liste eskiden tek sütunda, türler karışık akıyordu ve
+ * tür yalnızca küçük bir rozetle ayırt ediliyordu; kullanıcı "kullanışlı değil" dedi. Artık işler
+ * konusuna göre gruplanır, her konunun kendi rengi ve simgesi vardır ve üstteki konu düğmeleri
+ * listeyi süzer. Sıra işin doğasını izler: önce bekleyen insan (satış, müşteri), sonra veri, sonra SEO.
+ */
+type Topic = "sales" | "customer" | "product" | "data" | "seo";
+const TOPICS: { key: Topic; label: string; icon: string; hint: string; buckets: QueueItem["bucket"][] }[] = [
+  { key: "sales", label: "Terk edilen sepet", icon: "cart", hint: "Almaya niyetlenmiş müşteriler — arayın, satış soğumadan", buckets: ["abandoned"] },
+  { key: "customer", label: "Müşteri", icon: "users", hint: "Dönüş bekleyen kişiler ve teklifler", buckets: ["contact"] },
+  { key: "product", label: "Ürün", icon: "box", hint: "Satış verisine göre ilgilenilecek ürünler — satanın sayfasını tamamlayın, satmayanın nedenini bulun", buckets: ["sold_page", "no_sales"] },
+  { key: "data", label: "Alış fiyatı", icon: "tag", hint: "Satılmış ama kârı ölçülemeyen ürünler — IdeaSoft ürün kartına alış fiyatını girin", buckets: ["cost"] },
+  { key: "seo", label: "SEO", icon: "search", hint: "Kaybedilen satışı durduran sayfa işleri — satın alınamayan sayfaya giden trafik ve canlıdaki yanlış içerik", buckets: ["urgent", "leverage", "leak", "upkeep", "content", "review"] },
+];
+const topicOf = (it: QueueItem) => TOPICS.find((topic) => topic.buckets.includes(it.bucket))?.key ?? "seo";
+const activeTopic = ref<Topic | "">("");
+const groups = computed(() => TOPICS.map((topic) => {
+  const all = items.value.filter((it) => topicOf(it) === topic.key);
+  return { ...topic, open: all.filter((it) => !it.done), done: all.filter((it) => it.done), total: all.length };
+}).filter((group) => group.total));
+const shownGroups = computed(() => groups.value.filter((group) => !activeTopic.value || group.key === activeTopic.value));
+watch(groups, (list) => { if (activeTopic.value && !list.some((group) => group.key === activeTopic.value)) activeTopic.value = ""; });
+const doneOpen = ref(false);
+
+/** Satışta olmayan sayfa işlerinde başlık adres parçasıdır; okunur hâle getirilir. */
+function baslik(it: QueueItem) {
+  if (it.bucket !== "leak" || /\s/.test(it.title)) return it.title;
+  const text = it.title.replace(/-/g, " ").trim();
+  return text ? text.charAt(0).toLocaleUpperCase("tr") + text.slice(1) : it.title;
+}
+const anahtar = (it: QueueItem) => `${it.reference.kind}:${it.reference.ref}`;
+
+/**
+ * Yalnızca üzerinde işlem yapılan iş bekler. Eskiden bütün düğmeler `store.todayBusy`ye bağlıydı:
+ * bir işe "Yapıldı" denince (ve dakikada bir arka plan yenilemesinde) listedeki bütün düğmeler
+ * bir süre pasif kalıyordu.
+ */
+const bekleyen = ref(new Set<string>());
+async function isle(it: QueueItem, run: () => Promise<unknown>) {
+  const key = anahtar(it);
+  if (bekleyen.value.has(key)) return;
+  bekleyen.value = new Set(bekleyen.value).add(key);
+  try {
+    await run();
+  } finally {
+    const next = new Set(bekleyen.value);
+    next.delete(key);
+    bekleyen.value = next;
+  }
+}
+const yapildi = (it: QueueItem) => isle(it, () =>
+  store.completeQueueItem(it.reference.kind, it.reference.ref, sayfaIsi(it)));
+/** Ürün sayfasını değiştiren işler: "Yapıldı" mağaza değişikliği sayılır ve sonucu ölçülür. */
+const sayfaIsi = (it: QueueItem) => it.reference.kind === "product" && it.bucket !== "review" && it.bucket !== "no_sales";
+const ertele = (it: QueueItem, until: string | null) => isle(it, () => store.dismissQueueItem(it.reference.kind, it.reference.ref, until));
+const geriAl = (it: QueueItem) => isle(it, () => store.restoreQueueItem(it.reference.kind, it.reference.ref));
 
 /** Skorun nasıl çıktığı — yol haritasının şartı: formül kullanıcıya gösterilir. */
 function skorMetni(it: QueueItem): string {
@@ -55,6 +108,12 @@ function skorMetni(it: QueueItem): string {
     return `sabit ${Math.round(it.score)} (kayıp değil, zamanı gelmiş kontrol)`;
   if (it.bucket === "abandoned")
     return `40 (terk edilen tabanı) + sepet tutarı ÷ 2.000 TL (en çok 30) = ${Math.round(it.score)}`;
+  if (it.bucket === "cost")
+    return `20 (alış fiyatı tabanı) + satış geliri ÷ 10.000 TL (en çok 15) = ${Math.round(it.score)}`;
+  if (it.bucket === "sold_page")
+    return `25 (satan ürün tabanı) + satış geliri ÷ 10.000 TL (en çok 15) = ${Math.round(it.score)}`;
+  if (it.bucket === "no_sales")
+    return `15 (satmayan ürün tabanı) + tıklama ÷ 10 (en çok 20) = ${Math.round(it.score)}`;
   if (it.bucket === "contact")
     return `40 (müşteri tabanı) + ${Math.round(it.clicks)} gün gecikme = ${Math.round(it.score)}`;
   const w = it.bucket === "leverage" ? "1,0" : it.bucket === "upkeep" ? "0,8" : "0,6";
@@ -62,12 +121,12 @@ function skorMetni(it: QueueItem): string {
 }
 
 const AGIRLIKLAR = [
-  { kova: "Yüksek kaldıraç", agirlik: "1,0", gerekce: "kaçırılan tıklama doğrudan hedef; meta/açıklama uygulamada üretiliyor" },
-  { kova: "Bakım", agirlik: "0,8", gerekce: "kayıp gerçek ama sebebi dışsal olabilir (rakip, mevsim)" },
-  { kova: "Kaçak trafik", agirlik: "0,6", gerekce: "tıklama gerçek, ama asıl çözüm 301 ve onu uygulama yapamıyor" },
+  { kova: "Kaçak trafik", agirlik: "tıklama × 0,6", gerekce: "tıklama gerçek, ama asıl çözüm 301 ve onu uygulama yapamıyor" },
   { kova: "Acil", agirlik: "40 + tıklama", gerekce: "tıklaması düşük olsa da canlıda yanlış içerik duruyor" },
-  { kova: "Sonuç kontrolü", agirlik: "sabit 30", gerekce: "kayıp değil, zamanı gelmiş bir kontrol" },
+  { kova: "Satan ürün", agirlik: "25 + gelir ÷ 10.000 TL", gerekce: "ürün zaten satıyor; sayfası tamamlanırsa aynı trafik daha çok satar" },
+  { kova: "Trafik var, satış yok", agirlik: "15 + tıklama ÷ 10", gerekce: "ziyaretçi geliyor ama almıyor; sorun fiyatta, stokta ya da sayfada" },
   { kova: "Terk edilen sepet", agirlik: "40 + tutar ÷ 2.000 TL", gerekce: "müşteri almaya niyetlenmiş; arama gecikirse satış soğur" },
+  { kova: "Alış fiyatı", agirlik: "20 + gelir ÷ 10.000 TL", gerekce: "satış gerçekleşmiş ama kârı ölçülemiyor; hedef eksik görünür" },
   { kova: "Müşteri", agirlik: "40 + gecikme günü", gerekce: "bekleyen insan bozulabilir bir iştir — sayfa bir gün beklemekle kaybetmez" },
 ];
 
@@ -147,7 +206,7 @@ const referenceLabel = (kind: string, reference: string) =>
           </div>
           <div class="meta">
             <template v-if="q?.analyzed_at">Analiz {{ gunFarki <= 0 ? "bugün" : `${gunFarki} gün önce` }} çalıştı ·</template>
-            her kovadan en fazla 3 madde
+            her iş türünden önce 3 iş, kalan yer en öncelikli işlerle dolar
             <!-- "gizli" değil "kuyruktan çıkarıldı": sayı hem kalıcı gizlenenleri hem
                  bugünlük ertelenenleri kapsıyor, ikisine birden "gizli" demek yanıltırdı. -->
             <template v-if="q && q.hidden">
@@ -178,82 +237,85 @@ const referenceLabel = (kind: string, reference: string) =>
           <!-- Seans çubuğu kabukta yaşıyor; buradaki düğme yalnızca başlatıyor. -->
           <!-- ⚠️ Kilitlenecek iş yoksa düğme PASİF: basıldığında "Seans bitti · 0 iş"
                modali çıkıyordu ve bu bir hata gibi okunuyordu (saha hatası). -->
-          <bl-button v-if="items.length && !store.session?.session_id" icon="clock" :disabled="!store.sessionCanStart || !canSet || store.todayBusy || store.sessionBusy" v-tip="store.sessionCanStart
-              ? 'Kuyruktan tek iş kilitlenir, süre ölçülür. Oyunlaştırma yok.'
+          <bl-button v-if="items.length && !store.session?.session_id" icon="clock" :disabled="!store.sessionCanStart || !canSet || store.sessionBusy" v-tip="store.sessionCanStart
+              ? 'İşleri sırayla tek tek önünüze getirir ve her birine harcadığınız süreyi ölçer. Listedeki süre tahminleri bu ölçümlerle gerçek değerine yaklaşır.'
               : 'Bugünün işleri bitmiş — kilitlenecek iş kalmadı'" @bl-click="store.startSession()">Odak seansı başlat</bl-button>
           <bl-button variant="secondary" kind="neutral" icon="info" @bl-click="skorAcik = true">Skor nasıl hesaplanıyor?</bl-button>
         </div>
       </div>
 
-      <!-- Kuyruk: tek yüzey, aralarında ince çizgi (tasarım kararı — kart çerçevesi yok). -->
-      <div v-if="items.length" class="list">
-        <div
-          v-for="it in items"
-          :key="it.reference.kind + it.reference.ref"
-          class="item"
-          :class="{ done: it.done }"
-        >
-          <div class="i-main">
-            <div class="i-head">
-              <span class="badge" :class="`b-${TONE[it.bucket]}`">{{ LABEL[it.bucket] }}</span>
-              <span class="i-title" :title="it.title">{{ it.title }}</span>
-            </div>
-            <div class="i-why">{{ it.reason }}</div>
-            <!-- Aynı ürünün diğer kovalardaki sebepleri. Ölçüm: 12 ürün 2+ kovada. -->
-            <div v-if="it.also.length" class="i-also">
-              <span v-for="(a, i) in it.also" :key="i">ayrıca: {{ a }}</span>
-            </div>
+      <!-- Yetki yoksa "Yapıldı" düğmeleri çıkmaz; nedeni sessiz kalmasın. -->
+      <p v-if="!canSet && items.length" class="salt-okur" role="status">
+        <Icon name="info" :size="14" aria-hidden="true" />
+        İşleri tamamlandı diye işaretlemek için bu çalışma alanında düzenleme yetkisi gerekiyor; liste şu an yalnızca görüntüleniyor.
+      </p>
 
-            <div class="i-act">
-              <bl-button size="small" icon="external_link" :disabled="it.done" @bl-click="store.openQueueItem(it.page, it.focus_id)">Aç</bl-button>
+      <!-- Konu düğmeleri: sayıyı gösterir, tıklanınca listeyi o konuya süzer. -->
+      <div v-if="groups.length > 1" class="konular" role="group" aria-label="Konuya göre süz">
+        <button type="button" class="konu" :class="{ secili: !activeTopic }" :aria-pressed="!activeTopic" @click="activeTopic = ''">
+          Tümü <b>{{ items.length - bitti }}</b>
+        </button>
+        <button v-for="group in groups" :key="group.key" type="button" class="konu" :class="[`k-${group.key}`, { secili: activeTopic === group.key }]"
+          :aria-pressed="activeTopic === group.key" @click="activeTopic = activeTopic === group.key ? '' : group.key">
+          <Icon :name="group.icon" :size="14" aria-hidden="true" /> {{ group.label }} <b>{{ group.open.length }}</b>
+        </button>
+      </div>
 
-              <bl-button v-if="!it.done && canSet" variant="secondary" kind="neutral" size="small" icon="check" :disabled="store.todayBusy" v-tip="it.reference.kind === 'product' && it.bucket !== 'review'
-                  ? 'Bu işi yaptım. Sonucunu ölçmeye başla — mağazada gerçekten bir değişiklik yaptıysanız işaretleyin.'
-                  : 'Bu işi yaptım. Madde sonraki analize kadar kapalı kalır.'" @bl-click="store.completeQueueItem(it.reference.kind, it.reference.ref, it.reference.kind === 'product' && it.bucket !== 'review')">Yapıldı</bl-button>
-              <template v-else-if="it.done">
-                <span class="mark on">
-                  <Icon name="check" :size="12" :stroke-width="2.6" /> Yapıldı
-                </span>
-                <a
-                  v-if="canSet" class="link geri"
-                  @click="store.restoreQueueItem(it.reference.kind, it.reference.ref)"
-                >
-                  geri al
-                </a>
-              </template>
-
-              <!-- ⚠️ Ertele/gizle üstüne gelince beliriyor ama yeri BAŞTAN ayrılmış:
-                   satır yüksekliği değişirse liste zıplar. -->
-              <span v-if="!it.done && canSet" class="gec">
-                <bl-button variant="tertiary" kind="neutral" size="small" :disabled="store.todayBusy" v-tip="'Yarın tekrar göster'" @bl-click="store.dismissQueueItem(it.reference.kind, it.reference.ref, yarin())">Bugünlük ertele</bl-button>
-                <bl-button variant="tertiary" kind="neutral" size="small" :disabled="store.todayBusy" v-tip="'Bu bir iş değil, bir daha gösterme. Veri silinmez, ürün kendi ekranında durur.'" @bl-click="store.dismissQueueItem(it.reference.kind, it.reference.ref, null)">Gizle</bl-button>
-              </span>
+      <div v-if="items.length" class="gruplar">
+        <section v-for="group in shownGroups" :key="group.key" class="grup" :class="`k-${group.key}`" :aria-labelledby="`grup-${group.key}`">
+          <header class="grup-bas">
+            <span class="grup-ikon"><Icon :name="group.icon" :size="16" aria-hidden="true" /></span>
+            <div>
+              <h3 :id="`grup-${group.key}`">{{ group.label }} <span class="grup-sayi">{{ group.open.length }} iş<template v-if="group.done.length"> · {{ group.done.length }} bitti</template></span></h3>
+              <p>{{ group.hint }}</p>
             </div>
-          </div>
+          </header>
 
-          <div class="i-score">
-            <div class="sc-top">
-              <span class="sc-val" v-tip="skorMetni(it)">{{ Math.round(it.score) }}</span>
-              <!-- ⚠️ "≈" yalnızca TAHMİNDE. Ölçülmüş süre kesin yazılıyor ve baloncuk
-                   bunu söylüyor — kullanıcı neye güveneceğini bilmeli (Faz S). -->
-              <span
-                class="sc-min"
-                :class="{ olculdu: it.minutes_measured }"
-                v-tip="it.minutes_measured
-                  ? 'Odak seanslarında ölçüldü (kova medyanı)'
-                  : 'Tahmin — bu kovada henüz yeterli ölçüm yok'"
-              >{{ it.minutes_measured ? "" : "≈" }}{{ it.minutes }} dk</span>
+          <p v-if="!group.open.length" class="grup-bos"><Icon name="check" :size="14" :stroke-width="2.4" aria-hidden="true" /> Bu konudaki işler bugün için bitti.</p>
+          <article v-for="it in group.open" :key="anahtar(it)" class="is" :class="{ islemde: bekleyen.has(anahtar(it)) }">
+            <div class="is-metin">
+              <div class="is-ust">
+                <span v-if="group.buckets.length > 1" class="tur" :class="{ acil: it.bucket === 'urgent' }">{{ LABEL[it.bucket] }}</span>
+                <span class="is-baslik" :title="it.title">{{ baslik(it) }}</span>
+              </div>
+              <p class="is-neden">{{ it.reason }}</p>
+              <p v-for="(a, i) in it.also" :key="i" class="is-ayrica">ayrıca: {{ a }}</p>
             </div>
-            <!-- Sayı tek başına anlamsız; çubuk görece büyüklüğü veriyor. -->
-            <span class="sc-bar">
-              <span
-                class="sc-fill"
-                :class="`f-${TONE[it.bucket]}`"
-                :style="{ width: cubukYuzde(it) + '%' }"
-              ></span>
-            </span>
-          </div>
-        </div>
+            <div class="is-sag">
+              <!-- ⚠️ "≈" yalnızca TAHMİNDE. Ölçülmüş süre kesin yazılıyor (Faz S). -->
+              <span class="sure" v-tip="`${it.minutes_measured ? 'Süre odak seanslarında ölçüldü' : 'Süre tahmini'} · öncelik puanı ${Math.round(it.score)}: ${skorMetni(it)}`">{{ it.minutes_measured ? "" : "≈" }}{{ it.minutes }} dk</span>
+              <div class="is-dugme">
+                <bl-button size="small" icon="external_link" @bl-click="store.openQueueItem(it.page, it.focus_id)">Aç</bl-button>
+                <bl-button v-if="canSet" variant="secondary" kind="neutral" size="small" icon="check" :loading="bekleyen.has(anahtar(it))" :disabled="bekleyen.has(anahtar(it))"
+                  v-tip="sayfaIsi(it)
+                    ? 'Bu işi yaptım. Sonucunu ölçmeye başla — mağazada gerçekten bir değişiklik yaptıysanız işaretleyin.'
+                    : 'Bu işi yaptım.'" @bl-click="yapildi(it)">Yapıldı</bl-button>
+<!-- Ertele ve gizle her zaman görünür, simge olarak: üzerine gelince beliren düğmeler için
+                     ayrılan yer satırın sağında boşluk bırakıyordu (kullanıcı geri bildirimi). -->
+                <template v-if="canSet">
+                  <bl-button class="simge" variant="tertiary" kind="neutral" size="small" icon="clock" label="Yarın tekrar göster" :disabled="bekleyen.has(anahtar(it))" v-tip="'Yarın tekrar göster'" @bl-click="ertele(it, yarin())"></bl-button>
+                  <bl-button class="simge" variant="tertiary" kind="neutral" size="small" icon="eye_off" label="Bir daha gösterme" :disabled="bekleyen.has(anahtar(it))" v-tip="'Bu bir iş değil, bir daha gösterme. Veri silinmez.'" @bl-click="ertele(it, null)"></bl-button>
+                </template>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <!-- Bitenler listeden düşmez (gün bitebilsin diye) ama açık işlerin arasında da durmaz. -->
+        <section v-if="bitti" class="bitenler">
+          <button type="button" class="biten-bas" :aria-expanded="doneOpen" @click="doneOpen = !doneOpen">
+            <Icon name="check" :size="14" :stroke-width="2.4" aria-hidden="true" /> Bugün tamamlanan {{ bitti }} iş
+            <span class="biten-ok">{{ doneOpen ? "Gizle" : "Göster" }}</span>
+          </button>
+          <template v-if="doneOpen">
+            <div v-for="it in groups.flatMap((group) => activeTopic && group.key !== activeTopic ? [] : group.done)" :key="anahtar(it)" class="biten">
+              <span class="biten-nokta" :class="`k-${topicOf(it)}`" aria-hidden="true"></span>
+              <span class="biten-baslik" :title="it.title">{{ baslik(it) }}</span>
+              <span class="biten-tur">{{ LABEL[it.bucket] }}</span>
+              <bl-button v-if="canSet" variant="tertiary" kind="neutral" size="small" :disabled="bekleyen.has(anahtar(it))" @bl-click="geriAl(it)">Geri al</bl-button>
+            </div>
+          </template>
+        </section>
       </div>
 
       <div v-else-if="!store.todayBusy" class="empty">
@@ -273,12 +335,8 @@ const referenceLabel = (kind: string, reference: string) =>
       <div v-if="bosKova.length" class="bos">
         <Icon name="info" :size="12" />
         <span>
-          Şu an aday çıkarmayan kova:
+          Bugün iş çıkarmayan tür:
           <b v-for="(b, i) in bosKova" :key="b.bucket">{{ i ? " · " : "" }}{{ b.label }}</b>.
-          <template v-if="q && q.review_ready_at">
-            Sonuç kontrolü için gönderimlerin üstünden 28 gün geçmesi gerekiyor — en erken
-            <b>{{ q.review_ready_at }}</b>.
-          </template>
         </span>
       </div>
     </template>
@@ -291,7 +349,7 @@ const referenceLabel = (kind: string, reference: string) =>
           <strong>{{ referenceLabel(conflict.kind, conflict.reference) }}</strong>
           <span>{{ conflict.reason }}</span>
         </div>
-        <bl-button variant="secondary" kind="neutral" :disabled="store.todayBusy" @bl-click="store.resolveTodayConflict(conflict.id)">Ortak kaydı kullan</bl-button>
+        <bl-button variant="secondary" kind="neutral" @bl-click="store.resolveTodayConflict(conflict.id)">Ortak kaydı kullan</bl-button>
       </div>
       <p v-if="!sync?.conflicts.length" class="mp">Bekleyen çakışma yok.</p>
     </ModalShell>
@@ -307,8 +365,9 @@ const referenceLabel = (kind: string, reference: string) =>
       @close="skorAcik = false"
     >
       <p class="mp">
-        Skor <b>tıklama × kova ağırlığı</b>. Ağırlık keyfi değil; tek bir sorunun cevabı:
-        <b>bu kaybın ne kadarı geri kazanılabilir ve uygulama bunu yapabilir mi?</b>
+        Her işin bir öncelik puanı var; puan, <b>o iş beklerse ne kaybedilir</b> sorusuna göre hesaplanır.
+        Bekleyen insan (müşteri, terk edilen sepet) en yüksek tabanla başlar, ardından satışla doğrudan
+        ilgili ürün ve veri işleri gelir.
       </p>
       <div class="tbl">
         <div v-for="a in AGIRLIKLAR" :key="a.kova" class="t-row">
@@ -318,13 +377,13 @@ const referenceLabel = (kind: string, reference: string) =>
         </div>
       </div>
       <p class="mp">
-        Ham skor sırası tek başına yeterli değil: ölçüldüğünde ilk 10 satışta olmayan
-        sayfalara saplanıyor ve GSC fırsatları hiç görünmüyordu (en büyük kaçak sayfa 515
-        tıklama, en büyük fırsat 37 kaçırılan tıklama). Bu yüzden <b>her kovadan en fazla
-        3 madde</b> alınıyor.
+        Liste tek bir konuya saplanmasın diye <b>her iş türünden önce 3 iş</b> alınır; günlük 21 işlik
+        yer dolmadıysa kalan yer puanı en yüksek işlerle tamamlanır. Tıklama oranı
+        ince ayarı, bakım, içerik açığı ve sonuç kontrolü günlük işlerden çıkarıldı; analizleri SEO
+        ekranlarında durmaya devam ediyor.
       </p>
       <p class="mp faint">
-        Süreler <b>tahmindir</b>, ölçüm değil — üretim süreleri henüz kaydedilmiyor.
+        Süreler odak seanslarında ölçülene kadar <b>tahmindir</b>.
       </p>
     </ModalShell>
   </div>
@@ -363,6 +422,64 @@ const referenceLabel = (kind: string, reference: string) =>
   min-height: 0;
   overflow-y: auto;
   padding: 20px 24px 32px;
+}
+/* Okunur satır uzunluğu: geniş ekranda içerik ortada toplanır, satırlar 1700px'e yayılmaz. */
+.page > * { max-width: 1120px; margin-inline: auto; }
+
+/* ── Konular ─────────────────────────────────────────────────────────────── */
+.k-sales { --konu: var(--badge-uygun-c); --konu-bg: var(--badge-uygun-bg); }
+.k-customer { --konu: var(--badge-bekliyor-c); --konu-bg: var(--badge-bekliyor-bg); }
+.k-data { --konu: var(--badge-hatali-c); --konu-bg: var(--badge-hatali-bg); }
+.k-product { --konu: color-mix(in srgb, #0c8f86 82%, var(--c-text)); --konu-bg: color-mix(in srgb, #0c8f86 11%, var(--c-card)); }
+.k-seo { --konu: color-mix(in srgb, #6b4fd8 80%, var(--c-text)); --konu-bg: color-mix(in srgb, #6b4fd8 11%, var(--c-card)); }
+.salt-okur { display: flex; align-items: center; gap: 8px; margin: 0 auto 12px; padding: 8px 12px; border-radius: var(--bl-border-radius-m); background: var(--c-panel); color: var(--c-mid); font-size: var(--bl-font-size-s); }
+.konular { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.konu {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px;
+  border: 1px solid var(--c-border); border-radius: var(--bl-border-radius-pill); background: var(--c-card);
+  color: var(--c-mid); font: inherit; font-size: var(--bl-font-size-s); font-weight: var(--bl-font-weight-medium); cursor: pointer;
+}
+.konu b { font-weight: var(--bl-font-weight-semibold); font-variant-numeric: tabular-nums; color: var(--c-text); }
+.konu :is(svg, bl-icon) { color: var(--konu, var(--c-mid)); }
+.konu:hover { background: var(--c-hover); }
+.konu:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.konu.secili { border-color: var(--konu, var(--c-text)); background: var(--konu-bg, var(--c-chip)); color: var(--konu, var(--c-text)); }
+.konu.secili b { color: inherit; }
+.gruplar { display: grid; gap: 16px; }
+.grup { border: 1px solid var(--c-border-soft); border-radius: var(--bl-border-radius-l); background: var(--c-card); overflow: hidden; border-top: 3px solid var(--konu); }
+.grup-bas { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--konu-bg); }
+.grup-ikon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--bl-border-radius-m); background: var(--c-card); color: var(--konu); }
+.grup-bas h3 { margin: 0; font-size: var(--bl-font-size-m); font-weight: var(--bl-font-weight-semibold); color: var(--konu); }
+.grup-sayi { margin-left: 6px; font-size: var(--bl-font-size-s); font-weight: var(--bl-font-weight-medium); color: var(--c-mid); font-variant-numeric: tabular-nums; }
+.grup-bas p { margin: 2px 0 0; font-size: var(--bl-font-size-s); line-height: 1.4; color: var(--c-mid); }
+.grup-bos { display: flex; align-items: center; gap: 8px; margin: 0; padding: 14px 16px; font-size: var(--bl-font-size-s); color: var(--c-mid); }
+.is { display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--c-border-soft); border-left: 3px solid transparent; transition: background 0.16s; }
+.is:hover { background: var(--c-hover); border-left-color: var(--konu); }
+.is.islemde { opacity: 0.6; }
+.is-metin { flex: 1; min-width: 0; }
+.is-ust { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tur { flex: none; padding: 1px 8px; border-radius: var(--bl-border-radius-pill); background: var(--konu-bg); color: var(--konu); font-size: var(--bl-font-size-xs); font-weight: var(--bl-font-weight-semibold); white-space: nowrap; }
+.tur.acil { background: var(--badge-eksik-bg); color: var(--badge-eksik-c); }
+.is-baslik { min-width: 0; font-size: var(--bl-font-size-m); font-weight: var(--bl-font-weight-semibold); letter-spacing: -0.01em; line-height: 1.3; color: var(--c-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.is-neden { margin: 4px 0 0; font-size: var(--bl-font-size-s); line-height: 1.45; color: var(--c-mid); overflow-wrap: anywhere; }
+.is-ayrica { margin: 2px 0 0; font-size: var(--bl-font-size-s); line-height: 1.4; color: var(--c-soft); }
+.is-sag { flex: none; display: flex; align-items: center; gap: 12px; }
+.sure { font-size: var(--bl-font-size-s); color: var(--c-soft); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
+.is-dugme { display: flex; align-items: center; gap: 8px; }
+.is-dugme .simge { margin-left: -4px; }
+.bitenler { border: 1px solid var(--c-border-soft); border-radius: var(--bl-border-radius-l); background: var(--c-list); overflow: hidden; }
+.biten-bas { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 16px; border: 0; background: transparent; color: var(--c-mid); font: inherit; font-size: var(--bl-font-size-s); font-weight: var(--bl-font-weight-medium); cursor: pointer; text-align: left; }
+.biten-bas :is(svg, bl-icon) { color: var(--badge-uygun-c); }
+.biten-bas:hover { background: var(--c-hover); }
+.biten-bas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.biten-ok { margin-left: auto; color: var(--c-soft); }
+.biten { display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-top: 1px solid var(--c-border-soft); font-size: var(--bl-font-size-s); }
+.biten-nokta { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--konu); }
+.biten-baslik { flex: 1; min-width: 0; color: var(--c-soft); text-decoration: line-through; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.biten-tur { flex: none; color: var(--c-soft); }
+@media (max-width: 860px) {
+  .is { flex-direction: column; align-items: stretch; gap: 10px; }
+  .is-sag { justify-content: space-between; }
 }
 
 /* ---- üst şerit ---- */
@@ -553,6 +670,7 @@ const referenceLabel = (kind: string, reference: string) =>
   opacity: 0;
   transition: opacity 0.16s cubic-bezier(0.32, 0.72, 0, 1);
 }
+.is:hover .gec,
 .item:hover .gec,
 .gec:focus-within {
   opacity: 1;

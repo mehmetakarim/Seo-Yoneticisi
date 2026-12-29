@@ -8,7 +8,8 @@ import { loadGscReport } from "./teamGscReport";
 import { storeKinds } from "./ideasoftInventory";
 import { listTeamProductSeo } from "./teamProductSeo";
 import { listTeamStorePages } from "./teamStorePages";
-import { listSalesAbandoned, type SalesAbandoned } from "./teamSales";
+import { listSalesAbandoned, listSalesOrders, savedSales, type SalesAbandoned } from "./teamSales";
+import { missingCosts, productFacts, productTasks, type MissingCost, type ProductTask } from "./dashboard";
 import type { Contact, ItemRef, OpportunityReport, StorePageDetail } from "./types";
 
 type Kind = ItemRef["kind"];
@@ -35,6 +36,8 @@ export type TeamTodayInputs = {
   contacts: ContactForQueue[];
   decisions: Decision[];
   abandoned: AbandonedForQueue[];
+  costs: MissingCost[];
+  product_tasks: ProductTask[];
 };
 /** Rust `SharedTodayAbandoned` ile birebir. */
 type AbandonedForQueue = {
@@ -58,18 +61,33 @@ export function abandonedForQueue(rows: readonly SalesAbandoned[], now = Date.no
     }];
   });
 }
-// Önbellekten kurulan ilk kuyrukta da terk edilenler görünsün diye son okunan liste tutulur.
-let lastAbandoned: { scope: string; rows: AbandonedForQueue[] } | undefined;
-async function loadAbandoned(scope: string, cachedOnly: boolean) {
-  const known = lastAbandoned?.scope === scope ? lastAbandoned.rows : [];
-  if (cachedOnly) return known;
+// Satış verisinden çıkan işler: terk edilen kayıtlar, alış fiyatı eksik ürünler ve ürün işleri.
+// Önbellekten kurulan ilk kuyrukta da hepsi görünsün diye cihazda saklı son sipariş listeleri
+// kullanılır; eskiden ilk çizimde bu işler yoktu, yerlerini SEO işleri dolduruyor ve taze veri
+// gelince liste baştan değişiyordu (kullanıcı: "ekran iki kere çalışıyor").
+type SalesWork = { abandoned: AbandonedForQueue[]; costs: MissingCost[]; product_tasks: ProductTask[] };
+type SalesWorkSource = { catalog: Awaited<ReturnType<typeof readCachedTeamCatalog>>; products: TeamProduct[]; report: OpportunityReport | null };
+// Siparişler birkaç yüz satır olduğu için ağdan en çok on dakikada bir yeniden okunur.
+const SALES_WORK_REFRESH = 10 * 60_000;
+let lastSalesWork: { scope: string; orders: Awaited<ReturnType<typeof listSalesOrders>>; at: number } | undefined;
+async function loadSalesWork(scope: string, cachedOnly: boolean, source: SalesWorkSource): Promise<SalesWork> {
+  const build = (orders: Awaited<ReturnType<typeof listSalesOrders>>, abandoned: SalesAbandoned[]): SalesWork => ({
+    abandoned: abandonedForQueue(abandoned),
+    costs: missingCosts(orders, productFacts(source.catalog?.products ?? [])),
+    product_tasks: productTasks(orders, source.products, source.report?.opportunities ?? []),
+  });
   try {
-    const rows = abandonedForQueue(await listSalesAbandoned());
-    lastAbandoned = { scope, rows };
-    return rows;
+    if (cachedOnly) {
+      const saved = await savedSales();
+      return build(lastSalesWork?.scope === scope ? lastSalesWork.orders : saved.orders, saved.abandoned);
+    }
+    const fresh = lastSalesWork?.scope === scope && Date.now() - lastSalesWork.at < SALES_WORK_REFRESH;
+    const [orders, abandoned] = await Promise.all([fresh ? lastSalesWork!.orders : listSalesOrders(1000), listSalesAbandoned()]);
+    if (!fresh) lastSalesWork = { scope, orders, at: Date.now() };
+    return build(orders, abandoned);
   } catch {
-    // Sipariş tabloları kurulmamış ya da bağlantı yok: kuyruk terk edilenler olmadan kurulur.
-    return known;
+    // Sipariş tabloları kurulmamış ya da bağlantı yok: kuyruk satış işleri olmadan kurulur.
+    return { abandoned: [], costs: [], product_tasks: [] };
   }
 }
 type DecisionRequest = {
@@ -174,8 +192,14 @@ async function decisionOverlay(scope: string, canEdit?: boolean) {
       if (!server || server.revision < row.revision) latest.set(row.id, row);
     }
   }
+  // Önbellekten kurulan ilk kuyrukta yetki bilinmiyorsa cihazda saklı son değer kullanılır;
+  // yoksa ağ yanıtı gelene kadar "Yapıldı" düğmeleri hiç çıkmıyor, sonra birden beliriyordu.
+  const allowed = canEdit ?? (teamTodaySync.value.scope === scope
+    ? teamTodaySync.value.canEdit
+    : (await cache<boolean | null>(scope, { action: "read", key: "can-edit" }).catch(() => null)) ?? false);
+  current(scope);
   teamTodaySync.value = {
-    scope, canEdit: canEdit ?? (teamTodaySync.value.scope === scope && teamTodaySync.value.canEdit),
+    scope, canEdit: allowed,
     pending: waiting.filter((op) => !conflicts.has(op.contact.id)).length,
     conflicts: [...conflicts.values()],
   };
@@ -184,31 +208,33 @@ async function decisionOverlay(scope: string, canEdit?: boolean) {
 
 export async function loadTeamTodayInputs(scope: string, cachedOnly = false): Promise<TeamTodayInputs> {
   current(scope);
-  const [report, catalog, seo, outcomes, contacts, pages, decisions, abandoned] = await Promise.all([
+  const [report, catalog, seo, outcomes, contacts, pages, decisions] = await Promise.all([
     loadGscReport(cachedOnly), cachedOnly ? readCachedTeamCatalog() : refreshTeamCatalog(),
     listTeamProductSeo(cachedOnly), teamOutcomeInputs(cachedOnly),
     teamContacts.list("", false, "", "", cachedOnly),
     Promise.all(storeKinds.map((kind) => listTeamStorePages(kind, cachedOnly))),
     cachedOnly ? decisionOverlay(scope) : readDecisions(scope, true),
-    loadAbandoned(scope, cachedOnly),
   ]);
+  current(scope);
+  const products: TeamProduct[] = (catalog?.products ?? []).map(({ sku, name }) => {
+    const draft = seo.get(sku)?.draft;
+    return {
+      sku, name, meta_done: draft?.meta_status === "done", details_done: draft?.details_status === "done",
+      pushed_at: typeof draft?.ideasoft_pushed_at === "string" ? draft.ideasoft_pushed_at : null,
+    };
+  });
+  const sales = await loadSalesWork(scope, cachedOnly, { catalog, products, report });
   current(scope);
   return {
     focus_scope: scope,
     report,
-    products: (catalog?.products ?? []).map(({ sku, name }) => {
-      const draft = seo.get(sku)?.draft;
-      return {
-        sku, name, meta_done: draft?.meta_status === "done", details_done: draft?.details_status === "done",
-        pushed_at: typeof draft?.ideasoft_pushed_at === "string" ? draft.ideasoft_pushed_at : null,
-      };
-    }),
+    products,
     events: outcomes?.events ?? [],
     pages: pages.flat().map(({ kind, slug, remote_id, status }) => ({ kind, slug, remote_id, status })),
     contacts: contacts.flatMap(({ id, revision, name, company, last_contact_at, next_step_at, next_step_note, archived }) =>
       typeof id === "string" ? [{ id, revision, name, company, last_contact_at, next_step_at, next_step_note, archived }] : []),
     decisions,
-    abandoned,
+    ...sales,
   };
 }
 

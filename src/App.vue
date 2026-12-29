@@ -23,6 +23,7 @@ import ContactsPage from "./components/contacts/ContactsPage.vue";
 import CatalogPage from "./components/catalog/CatalogPage.vue";
 import QuotesPage from "./components/quotes/QuotesPage.vue";
 import SalesPage from "./components/sales/SalesPage.vue";
+import DashboardPage from "./components/dashboard/DashboardPage.vue";
 import SettingsPage from "./components/SettingsPage.vue";
 // SEO araçları: her analiz kendi ekranında (v0.7.0). Hepsi TEK `opportunity_json`
 // önbelleğinin dilimlerini okur — ekran başına GSC çağrısı yok.
@@ -193,6 +194,7 @@ function removePreviousPage(_page: Element, done: () => void) {
 
 /** navigation.ts'teki kayda karşılık gelen bileşenler. Yeni sayfa → buraya bir satır. */
 const PAGES: Record<Page, Component> = {
+  dashboard: DashboardPage,
   today: TodayPage,
   products: ProductsPage,
   categories: CatalogPage,

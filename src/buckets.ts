@@ -25,6 +25,10 @@ export const BUCKET_TONE: Record<Bucket, string> = {
   content: "bekliyor",
   // Sıcak satış fırsatı: müşteri almaya niyetlenmiş. Yeşil ton "kazanılabilir" diyor.
   abandoned: "uygun",
+  // Veri bakımı: satış olmuş, kârı ölçülemiyor. Eksik tonu "tamamlanması gereken bilgi" diyor.
+  cost: "eksik",
+  sold_page: "uygun",
+  no_sales: "bekliyor",
 };
 
 export const BUCKET_LABEL: Record<Bucket, string> = {
@@ -36,4 +40,7 @@ export const BUCKET_LABEL: Record<Bucket, string> = {
   contact: "Müşteri",
   content: "İçerik",
   abandoned: "Terk edilen sepet",
+  cost: "Alış fiyatı",
+  sold_page: "Satan ürün",
+  no_sales: "Trafik var, satış yok",
 };

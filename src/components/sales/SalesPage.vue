@@ -1,3 +1,11 @@
+<script lang="ts">
+/**
+ * Sayfa her açılışta yeniden kurulur; son gösterilen liste burada tutulur ki ekran boş açılıp
+ * dönen simgeyle "yeniden yükleniyor" gibi görünmesin. Yeni veri arka planda gelip yerine oturur.
+ */
+const memory: { current: { workspace: string; orders: unknown[]; abandoned: unknown[]; quotes: unknown } | null } = { current: null };
+</script>
+
 <script setup lang="ts">
 /**
  * Siparişler — siteden gelen satışın uygulamadaki görünümü. Düzen Teklifler ve Kişiler ile
@@ -28,21 +36,29 @@ const view = ref<string>("orders");
 const stateFilter = ref<SalesState | "">("");
 const search = ref("");
 const selected = ref<string | null>(null);
-const orders = ref<SalesOrder[]>([]);
-const abandoned = ref<SalesAbandoned[]>([]);
+const kept = memory.current?.workspace === teamWorkspace.value ? memory.current : null;
+const orders = ref<SalesOrder[]>((kept?.orders ?? []) as SalesOrder[]);
+const abandoned = ref<SalesAbandoned[]>((kept?.abandoned ?? []) as SalesAbandoned[]);
 const loading = ref(false);
 const offline = ref(false);
 const error = ref("");
 const syncing = ref(false);
 const progress = ref("");
 const workspaceOpen = computed(() => !!(teamUser.value && teamWorkspace.value));
-const quotes = ref<MatchQuotes>({ list: [], byId: new Map(), contacts: [] });
+const quotes = ref<MatchQuotes>((kept?.quotes as MatchQuotes | undefined) ?? { list: [], byId: new Map(), contacts: [] });
+const remember = () => { memory.current = { workspace: teamWorkspace.value, orders: orders.value, abandoned: abandoned.value, quotes: quotes.value }; };
 const saving = ref(false);
 
 /** Teklifler eşleştirme için ayrıca yüklenir; yüklenemezse sipariş listesi yine çalışır. */
 async function loadQuotes() {
   if (!workspaceOpen.value) return;
-  try { quotes.value = await loadMatchQuotes(); } catch (cause) { console.warn(cause); }
+  const workspace = teamWorkspace.value;
+  try {
+    const loaded = await loadMatchQuotes();
+    if (workspace !== teamWorkspace.value) return;
+    quotes.value = loaded;
+    remember();
+  } catch (cause) { console.warn(cause); }
 }
 
 async function decide(run: () => Promise<string | void>) {
@@ -157,8 +173,13 @@ async function load() {
   loading.value = true;
   error.value = "";
   try {
-    [orders.value, abandoned.value] = await Promise.all([listSalesOrders(), listSalesAbandoned()]);
+    const workspace = teamWorkspace.value;
+    const [nextOrders, nextAbandoned] = await Promise.all([listSalesOrders(), listSalesAbandoned()]);
+    if (workspace !== teamWorkspace.value) return;
+    orders.value = nextOrders;
+    abandoned.value = nextAbandoned;
     offline.value = salesOffline.value;
+    remember();
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause);
   } finally {
@@ -207,7 +228,7 @@ const lastSync = computed(() => {
   const latest = orders.value.reduce((max, order) => order.synced_at && order.synced_at > max ? order.synced_at : max, "");
   return latest ? new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(latest)) : "";
 });
-watch(teamWorkspace, () => { selected.value = null; void load(); void loadQuotes(); });
+watch(teamWorkspace, () => { selected.value = null; orders.value = []; abandoned.value = []; void load(); void loadQuotes(); });
 // Arka plandaki kendiliğinden eşitleme bitince liste yenilensin.
 watch(() => salesAutoSync.value.finishedAt, () => { if (!syncing.value && !saving.value) void load(); });
 
@@ -255,6 +276,15 @@ const rows = computed(() => {
 // Görevler'den gelen odak: terk edilen kayıt kendi sekmesinde seçili açılır.
 watch(() => [store.focus, leftOrders.value.length + leftCarts.value.length] as const, ([focus]) => {
   if (focus?.page !== "sales") return;
+  // Alış fiyatı işi: o ürünün geçtiği siparişler listelenir.
+  if (focus.id.startsWith("sku:")) {
+    view.value = "orders";
+    stateFilter.value = "";
+    contactFilter.value = "";
+    search.value = focus.id.slice(4);
+    store.focus = null;
+    return;
+  }
   const row = [...leftOrders.value, ...leftCarts.value].find((item) => item.key === focus.id);
   if (!row) return;
   view.value = focus.id.startsWith("order:") ? "abandoned_orders" : "abandoned_carts";

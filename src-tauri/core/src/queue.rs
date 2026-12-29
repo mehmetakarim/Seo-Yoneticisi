@@ -49,7 +49,10 @@ pub const PER_BUCKET: usize = 3;
 /// kalsın diye 10 → 13).
 /// ⚠️ Terk edilen sepet kovasıyla 14 → 16: yeni kova mevcutlardan slot çalmasın ve sekiz
 /// kovanın her biri en az iki slot bulabilsin (bkz. `yeni_kova_mevcut_slotlari_calmiyor`).
-pub const TOTAL: usize = 16;
+/// ⚠️ Alış fiyatı kovasıyla 16 → 18: aynı kural, dokuz kova.
+/// ⚠️ 30 Ara 2026: dört SEO kovası kuyruktan çıkarıldı (`Bucket::retired`), iki satış kovası
+/// eklendi. Etkin yedi kova × 3 = 21; toplam, etkin kovaların hepsi dolabilsin diye 21.
+pub const TOTAL: usize = 21;
 
 /// Bir olayın sonucunun kontrol edilebilmesi için gereken gün.
 ///
@@ -84,9 +87,22 @@ pub enum Bucket {
     Content,
     /// Sitede sepeti ya da ödeme adımını yarıda bırakmış müşteri — aranacak sıcak satış.
     Abandoned,
+    /// Satılmış ama alış fiyatı bilinmeyen ürün — kâr hesabı ve hedef bu yüzden eksik kalıyor.
+    Cost,
+    /// Son dönemde satış getiren ama sayfası (başlık, açıklama) tamamlanmamış ürün.
+    SoldPage,
+    /// Arama trafiği alan ama son dönemde hiç satmayan ürün.
+    NoSales,
 }
 
 impl Bucket {
+    /// Görevler'den çıkarılan iş türleri (kullanıcı kararı, 30 Ara 2026): tıklama oranı ince ayarı
+    /// ekibin günlük satış işi değil. Analizleri SEO ekranlarında durmaya devam eder; yalnızca
+    /// günlük kuyruğa aday üretmezler. Kaçak trafik ve Acil kalır: ikisi doğrudan kaybedilen satış.
+    pub fn retired(&self) -> bool {
+        matches!(self, Bucket::Leverage | Bucket::Upkeep | Bucket::Content | Bucket::Review)
+    }
+
     pub fn label(&self) -> &'static str {
         match self {
             Bucket::Urgent => "Acil",
@@ -97,6 +113,9 @@ impl Bucket {
             Bucket::Contact => "Müşteri",
             Bucket::Content => "İçerik",
             Bucket::Abandoned => "Terk edilen sepet",
+            Bucket::Cost => "Alış fiyatı",
+            Bucket::SoldPage => "Satan ürün",
+            Bucket::NoSales => "Trafik var, satış yok",
         }
     }
 
@@ -128,6 +147,10 @@ impl Bucket {
             Bucket::Content => 0.6,
             // Terk edilende de ağırlık değil taban kullanılıyor (bkz. ABANDONED_BASE).
             Bucket::Abandoned => 1.0,
+            // Alış fiyatında da taban kullanılıyor (bkz. COST_BASE).
+            Bucket::Cost => 1.0,
+            // İki satış kovasında da taban kullanılıyor (bkz. SOLD_PAGE_BASE, NO_SALES_BASE).
+            Bucket::SoldPage | Bucket::NoSales => 1.0,
         }
     }
 
@@ -141,6 +164,9 @@ impl Bucket {
             Bucket::Contact => "bekleyen insan bozulabilir bir iştir — sayfa bir gün beklemekle kaybetmez",
             Bucket::Content => "kaçırılan tıklama gerçek; metni uygulama üretip gönderebiliyor ama yeni sayfa açmak dışarıda",
             Bucket::Abandoned => "müşteri almaya niyetlenmiş; arama gecikirse satış soğur",
+            Bucket::Cost => "satış gerçekleşmiş ama kârı ölçülemiyor; hedef eksik görünür",
+            Bucket::SoldPage => "ürün zaten satıyor; sayfası tamamlanırsa aynı trafik daha çok satar",
+            Bucket::NoSales => "ziyaretçi geliyor ama almıyor; sorun fiyatta, stokta ya da sayfada",
         }
     }
 
@@ -186,6 +212,20 @@ pub const ABANDONED_TL_PER_POINT: f64 = 2_000.0;
 /// Tutarın ekleyebileceği en fazla puan; tek büyük sepet listeyi ele geçirmesin.
 pub const ABANDONED_AMOUNT_CAP: f64 = 30.0;
 
+/// Alış fiyatı eksik ürünün tabanı — veri bakımı: insan bekleyen işlerin (müşteri, sepet) altında.
+pub const COST_BASE: f64 = 20.0;
+/// Ürünün son dönemdeki satış geliri skora katkı yapar: her bu kadar TL bir puan.
+pub const COST_TL_PER_POINT: f64 = 10_000.0;
+/// Gelirin ekleyebileceği en fazla puan.
+pub const COST_AMOUNT_CAP: f64 = 15.0;
+
+/// Satan ama sayfası eksik ürünün tabanı ve gelir katkısı (her 10.000 TL bir puan, en çok 15).
+pub const SOLD_PAGE_BASE: f64 = 25.0;
+/// Trafik alıp satmayan ürünün tabanı ve tıklama katkısı (her 10 tıklama bir puan, en çok 20).
+pub const NO_SALES_BASE: f64 = 15.0;
+pub const NO_SALES_CLICKS_PER_POINT: f64 = 10.0;
+pub const NO_SALES_CLICK_CAP: f64 = 20.0;
+
 /// Kuyruk maddesinin kimliği. Ürün maddeleri sku, EOL maddeleri slug, müşteri maddeleri
 /// kişi kimliği taşır.
 ///
@@ -210,12 +250,15 @@ pub enum ItemRef {
     Query(String),
     /// Terk edilen kayıt: `order:<oturum>` ya da `cart:<oturum>`.
     Cart(String),
+    /// Alış fiyatı eksik ürün: stok kodu. `Product` ile ayrı kimlik uzayı — aynı ürünün SEO işi
+    /// ile alış fiyatı işi birbirini tamamlandı saymasın.
+    Cost(String),
 }
 
 impl ItemRef {
     pub fn key(&self) -> &str {
         match self {
-            ItemRef::Product(s) | ItemRef::Page(s) | ItemRef::Contact(s) | ItemRef::Query(s) | ItemRef::Cart(s) => s,
+            ItemRef::Product(s) | ItemRef::Page(s) | ItemRef::Contact(s) | ItemRef::Query(s) | ItemRef::Cart(s) | ItemRef::Cost(s) => s,
         }
     }
 }
@@ -322,6 +365,11 @@ pub fn score(c: &Candidate) -> f64 {
         Bucket::Contact => CONTACT_BASE + c.clicks.clamp(0.0, CONTACT_OVERDUE_CAP),
         // ⚠️ Terk edilende `clicks` alanı **sepet tutarını (TL)** taşıyor.
         Bucket::Abandoned => ABANDONED_BASE + (c.clicks / ABANDONED_TL_PER_POINT).clamp(0.0, ABANDONED_AMOUNT_CAP),
+        // ⚠️ Alış fiyatında `clicks` alanı ürünün **satış gelirini (TL)** taşıyor.
+        Bucket::Cost => COST_BASE + (c.clicks / COST_TL_PER_POINT).clamp(0.0, COST_AMOUNT_CAP),
+        // ⚠️ `clicks`: Satan üründe **satış geliri (TL)**, satmayanda gerçekten **tıklama**.
+        Bucket::SoldPage => SOLD_PAGE_BASE + (c.clicks / COST_TL_PER_POINT).clamp(0.0, COST_AMOUNT_CAP),
+        Bucket::NoSales => NO_SALES_BASE + (c.clicks / NO_SALES_CLICKS_PER_POINT).clamp(0.0, NO_SALES_CLICK_CAP),
         b => c.clicks * b.weight(),
     }
 }
@@ -704,8 +752,10 @@ mod tests {
     fn yeni_kova_mevcut_slotlari_calmiyor() {
         let kovalar = [
             Bucket::Urgent, Bucket::Leverage, Bucket::Leak,
-            Bucket::Review, Bucket::Upkeep, Bucket::Contact, Bucket::Content, Bucket::Abandoned,
+            Bucket::Review, Bucket::Upkeep, Bucket::Contact, Bucket::Content, Bucket::Abandoned, Bucket::Cost,
+            Bucket::SoldPage, Bucket::NoSales,
         ];
+        let kovalar: Vec<Bucket> = kovalar.into_iter().filter(|kova| !kova.retired()).collect();
         assert!(
             TOTAL >= kovalar.len() * 2,
             "her kova en az iki slot bulabilmeli: TOTAL={TOTAL}, kova={}",

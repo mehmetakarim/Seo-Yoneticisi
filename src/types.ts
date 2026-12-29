@@ -494,7 +494,10 @@ export type Bucket =
   | "upkeep"
   | "contact"
   | "content"
-  | "abandoned";
+  | "abandoned"
+  | "cost"
+  | "sold_page"
+  | "no_sales";
 
 /** Madde kimliği: ürün maddeleri sku, satışta olmayan sayfalar slug, müşteriler kişi
  *  kimliği taşır.
@@ -503,7 +506,7 @@ export interface ItemRef {
   /** ⚠️ `query` (Faz İ): içerik maddesi sayfayı değil SORGUYU taşıyor — aynı sayfa birden
    *  çok sorguda açık verebiliyor, kimliği sayfaya bağlamak farklı işleri tek maddeye
    *  çökertirdi. */
-  kind: "product" | "page" | "contact" | "query" | "cart";
+  kind: "product" | "page" | "contact" | "query" | "cart" | "cost";
   ref: string;
 }
 

@@ -12,6 +12,9 @@ import { teamContacts } from "./teamContacts";
 import { teamQuotes } from "./teamQuotes";
 import { couponKey, type MatchQuote } from "./salesMatching";
 import type { Quote } from "./types";
+import { salesState, type SalesState } from "./salesState.ts";
+
+export { salesState, type SalesState };
 
 export interface SalesOrderItem { sku: string; name: string; qty: number | null; unit_price: number | null; currency: string }
 export interface SalesOrder {
@@ -47,8 +50,13 @@ export interface SalesOrder {
   /** Siparişin işlendiği kişi kartı (zamanlanmış eşitleme doldurur). */
   contact_id: string | null;
   match_method: "coupon" | "suggested" | "manual" | null;
+  /** Sipariş anındaki kurlar: `{ USD: [alış, satış] }`. Eski önbellekte bulunmayabilir. */
+  currency_rates?: unknown;
   team_order_items: SalesOrderItem[];
+  /** Satılan ürünlerin sipariş alınırken saklanan alış fiyatı; göç uygulanmadıysa gelmez. */
+  team_order_costs?: SalesOrderCost[];
 }
+export interface SalesOrderCost { sku: string; buying_price: number; buying_currency: string; list_price: number | null }
 export interface SalesAbandoned {
   kind: "order" | "cart";
   session_id: string;
@@ -63,19 +71,12 @@ export interface SalesAbandoned {
   remote_updated_at: string | null;
   handled_at: string | null;
 }
-export type SalesState = "sale" | "pending" | "excluded";
 
 const orderColumns = "remote_id,transaction_id,status,payment_status,payment_type,currency,amount,tax_amount,coupon_discount,promotion_discount,shipping_amount,final_amount," +
   "customer_name,customer_email,customer_phone,member_group,billing_name,billing_tax_no,billing_tax_office,billing_city,billing_address,billing_zip,shipping_address,item_count,ordered_at," +
-  "counted,synced_at,quote_id,contact_id,match_method,team_order_items(sku,name,qty,unit_price,currency)";
+  "counted,synced_at,quote_id,contact_id,match_method,currency_rates,team_order_items(sku,name,qty,unit_price,currency)";
 const abandonedColumns = "kind,session_id,customer_name,customer_email,amount,items,mail_sent,started_at,remote_updated_at,handled_at";
 const missingTables = "Sipariş tabloları bu Supabase projesinde henüz kurulmadı. Önce göçü çalıştırın.";
-// `personal_status_2`: mağazanın kendi tanımladığı "Kargoya Verildi (Drop)" durumu — ürün distribütör
-// deposundan doğrudan kargolanmış, yani gerçekleşmiş satış (kullanıcı bilgisi, 29 Ara 2026).
-// IdeaSoft özel durumların adını vermiyor; yeni bir özel durum tanımlanırsa buraya eklenmeli.
-const confirmed = new Set(["approved", "being_prepared", "on_accumulation", "fulfilled", "delivered", "personal_status_2"]);
-const closed = new Set(["cancelled", "deleted", "refunded", "refund_requested", "returned"]);
-
 export const ORDER_STATUS: Record<string, string> = {
   waiting_for_approval: "Onay bekliyor", approved: "Onaylandı", being_prepared: "Hazırlanıyor",
   on_accumulation: "Tedarik sürecinde", fulfilled: "Kargoya verildi", delivered: "Teslim edildi",
@@ -87,16 +88,6 @@ export const ORDER_STATUS: Record<string, string> = {
 export function orderStatusLabel(status: string) {
   const custom = /^personal_status_(\d+)$/.exec(status);
   return ORDER_STATUS[status] ?? (custom ? `Mağaza özel durumu ${custom[1]}` : status || "Durum yok");
-}
-
-/**
- * Satış sayma kuralı. Ekip kararı (`counted`) her zaman kuraldan önce gelir. Kural yalnızca
- * ödemesi başarılı ve onaylanmış siparişi satış sayar; iptal/iade sayılmaz, kalanı ekip onayı bekler.
- */
-export function salesState(order: Pick<SalesOrder, "status" | "payment_status" | "counted">): SalesState {
-  if (order.counted !== null) return order.counted ? "sale" : "excluded";
-  if (closed.has(order.status)) return "excluded";
-  return order.payment_status === "success" && confirmed.has(order.status) ? "sale" : "pending";
 }
 
 function context() {
@@ -126,14 +117,31 @@ async function cachedRead<T>(key: string, read: () => Promise<{ data: unknown; e
   return result.data as T[];
 }
 
+/**
+ * Cihazda saklı son sipariş ve terk edilen kayıt listeleri; ağa gitmez. Görevler ilk açılışta
+ * bunlarla kurulur ki satış işleri taze veri gelene kadar listede eksik kalmasın.
+ */
+export async function savedSales(): Promise<{ orders: SalesOrder[]; abandoned: SalesAbandoned[] }> {
+  const scope = cacheScope();
+  const read = <T>(key: string) => invoke<T[] | null>("team_cache", { scope, request: { action: "read", key } })
+    .then((rows) => rows ?? []).catch(() => [] as T[]);
+  const [orders, abandoned] = await Promise.all([read<SalesOrder>("orders"), read<SalesAbandoned>("abandoned")]);
+  return { orders, abandoned: abandoned.map((row) => ({ ...row, customer_phone: row.customer_phone ?? "" })) };
+}
+
 function readError(error: { code?: string; message?: string }) {
   return new Error(error.code === "PGRST205" || error.code === "42P01" ? missingTables : "Sipariş verisi Supabase’den okunamadı.");
 }
 
 export async function listSalesOrders(limit = 500): Promise<SalesOrder[]> {
   const { client, workspace } = context();
-  return cachedRead<SalesOrder>("orders", async () => await client.from("team_orders").select(orderColumns).eq("workspace_id", workspace)
-    .order("ordered_at", { ascending: false, nullsFirst: false }).limit(limit).retry(false));
+  const read = (columns: string) => client.from("team_orders").select(columns).eq("workspace_id", workspace)
+    .order("ordered_at", { ascending: false, nullsFirst: false }).limit(limit).retry(false);
+  return cachedRead<SalesOrder>("orders", async () => {
+    const result = await read(`${orderColumns},team_order_costs(sku,buying_price,buying_currency,list_price)`);
+    // Maliyet tablosu (20261229004800) henüz kurulmamış projede liste yine açılsın.
+    return ["PGRST200", "PGRST205", "42P01"].includes(result.error?.code ?? "") ? await read(orderColumns) : result;
+  });
 }
 
 export async function listSalesAbandoned(limit = 500): Promise<SalesAbandoned[]> {
@@ -397,4 +405,33 @@ export async function matchCouponOrders(orders: readonly SalesOrder[], quotes: M
     }
   }
   return matched;
+}
+
+// ---------------------------------------------------------------------------
+// Yönetim Ekranı: aylık kâr hedefi (USD)
+// ---------------------------------------------------------------------------
+
+/** `monthly` USD kâr hedefi. `ready: false` → hedef göçleri bu projede henüz uygulanmadı; ekran bunu söyler. */
+export interface SalesTarget { ready: boolean; monthly: number | null }
+
+export async function readSalesTarget(): Promise<SalesTarget> {
+  const { client, workspace } = context();
+  let ready = true;
+  const rows = await cachedRead<{ monthly_profit_usd: number | null }>("profit-target", async () => {
+    const result = await client.from("team_sales_targets").select("monthly_profit_usd").eq("workspace_id", workspace).retry(false);
+    // Tablo yok (004600) ya da sütun henüz yeniden adlandırılmadı (004700).
+    if (["PGRST205", "42P01", "42703"].includes(result.error?.code ?? "")) { ready = false; return { data: [], error: null, status: 200 }; }
+    return result;
+  });
+  const monthly = rows[0]?.monthly_profit_usd;
+  return { ready, monthly: typeof monthly === "number" && monthly > 0 ? monthly : null };
+}
+
+/** null hedefi kaldırır. */
+export async function saveSalesTarget(monthly: number | null) {
+  const { client, workspace } = context();
+  const result = await client.rpc("team_set_sales_target", { target_workspace: workspace, monthly });
+  if (result.error) {
+    throw result.error.code === "PGRST202" ? new Error("Hedef göçü bu Supabase projesinde henüz uygulanmadı.") : writeError(result.error);
+  }
 }
