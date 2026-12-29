@@ -18,7 +18,7 @@ const BAKLAVA: Record<string, string> = {
   upload: "upload", eye: "eye_on", info: "info", alert: "warning", x: "close", plus: "plus",
   clock: "clock", layout: "layout_left", trendUp: "growth", trendDown: "graphic_decrease",
   split: "two_sided_arrow", archive: "archive", message: "message", paperclip: "attach",
-  smile: "happy", pin: "pushpin",
+  smile: "happy", pin: "pushpin", cart: "shopping_bag",
 };
 
 // Baklava setinde karşılığı olmayan ikonlar (Lucide yolu, dolgulu çizilir).

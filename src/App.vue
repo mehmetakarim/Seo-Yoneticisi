@@ -21,6 +21,7 @@ import ContactsPage from "./components/contacts/ContactsPage.vue";
 // bileşen bir tane — üç kopya ekran bu projede beş kez sapmış bir desendi.
 import CatalogPage from "./components/catalog/CatalogPage.vue";
 import QuotesPage from "./components/quotes/QuotesPage.vue";
+import SalesPage from "./components/sales/SalesPage.vue";
 import SettingsPage from "./components/SettingsPage.vue";
 // SEO araçları: her analiz kendi ekranında (v0.7.0). Hepsi TEK `opportunity_json`
 // önbelleğinin dilimlerini okur — ekran başına GSC çağrısı yok.
@@ -198,6 +199,7 @@ const PAGES: Record<Page, Component> = {
   blogs: CatalogPage,
   contacts: ContactsPage,
   quotes: QuotesPage,
+  sales: SalesPage,
   overview: OverviewPage,
   opportunities: OpportunitiesPage,
   striking: StrikingPage,

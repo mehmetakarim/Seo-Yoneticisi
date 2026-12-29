@@ -8,15 +8,100 @@ const cors = {
 };
 const reply = (body: object, status = 200) => Response.json(body, { status, headers: cors });
 const signal = () => AbortSignal.timeout(12_000);
+// Terk edilen kayıtların sepetleri arka arkaya okunurken IdeaSoft hız sınırına takılmamak için.
+let cartPause = 250;
+export const setCartPauseForTests = (ms: number) => { cartPause = ms; };
 const resources = { category: "categories", brand: "brands", blog: "blogs" } as const;
 type PageKind = keyof typeof resources;
-type Input = { workspace: string; operation: string; id?: number; sku?: string; kind?: PageKind; page?: number; changes?: unknown; confirmation?: unknown; receipt?: unknown; token?: unknown; origin?: unknown; replace_valid?: unknown; draft?: unknown; revision?: unknown };
+type Input = { workspace: string; operation: string; id?: number; sku?: string; kind?: PageKind; page?: number; changes?: unknown; confirmation?: unknown; receipt?: unknown; token?: unknown; origin?: unknown; replace_valid?: unknown; draft?: unknown; revision?: unknown; source?: unknown; since?: unknown };
 type Row = Record<string, unknown>;
 const workspaceId = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 const string = (row: Row, key: string) => typeof row[key] === "string" ? row[key] as string : "";
 const object = (value: unknown): value is Row => !!value && typeof value === "object" && !Array.isArray(value);
 const positiveId = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 const pageKind = (kind: unknown): kind is PageKind => typeof kind === "string" && Object.hasOwn(resources, kind);
+
+const salesSources = ["orders", "abandoned_orders", "abandoned_carts"] as const;
+type SalesSource = typeof salesSources[number];
+const salesSource = (value: unknown): value is SalesSource => salesSources.includes(value as SalesSource);
+const salesPageSize = (source: SalesSource) => source === "orders" ? 100 : 20;
+const clipped = (value: unknown, limit: number) => typeof value === "string" ? value.trim().slice(0, limit) : "";
+const amount = (value: unknown) => {
+  const parsed = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN;
+  return Number.isFinite(parsed) && Math.abs(parsed) < 1e12 ? parsed : null;
+};
+// IdeaSoft saat dilimi vermediğinde mağaza saati (Türkiye, +03:00) kabul edilir.
+function instant(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const match = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/.exec(value.trim());
+  if (!match) return null;
+  const date = new Date(`${match[1]}T${match[2]}${match[3] ?? "+03:00"}`);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+const fullName = (row: Row, first: string, last: string) => `${clipped(row[first], 255)} ${clipped(row[last], 255)}`.trim();
+const reference = (value: unknown) => object(value) && positiveId(value.id) ? value.id : null;
+
+function salesOrder(row: Row) {
+  const billing = object(row.billingAddress) ? row.billingAddress : {};
+  const group = object(row.member) && object(row.member.memberGroup) ? clipped(row.member.memberGroup.name, 255) : "";
+  let rates: unknown = null;
+  try {
+    if (typeof row.currencyRates === "string" && row.currencyRates.length <= 2000) rates = JSON.parse(row.currencyRates);
+  } catch { /* Kur bilgisi okunamadıysa boş bırakılır. */ }
+  const count = Number.isSafeInteger(row.orderItemCount) && (row.orderItemCount as number) >= 0 ? row.orderItemCount as number : null;
+  const lines = Array.isArray(row.orderItems) ? row.orderItems.filter(object) : null;
+  // Kalemler yalnızca içerikleriyle geldiyse yazılır; yalnız kimlik dönen özet eldeki kalemleri silmesin.
+  const detailed = lines !== null && (lines.length ? lines.every((line) => "productSku" in line || "productName" in line) : count === 0);
+  return {
+    remote_id: row.id as number, transaction_id: clipped(row.transactionId, 255), status: clipped(row.status, 64),
+    payment_status: clipped(row.paymentStatus, 64), payment_type: clipped(row.paymentTypeName, 128),
+    currency: clipped(row.currency, 16), currency_rates: object(rates) ? rates : null,
+    amount: amount(row.amount), tax_amount: amount(row.taxAmount), coupon_discount: amount(row.couponDiscount),
+    promotion_discount: amount(row.promotionDiscount), shipping_amount: amount(row.shippingAmount),
+    general_amount: amount(row.generalAmount), final_amount: amount(row.finalAmount),
+    customer_name: fullName(row, "customerFirstname", "customerSurname"),
+    customer_email: clipped(row.customerEmail, 320).toLowerCase(), customer_phone: clipped(row.customerPhone, 64),
+    member_id: reference(row.member), member_group: clipped(row.memberGroupName, 255) || group,
+    billing_name: fullName(billing, "firstname", "surname"), billing_tax_no: clipped(billing.taxNo ?? billing.taxNumber, 32),
+    billing_tax_office: clipped(billing.taxOffice, 128),
+    billing_city: clipped(object(billing.location) ? billing.location.name : billing.location, 128),
+    source: clipped(row.source, 64), item_count: count ?? lines?.length ?? null,
+    ordered_at: instant(row.createdAt), remote_updated_at: instant(row.updatedAt),
+    items: detailed ? lines!.slice(0, 500).map((line) => ({
+      remote_id: positiveId(line.id) ? line.id : null, sku: clipped(line.productSku, 255), name: clipped(line.productName, 255),
+      qty: amount(line.productQuantity), unit_price: amount(line.productPrice), currency: clipped(line.productCurrency, 16),
+      tax_rate: amount(line.productTax), discount: amount(line.productDiscount) ?? amount(line.discount),
+    })) : null,
+  };
+}
+
+// Sepet kalemi: ürün bilgisi iç içe "product" nesnesinde ya da kalemin kendi alanlarında gelebilir.
+function cartLines(cart: Row) {
+  const lines = Array.isArray(cart.items) ? cart.items.filter(object).slice(0, 50) : [];
+  return lines.map((line) => {
+    const item = object(line.product) ? line.product : line;
+    return {
+      sku: clipped(item.sku ?? line.productSku ?? line.sku, 255),
+      name: clipped(item.fullName ?? item.name ?? line.productName ?? line.name, 255),
+      qty: amount(line.quantity ?? line.productQuantity ?? line.qty),
+    };
+  });
+}
+
+function salesAbandoned(row: Row, detail: Row | null) {
+  const cart = detail ?? (object(row.cart) ? row.cart : {});
+  const member = object(cart.member) ? cart.member : object(row.member) ? row.member : {};
+  return {
+    session_id: clipped(row.sessionId, 255),
+    customer_name: fullName(row, "customerFirstname", "customerSurname") || fullName(member, "firstname", "surname") ||
+      clipped(member.commercialName, 255),
+    customer_email: (clipped(row.customerEmail, 320) || clipped(member.email, 320)).toLowerCase(),
+    member_id: reference(row.member), amount: amount(row.priceWithTax), cart_id: reference(row.cart),
+    items: cartLines(cart),
+    mail_sent: row.mailStatus === 1 ? true : row.mailStatus === 0 ? false : null,
+    started_at: instant(row.createdAt), remote_updated_at: instant(row.updatedAt),
+  };
+}
 
 function validSku(value: unknown): value is string {
   return typeof value === "string" && !!value.trim() && value.length <= 256;
@@ -54,6 +139,18 @@ function target(input: Input): string {
       if (positiveId(input.page) && input.page <= 2000 &&
           Object.keys(input).every((key) => ["workspace", "operation", "page"].includes(key))) {
         return `products?limit=100&page=${input.page}`;
+      }
+      break;
+    case "sales_sync":
+      // Siparişler sayfa başına 100 satır, artan kimlik sırası (sayfalar kaymasın). Terk edilenlerde
+      // her kaydın sepeti ayrıca okunduğu için sayfa 20 satır.
+      if (salesSource(input.source) && positiveId(input.page) && input.page <= 500 &&
+          (input.since === undefined || (typeof input.since === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input.since))) &&
+          Object.keys(input).every((key) => ["workspace", "operation", "source", "page", "since"].includes(key))) {
+        const query = new URLSearchParams({ limit: String(salesPageSize(input.source)), page: String(input.page) });
+        if (input.source === "orders") query.set("sort", "id");
+        if (input.since) query.set("startUpdatedAt", input.since);
+        return `${input.source}?${query}`;
       }
       break;
     case "page_create":
@@ -825,6 +922,47 @@ export async function handleIdeasoft(req: Request, env: Env, request: typeof fet
     }
     if (!Array.isArray(data) || !data.every(object)) return reply({ error: "invalid_ideasoft_response" }, 502);
     if (input.operation === "health") return reply({ configured: true, connected: true });
+    if (input.operation === "sales_sync") {
+      if (data.length > 100) return reply({ error: "invalid_ideasoft_response" }, 502);
+      const source = input.source as SalesSource;
+      // Aynı kayıt bir sayfada iki kez gelirse sonuncusu yazılır (toplu yazım tekrarı kabul etmez).
+      const rows = new Map<string | number, Row>();
+      let cartsBlocked = false, cartItemKeys: string[] = [];
+      for (const row of data) {
+        if (source === "orders") { if (positiveId(row.id)) rows.set(row.id, salesOrder(row)); }
+        else {
+          // Liste yanıtında sepet yalnızca kimliğiyle gelir; içerik için sepetin kendisi okunur.
+          const cart = reference(row.cart);
+          let detail: Row | null = null;
+          if (cart !== null && !cartsBlocked) {
+            await new Promise((resolve) => setTimeout(resolve, cartPause));
+            const response = await merchant(`carts/${cart}`).catch(() => null);
+            if (response?.ok) {
+              const body: unknown = await response.json().catch(() => null);
+              if (object(body)) {
+                detail = body;
+                const first = Array.isArray(body.items) ? body.items.find(object) : undefined;
+                if (first && !cartItemKeys.length) cartItemKeys = Object.keys(first).slice(0, 30);
+              }
+            } else if (response?.status === 429 || response?.status === 401 || response?.status === 403) cartsBlocked = true;
+            else await response?.body?.cancel().catch(() => undefined);
+          }
+          const entry = salesAbandoned(row, detail);
+          if (entry.session_id) rows.set(entry.session_id, entry);
+        }
+      }
+      const payload = [...rows.values()];
+      if (payload.length) {
+        const saved = await rpc("team_ingest_sales", { target_workspace: workspace, source, payload });
+        if (!saved.ok) return reply({ error: "sales_store_unavailable" }, 503);
+      }
+      return reply({
+        configured: true, has_more: data.length === salesPageSize(source), received: data.length, written: payload.length,
+        ...(source === "orders" ? { without_items: payload.filter((row) => row.items === null).length }
+          // Alan adları (değer değil): sepet kalemi beklenen biçimde değilse teşhis için.
+          : { without_items: payload.filter((row) => !(row.items as unknown[]).length).length, cart_item_keys: cartItemKeys }),
+      });
+    }
     if (input.operation === "catalog") {
       if (data.length > 100) return reply({ error: "invalid_ideasoft_response" }, 502);
       return reply({ configured: true, has_more: data.length === 100, items: data.map((row) => ({

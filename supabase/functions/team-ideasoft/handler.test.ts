@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handleIdeasoft } from "./handler.ts";
+import { handleIdeasoft, setCartPauseForTests } from "./handler.ts";
+setCartPauseForTests(0);
 
 const workspace = "11111111-1111-4111-8111-111111111111";
 const user = "22222222-2222-4222-8222-222222222222";
@@ -741,4 +742,127 @@ test("catalog pages return only the light product summary used for EOL matching"
     assert.equal((await fixture().run(body)).status, 400);
   }
   assert.equal((await fixture({ role: "viewer" }).run({ operation: "catalog", page: 1 })).status, 403);
+});
+
+function salesFixture(remote: unknown, options: { role?: string; ingestStatus?: number; cart?: (id: string) => Response } = {}) {
+  const ingests: { target_workspace: string; source: string; payload: Record<string, unknown>[] }[] = [];
+  const merchantUrls: string[] = [];
+  const f = fixture({
+    role: options.role,
+    merchant: (url, init) => {
+      if (url.endsWith("/rpc/team_ingest_sales")) {
+        ingests.push(JSON.parse(String(init?.body)));
+        return Response.json(1, { status: options.ingestStatus ?? 200 });
+      }
+      merchantUrls.push(url);
+      const cart = /\/admin-api\/carts\/(\d+)$/.exec(url);
+      if (cart) return options.cart ? options.cart(cart[1]) : Response.json({ error: "not found" }, { status: 404 });
+      return Response.json(remote);
+    },
+  });
+  return { ...f, ingests, merchantUrls };
+}
+
+test("sales sync stores orders with their lines and never returns customer data to the desktop", async () => {
+  const f = salesFixture([{
+    id: 41, transactionId: "TX-41", status: "approved", paymentStatus: "success", paymentTypeName: "Havale",
+    currency: "TL", currencyRates: '{"USD":[40.1,40.2]}', amount: 1000, taxAmount: 200, couponDiscount: 50,
+    generalAmount: 1150, finalAmount: 1150, customerFirstname: " Ayşe ", customerSurname: "Kaya",
+    customerEmail: "Ayse@Example.com", customerPhone: "+90 555", member: { id: 9 }, memberGroupName: "Bayi",
+    billingAddress: { firstname: "Örnek", surname: "A.Ş.", taxNo: "1234567890", taxOffice: "Kadıköy", location: { name: "İstanbul" } },
+    createdAt: "2026-12-20 10:00:00", updatedAt: "2026-12-21T09:30:00+03:00", orderItemCount: 1,
+    orderItems: [{ id: 5, productSku: "SKU-1", productName: "Ürün", productQuantity: 2, productPrice: 500, productCurrency: "TL", productTax: 20, productDiscount: 0 }],
+  }, { id: 41, transactionId: "TX-41-son", orderItems: [{ id: 5 }], orderItemCount: 1 }, { id: 0 }]);
+  const response = await f.run({ operation: "sales_sync", source: "orders", page: 2, since: "2026-12-01" });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { configured: true, has_more: false, received: 3, written: 1, without_items: 1 });
+  assert.deepEqual(f.merchantUrls, [`${configuredOrigin}/admin-api/orders?limit=100&page=2&sort=id&startUpdatedAt=2026-12-01`]);
+  assert.equal(f.ingests.length, 1);
+  assert.equal(f.ingests[0].target_workspace, workspace);
+  assert.equal(f.ingests[0].source, "orders");
+  // Aynı sipariş iki kez geldi: sonuncusu yazılır, kalemsiz özet eldeki kalemleri silmez.
+  assert.equal(f.ingests[0].payload[0].transaction_id, "TX-41-son");
+  assert.equal(f.ingests[0].payload[0].items, null);
+});
+
+test("sales sync normalizes one order", async () => {
+  const f = salesFixture([{
+    id: 41, status: "approved", currency: "TL", currencyRates: '{"USD":[40.1,40.2]}', amount: "1000.50",
+    customerFirstname: " Ayşe ", customerSurname: "Kaya", customerEmail: "Ayse@Example.com", member: { id: 9 },
+    billingAddress: { firstname: "Örnek", surname: "A.Ş.", taxNo: "1234567890", location: { name: "İstanbul" } },
+    createdAt: "2026-12-20 10:00:00", updatedAt: "2026-12-21T09:30:00+03:00",
+    orderItems: [{ id: 5, productSku: "SKU-1", productName: "Ürün", productQuantity: 2, productPrice: 500, productTax: 20 }],
+  }]);
+  assert.equal((await f.run({ operation: "sales_sync", source: "orders", page: 1 })).status, 200);
+  assert.deepEqual(f.merchantUrls, [`${configuredOrigin}/admin-api/orders?limit=100&page=1&sort=id`]);
+  const order = f.ingests[0].payload[0];
+  assert.equal(order.remote_id, 41);
+  assert.equal(order.amount, 1000.5);
+  assert.equal(order.customer_name, "Ayşe Kaya");
+  assert.equal(order.customer_email, "ayse@example.com");
+  assert.equal(order.member_id, 9);
+  assert.equal(order.billing_name, "Örnek A.Ş.");
+  assert.equal(order.billing_tax_no, "1234567890");
+  assert.equal(order.billing_city, "İstanbul");
+  assert.deepEqual(order.currency_rates, { USD: [40.1, 40.2] });
+  // Saat dilimi yoksa Türkiye saati kabul edilir.
+  assert.equal(order.ordered_at, "2026-12-20T07:00:00.000Z");
+  assert.equal(order.remote_updated_at, "2026-12-21T06:30:00.000Z");
+  assert.equal(order.item_count, 1);
+  assert.deepEqual(order.items, [{ remote_id: 5, sku: "SKU-1", name: "Ürün", qty: 2, unit_price: 500, currency: "", tax_rate: 20, discount: null }]);
+});
+
+test("sales sync stores abandoned orders and carts by session", async () => {
+  const orders = salesFixture([
+    { sessionId: "abc", mailStatus: 1, customerFirstname: "Ali", customerSurname: "Demir", customerEmail: "ALI@example.com", priceWithTax: 480.5, cart: { id: 3 }, createdAt: "2026-12-22 08:00:00" },
+    { sessionId: "" },
+  ]);
+  assert.deepEqual(await (await orders.run({ operation: "sales_sync", source: "abandoned_orders", page: 1 })).json(),
+    { configured: true, has_more: false, received: 2, written: 1, without_items: 1, cart_item_keys: [] });
+  // Sepet okunamazsa kayıt yine yazılır, yalnızca içeriği boş kalır.
+  assert.deepEqual(orders.merchantUrls, [`${configuredOrigin}/admin-api/abandoned_orders?limit=20&page=1`, `${configuredOrigin}/admin-api/carts/3`]);
+  assert.deepEqual(orders.ingests[0].payload, [{
+    session_id: "abc", customer_name: "Ali Demir", customer_email: "ali@example.com", member_id: null, amount: 480.5,
+    cart_id: 3, items: [], mail_sent: true, started_at: "2026-12-22T05:00:00.000Z", remote_updated_at: null,
+  }]);
+
+  // Liste yanıtında sepet yalnızca kimliğiyle gelir; içerik ve üye bilgisi sepetin kendisinden okunur.
+  const carts = salesFixture([
+    { sessionId: "s1", mailStatus: 0, member: { id: 4 }, priceWithTax: 90, cart: { id: 8 } },
+    { sessionId: "s2", mailStatus: 0, member: { id: 5 }, priceWithTax: 10, cart: { id: 9 } },
+    { sessionId: "s3", mailStatus: 0, priceWithTax: 10, cart: { id: 10 } },
+  ], { cart: (id) => id === "8" ? Response.json({ id: 8, member: { id: 4, firstname: "Ece", surname: "Ak", email: "ECE@example.com" },
+    items: [{ id: 1, quantity: 2, product: { sku: "SKU-9", fullName: "Kablo 2 m", name: "Kablo" } }, { id: 2, productSku: "SKU-7", productName: "Adaptör", productQuantity: 1 }] })
+    : Response.json({}, { status: 429 }) });
+  const reply = await carts.run({ operation: "sales_sync", source: "abandoned_carts", page: 1 });
+  assert.deepEqual(await reply.json(), { configured: true, has_more: false, received: 3, written: 3, without_items: 2, cart_item_keys: ["id", "quantity", "product"] });
+  // Hız sınırına takılınca kalan sepetler okunmaz.
+  assert.deepEqual(carts.merchantUrls.slice(1), [`${configuredOrigin}/admin-api/carts/8`, `${configuredOrigin}/admin-api/carts/9`]);
+  assert.equal(carts.ingests[0].source, "abandoned_carts");
+  assert.equal(carts.ingests[0].payload[0].customer_name, "Ece Ak");
+  assert.equal(carts.ingests[0].payload[0].customer_email, "ece@example.com");
+  assert.deepEqual(carts.ingests[0].payload[0].items, [{ sku: "SKU-9", name: "Kablo 2 m", qty: 2 }, { sku: "SKU-7", name: "Adaptör", qty: 1 }]);
+  assert.deepEqual(carts.ingests[0].payload[1].items, []);
+});
+
+test("sales sync rejects bad requests, viewers and a failed store write", async () => {
+  for (const body of [
+    { source: "members", page: 1 }, { source: "orders", page: 0 }, { source: "orders", page: 501 },
+    { source: "orders", page: 1, since: "2026-1-1" }, { source: "orders", page: 1, sku: "x" }, { source: "orders" },
+  ]) {
+    const f = salesFixture([]);
+    assert.equal((await f.run({ operation: "sales_sync", ...body })).status, 400);
+    assert.equal(f.merchantUrls.length, 0);
+  }
+  const viewer = salesFixture([{ id: 1 }], { role: "viewer" });
+  assert.equal((await viewer.run({ operation: "sales_sync", source: "orders", page: 1 })).status, 403);
+  assert.equal(viewer.ingests.length, 0);
+  const failed = salesFixture([{ id: 1, orderItems: [], orderItemCount: 0 }], { ingestStatus: 500 });
+  const response = await failed.run({ operation: "sales_sync", source: "orders", page: 1 });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "sales_store_unavailable" });
+  const empty = salesFixture([]);
+  assert.deepEqual(await (await empty.run({ operation: "sales_sync", source: "orders", page: 1 })).json(),
+    { configured: true, has_more: false, received: 0, written: 0, without_items: 0 });
+  assert.equal(empty.ingests.length, 0);
 });

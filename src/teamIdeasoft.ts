@@ -28,6 +28,7 @@ const messages: Record<string, string> = {
   ideasoft_page_duplicate: "IdeaSoft’ta aynı ad veya URL ile bir kayıt bulunuyor. Envanteri yenileyip mevcut kaydı açın.",
   ideasoft_page_create_in_progress: "Bu kayıt için bir oluşturma isteği zaten var. Mağaza envanterini yenileyip sonucu kontrol edin.",
   ideasoft_page_duplicate_check_unavailable: "IdeaSoft’ta aynı kayıt olup olmadığı doğrulanamadı. Envanteri ve mağaza bağlantısını kontrol edin.",
+  sales_store_unavailable: "Sipariş verisi Supabase’e yazılamadı. Sipariş tabloları göçünün uygulandığını kontrol edin.",
   ideasoft_page_state_unavailable: "Ortak sayfa Supabase’den okunamadı. Bağlantıyı kontrol edip sayfayı yenileyin.",
 };
 const receiptScope = () => `${scope()}:ideasoft-receipts`;
@@ -78,6 +79,9 @@ async function callIdeasoft<T>(operation: { operation: string } & Record<string,
       if (response.status === 400 && body?.error === "invalid_request" && operation.operation === "product_preview") {
         throw new IdeasoftCallError("Ortak IdeaSoft önizlemesi pilotta henüz etkinleşmedi veya içerik sınırı aşıldı.", 400);
       }
+      if (response.status === 400 && body?.error === "invalid_request" && operation.operation === "sales_sync") {
+        throw new IdeasoftCallError("Sipariş eşitlemesi için ortak IdeaSoft işlevinin güncel sürümü gerekli.", 400);
+      }
       if (response.status === 400 && body?.error === "invalid_request" && operation.operation === "catalog") {
         throw new IdeasoftCallError("Katalog eşleştirmesi için ortak IdeaSoft işlevinin güncel sürümü gerekli.", 400);
       }
@@ -120,6 +124,14 @@ export async function fetchTeamIdeasoftCatalog(): Promise<IdeasoftCatalogItem[]>
     await new Promise((resolve) => setTimeout(resolve, 1600));
   }
   return items;
+}
+
+export type SalesSource = "orders" | "abandoned_orders" | "abandoned_carts";
+export type SalesSyncPage = { has_more: boolean; received: number; written: number; without_items?: number; cart_item_keys?: string[] };
+
+/** Bir sayfa sipariş / terk edilen kaydı IdeaSoft'tan alıp Supabase'e yazdırır; satırlar cihaza dönmez. */
+export function syncTeamSalesPage(source: SalesSource, page: number, since?: string) {
+  return callIdeasoft<SalesSyncPage>({ operation: "sales_sync", source, page, ...(since ? { since } : {}) });
 }
 
 export async function fetchTeamIdeasoftInventory() {

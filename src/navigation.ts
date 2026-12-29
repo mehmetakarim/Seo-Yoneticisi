@@ -102,6 +102,16 @@ export const NAV = [
     group: "Müşteriler",
   },
 
+  // Satış siteden kapanıyor: sipariş gerçekleşen satış, teklif satış hattı.
+  {
+    key: "sales",
+    label: "Siparişler",
+    icon: "cart",
+    title: "Siparişler",
+    sub: "Siteden gelen siparişler, terk edilen siparişler ve sepetler",
+    group: "Müşteriler",
+  },
+
   // SEO araçları: her analiz kendi ekranında. Sıra bilinçli — önce "nereye bakayım"
   // (Genel Bakış), sonra en çok iş çıkaran araç, sonra sorgu düzeyi analizler.
   {
