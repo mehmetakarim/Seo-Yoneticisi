@@ -13,6 +13,10 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.24.1
+
+- **Siparişler daha sık gelir.** Uygulama açıkken son eşitleme bir saati geçtiyse yeni siparişler ve terk edilen sepetler kendiliğinden alınır; Siparişler ve Görevler yenilenir. Sunucudaki zamanlanmış alım günde birkaç kez çalıştığı için bu, mesai içindeki gecikmeyi en çok bir saate indirir.
+
 ## v0.24.0
 
 - **Görevler.** "Bugün" ekranının adı "Görevler" oldu; günlük iş sayısı 16'ya çıktı.
