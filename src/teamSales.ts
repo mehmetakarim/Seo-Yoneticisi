@@ -4,6 +4,7 @@
  * Satırlar cihaza IdeaSoft'tan değil Supabase'den gelir: `team-ideasoft` işlevi her sayfayı
  * sunucuda alıp yazar, bu dosya yalnızca "bir sayfa daha al" der ve sonra tabloyu okur.
  */
+import { ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { teamAccessIssue, teamClient, teamProject, teamReachable, teamSession, teamUser, teamWorkspace } from "./teamConnection";
 import { fetchTeamCouponOrders, fetchTeamCoupons, syncTeamSalesPage, type SalesSource } from "./teamIdeasoft";
@@ -166,12 +167,28 @@ const SOURCE_LABEL: Record<SalesSource, string> = {
 };
 const MAX_PAGES = 200;
 
-/** Üç kaynağı sırayla, sayfa sayfa eşitler. IdeaSoft hız sınırı için sayfalar arasında beklenir. */
-export async function syncSales(progress: (text: string) => void): Promise<SalesSyncResult> {
+/** Bu cihazda süren bir eşitleme var mı; elle ve kendiliğinden eşitleme üst üste binmesin. */
+let busy = false;
+
+/**
+ * Üç kaynağı sırayla, sayfa sayfa eşitler. IdeaSoft hız sınırı için sayfalar arasında beklenir.
+ * `abandonedDays`: terk edilen kayıtlarda geriye bakılan gün; kendiliğinden eşitleme kısa tutar.
+ */
+export async function syncSales(progress: (text: string) => void, abandonedDays = 60): Promise<SalesSyncResult> {
+  if (busy) throw new Error("Eşitleme zaten sürüyor; bitmesini bekleyin.");
+  busy = true;
+  try {
+    return await runSync(progress, abandonedDays);
+  } finally {
+    busy = false;
+  }
+}
+
+async function runSync(progress: (text: string) => void, abandonedDays: number): Promise<SalesSyncResult> {
   const { workspace } = context();
   const result: SalesSyncResult = { orders: 0, abandoned: 0, withoutItems: 0, cartsWithoutItems: 0, cartItemKeys: [], truncated: false };
   const sources: [SalesSource, string][] = [
-    ["orders", await ordersSince()], ["abandoned_orders", daysAgo(60)], ["abandoned_carts", daysAgo(60)],
+    ["orders", await ordersSince()], ["abandoned_orders", daysAgo(abandonedDays)], ["abandoned_carts", daysAgo(abandonedDays)],
   ];
   for (const [source, since] of sources) {
     for (let page = 1; ; page++) {
@@ -192,6 +209,63 @@ export async function syncSales(progress: (text: string) => void): Promise<Sales
     }
   }
   return result;
+}
+
+// ---------------------------------------------------------------------------
+// Uygulama açıkken kendiliğinden eşitleme
+// ---------------------------------------------------------------------------
+// Sunucudaki zamanlanmış toplayıcı (GitHub) saat başı kurulu olsa da gerçekte günde birkaç kez
+// çalışıyor. Açık duran uygulama, son eşitleme bir saatten eskiyse aynı işi kendisi başlatır.
+// Kişi kartına işleme ve kupon eşleştirmesi yine sunucu toplayıcısında / "Şimdi al"da kalır.
+
+/** `finishedAt` değişince açık ekranlar listeyi yeniden okur. */
+export const salesAutoSync = ref({ running: false, finishedAt: 0 });
+const AUTO_STALE = 60 * 60_000, AUTO_CHECK = 5 * 60_000, AUTO_ABANDONED_DAYS = 7;
+let autoChecked = 0, autoAttempt = { scope: "", at: 0 };
+
+/** İki tablodaki en yeni eşitleme anı; hiç eşitlenmediyse ya da okunamadıysa null. */
+async function latestSync(): Promise<number | null> {
+  const { client, workspace } = context();
+  const read = (table: "team_orders" | "team_abandoned") => client.from(table).select("synced_at").eq("workspace_id", workspace)
+    .order("synced_at", { ascending: false }).limit(1).retry(false);
+  const results = await Promise.all([read("team_orders"), read("team_abandoned")]);
+  if (results.some((result) => result.error)) return null;
+  const times = results.flatMap((result) => {
+    const at = Date.parse(String(result.data?.[0]?.synced_at ?? ""));
+    return Number.isFinite(at) ? [at] : [];
+  });
+  return times.length ? Math.max(...times) : null;
+}
+
+/**
+ * Son eşitleme bir saatten eskiyse eşitler; eşitleme yaptıysa true döner. Sık çağrılabilir:
+ * sunucuya en çok beş dakikada bir sorar, bu cihazdan saatte en çok bir kez dener. Hiç
+ * eşitlenmemiş çalışma alanında (ilk, bir yıllık alım) devreye girmez; o elle başlatılır.
+ */
+export async function autoSyncSales(): Promise<boolean> {
+  if (busy || !navigator.onLine || teamReachable.value !== true || Date.now() - autoChecked < AUTO_CHECK) return false;
+  autoChecked = Date.now();
+  let started = false;
+  try {
+    context();
+    const scope = cacheScope();
+    if (autoAttempt.scope === scope && Date.now() - autoAttempt.at < AUTO_STALE) return false;
+    const stale = async () => { const latest = await latestSync(); return latest !== null && Date.now() - latest > AUTO_STALE; };
+    if (!await stale()) return false;
+    // Aynı anda açık birkaç uygulama birlikte başlamasın: rastgele bekle, sonra yeniden bak.
+    await new Promise((resolve) => setTimeout(resolve, Math.random() * 20_000));
+    if (busy || scope !== cacheScope() || !await stale()) return false;
+    autoAttempt = { scope, at: Date.now() };
+    started = true;
+    salesAutoSync.value = { ...salesAutoSync.value, running: true };
+    await syncSales(() => undefined, AUTO_ABANDONED_DAYS);
+    return true;
+  } catch {
+    // Yetki ya da ağ hatası: sessiz kal; saat dolunca yeniden denenir, "Şimdi al" hatayı gösterir.
+    return false;
+  } finally {
+    if (started) salesAutoSync.value = { running: false, finishedAt: Date.now() };
+  }
 }
 
 // ---------------------------------------------------------------------------

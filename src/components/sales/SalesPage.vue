@@ -11,7 +11,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { teamUser, teamWorkspace } from "../../teamConnection";
 import {
   countSalesOrder, listSalesAbandoned, listSalesOrders, loadMatchQuotes, markQuoteWon, matchCouponOrders,
-  indexSalesContacts, matchSalesOrder, orderStatusLabel, salesOffline, salesState, syncSales,
+  indexSalesContacts, matchSalesOrder, orderStatusLabel, salesAutoSync, salesOffline, salesState, syncSales,
   type MatchMethod, type MatchQuotes, type SalesAbandoned, type SalesOrder, type SalesState,
 } from "../../teamSales";
 import { useStore } from "../../store";
@@ -208,6 +208,8 @@ const lastSync = computed(() => {
   return latest ? new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(latest)) : "";
 });
 watch(teamWorkspace, () => { selected.value = null; void load(); void loadQuotes(); });
+// Arka plandaki kendiliğinden eşitleme bitince liste yenilensin.
+watch(() => salesAutoSync.value.finishedAt, () => { if (!syncing.value && !saving.value) void load(); });
 
 const orderRows = computed<SalesRow[]>(() => orders.value.map((order) => ({
   key: `o:${order.remote_id}`, type: "order", date: order.ordered_at, total: order.final_amount, order,
@@ -299,9 +301,9 @@ const sorts: ListSort<SalesRow>[] = [
       @select="(row) => selected = row.key"
     >
       <template #toolbar>
-        <bl-button variant="tertiary" kind="neutral" size="small" icon="change" :loading="syncing"
-          :disabled="syncing || !workspaceOpen || offline"
-          title="Siparişler saat başı kendiliğinden alınır. Beklemeden şimdi almak için kullanın."
+        <bl-button variant="tertiary" kind="neutral" size="small" icon="change" :loading="syncing || salesAutoSync.running"
+          :disabled="syncing || salesAutoSync.running || !workspaceOpen || offline"
+          title="Uygulama açıkken siparişler en geç saatte bir kendiliğinden alınır. Beklemeden şimdi almak için kullanın."
           @bl-click="sync">Şimdi al</bl-button>
       </template>
 
@@ -325,6 +327,7 @@ const sorts: ListSort<SalesRow>[] = [
 
       <template #summary>
         <p v-if="syncing && progress" class="durum" role="status"><bl-spinner size="var(--bl-size-m)" /> {{ progress }}</p>
+        <p v-else-if="salesAutoSync.running" class="durum" role="status"><bl-spinner size="var(--bl-size-m)" /> Yeni siparişler kendiliğinden alınıyor…</p>
         <bl-alert v-if="error" class="uyari" variant="warning" :description="error" />
         <div v-else-if="offline || lastSync" class="durum">
           <bl-badge v-if="offline" size="small" class="tone-tamamlandi">Çevrimdışı · Bu cihazdaki son kayıtlar</bl-badge>

@@ -11,6 +11,7 @@ import { flushTeamGsc, flushTeamGscSnapshots, teamGscMode, teamMeasurementScope,
 import { flushGscReports } from "./teamGscReport";
 import { flushTeamIdeasoftReceipts } from "./teamIdeasoft";
 import { flushTeamStorePages } from "./teamStorePages";
+import { autoSyncSales } from "./teamSales";
 import { flushTeamToday, teamTodayMode, teamTodayScope, teamTodaySync } from "./teamToday";
 import { KIND_BY_PAGE } from "./catalog";
 import { NAV, subOf, titleOf, TOOL_PAGES, type Page } from "./navigation";
@@ -481,6 +482,8 @@ function backgroundSync() {
   if (!teamUser.value || !navigator.onLine) return;
   if (teamReachable.value !== true || Date.now() - lastFullSync > SYNC_INTERVAL) void checkTeamConnection(true);
   else if (hasQueuedChanges()) void checkTeamConnection();
+  // Site siparişleri: son eşitleme eskiyse açık uygulama alır; yeni kayıt Görevler'e de yansısın.
+  if (workspaceOpen.value) void autoSyncSales().then((synced) => { if (synced && store.session?.session_id) void store.loadToday(); });
 }
 /** Pencere öne geldiğinde: bekleyen iş varsa ya da son eşitleme bir dakikadan eskiyse yenile. */
 function focused() {

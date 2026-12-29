@@ -297,8 +297,10 @@ GitHub'da `sales-sync` ortamı varsayılan dalla sınırlandırılır. `SALES_SU
 değişkenine proje kimliği, `TEAM_SALES_SYNC_TOKEN` ortam sırrına Edge Function ile aynı
 rastgele belirteç girilir (32–128 karakter, URL güvenli). Önce elle tetiklenen
 **Sipariş eşitlemesi** koşusu doğrulanır; zamanlamayı açmak için depo değişkeni
-`SALES_SYNC_ENABLED` değeri `true` yapılır. Koşu saat başı çalışır ve GitHub günlüğüne
-yalnızca sonuç sayılarını yazar.
+`SALES_SYNC_ENABLED` değeri `true` yapılır. Koşu saat başı kuruludur, ama GitHub
+zamanlayıcısı gerçekte günde yalnızca birkaç kez çalıştırır; aradaki boşluğu açık duran uygulama
+kapatır (son eşitleme bir saatten eskiyse kendisi alır). Koşu GitHub günlüğüne yalnızca sonuç
+sayılarını yazar.
 
 Masaüstü uygulaması tabloları okur, son okunan listeyi cihazda saklar ve bağlantı yokken onu
 gösterir. Eşleştirme ve satış sayma kararları bağlantı ister.
