@@ -43,6 +43,16 @@ function instant(value: unknown): string | null {
 const fullName = (row: Row, first: string, last: string) => `${clipped(row[first], 255)} ${clipped(row[last], 255)}`.trim();
 const reference = (value: unknown) => object(value) && positiveId(value.id) ? value.id : null;
 
+/** İki harfli ülke kodu. IdeaSoft ülkeyi nesne olarak verir; kod yoksa bilinen addan çıkarılır. */
+function countryCode(value: unknown): string {
+  if (!object(value)) return "";
+  for (const key of ["code", "isoCode", "iso", "locale"]) {
+    const code = clipped(value[key], 8).toUpperCase();
+    if (/^[A-Z]{2}$/.test(code)) return code;
+  }
+  return ["türkiye", "turkiye", "turkey"].includes(clipped(value.name, 64).toLocaleLowerCase("tr")) ? "TR" : "";
+}
+
 /** Açık adres ve ilçe; şehir ayrı alanda tutulur. */
 function postalAddress(value: Row) {
   const district = clipped(object(value.subLocation) ? value.subLocation.name : value.subLocation, 128) || clipped(value.subLocationName, 128);
@@ -68,6 +78,8 @@ function salesOrder(row: Row) {
     promotion_discount: amount(row.promotionDiscount), shipping_amount: amount(row.shippingAmount),
     general_amount: amount(row.generalAmount), final_amount: amount(row.finalAmount),
     customer_name: fullName(row, "customerFirstname", "customerSurname"),
+    customer_first_name: clipped(row.customerFirstname, 255), customer_last_name: clipped(row.customerSurname, 255),
+    billing_country: countryCode(billing.country),
     customer_email: clipped(row.customerEmail, 320).toLowerCase(), customer_phone: clipped(row.customerPhone, 64),
     member_id: reference(row.member), member_group: clipped(row.memberGroupName, 255) || group,
     billing_name: fullName(billing, "firstname", "surname"), billing_tax_no: clipped(billing.taxNo ?? billing.taxNumber, 32),

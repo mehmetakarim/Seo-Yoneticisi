@@ -11,7 +11,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { teamUser, teamWorkspace } from "../../teamConnection";
 import {
   countSalesOrder, listSalesAbandoned, listSalesOrders, loadMatchQuotes, markQuoteWon, matchCouponOrders,
-  findSalesContact, matchSalesOrder, orderStatusLabel, salesOffline, salesState, syncSales,
+  indexSalesContacts, matchSalesOrder, orderStatusLabel, salesOffline, salesState, syncSales,
   type MatchMethod, type MatchQuotes, type SalesAbandoned, type SalesOrder, type SalesState,
 } from "../../teamSales";
 import { useStore } from "../../store";
@@ -111,8 +111,41 @@ async function markHandled(key: string) {
     saving.value = false;
   }
 }
-const currentContact = computed(() => current.value?.type === "abandoned"
-  ? findSalesContact(quotes.value.contacts, current.value.abandoned.customer_email, current.value.abandoned.customer_phone) : null);
+/** Siparişin kişisi: eşitlemenin bağladığı kart, yoksa aynı e-posta ya da telefon. */
+const findContact = computed(() => indexSalesContacts(quotes.value.contacts));
+const contactOfOrder = (order: SalesOrder) => findContact.value(order.customer_email, order.customer_phone, order.contact_id);
+const currentContact = computed(() => {
+  const row = current.value;
+  if (!row) return null;
+  return row.type === "order" ? contactOfOrder(row.order)
+    : findContact.value(row.abandoned.customer_email, row.abandoned.customer_phone);
+});
+/** Sipariş veren müşteriyi Kişiler'e ekler; kartın kalanını bir sonraki eşitleme siparişten tamamlar. */
+async function addOrderContact(order: SalesOrder) {
+  if (saving.value) return;
+  saving.value = true;
+  try {
+    const corporate = /^\d{10}$/.test(order.billing_tax_no);
+    const id = await store.saveContact({
+      id: null, name: order.customer_name || order.billing_name || order.customer_email, company: corporate ? order.billing_name : "",
+      email: order.customer_email, phone: order.customer_phone, channel: "site müşterisi",
+      note: "", nextStepAt: null, nextStepNote: "",
+    });
+    if (id === null) return;
+    for (const sku of [...new Set(order.team_order_items.map((item) => item.sku).filter(Boolean))].slice(0, 5)) {
+      await store.linkContactProduct(id, sku);
+    }
+    await loadQuotes();
+    store.page = "contacts";
+  } finally {
+    saving.value = false;
+  }
+}
+const contactFilter = ref<"" | "known" | "unknown">("");
+function pickContact(event: Event) {
+  const value = (event as CustomEvent<{ value?: string } | null>).detail?.value;
+  contactFilter.value = value === "known" || value === "unknown" ? value : "";
+}
 
 function openQuote(id: string) {
   store.page = "quotes";
@@ -206,6 +239,10 @@ const rows = computed(() => {
   if (activeView.value === "orders" && stateFilter.value) {
     list = list.filter((row) => row.type === "order" && salesState(row.order) === stateFilter.value);
   }
+  if (activeView.value === "orders" && contactFilter.value) {
+    const known = contactFilter.value === "known";
+    list = list.filter((row) => row.type === "order" && !!contactOfOrder(row.order) === known);
+  }
   const terms = fold(search.value).trim().split(/\s+/).filter(Boolean);
   if (!terms.length) return list;
   return list.filter((row) => {
@@ -275,6 +312,11 @@ const sorts: ListSort<SalesRow>[] = [
           <bl-select-option value="pending">Onay bekliyor · {{ stateCounts.pending }}</bl-select-option>
           <bl-select-option value="excluded">Sayılmıyor · {{ stateCounts.excluded }}</bl-select-option>
         </bl-select>
+        <bl-select size="small" :value="contactFilter || ALL" label="Kişi" label-fixed @bl-select="pickContact">
+          <bl-select-option :value="ALL">Tüm müşteriler</bl-select-option>
+          <bl-select-option value="known">Kişilerde kayıtlı</bl-select-option>
+          <bl-select-option value="unknown">Kişilerde yok</bl-select-option>
+        </bl-select>
       </template>
 
       <template v-if="activeView === 'orders' && stateCounts.pending" #info>
@@ -300,6 +342,7 @@ const sorts: ListSort<SalesRow>[] = [
           <div class="lp-badges">
             <bl-badge size="small" :class="`tone-${STATE[salesState(row.order)].tone}`">{{ STATE[salesState(row.order)].label }}</bl-badge>
             <bl-badge size="small">{{ orderStatusLabel(row.order.status) }}</bl-badge>
+            <bl-badge v-if="contactOfOrder(row.order)" size="small" class="tone-tamamlandi">kişilerde kayıtlı</bl-badge>
             <bl-badge v-if="row.order.quote_id" size="small" class="tone-uygun">teklifle eşleşti</bl-badge>
             <bl-badge v-else-if="row.order.coupon_discount" size="small" class="tone-bekliyor">kuponlu</bl-badge>
           </div>
@@ -333,7 +376,7 @@ const sorts: ListSort<SalesRow>[] = [
         <template v-else-if="loading"><bl-spinner size="var(--bl-size-l)" /></template>
         <template v-else-if="!error">
           <Icon name="cart" :size="30" style="margin-bottom: 10px" />
-          <div>{{ search || stateFilter ? "Eşleşen kayıt yok" : activeView === "orders" ? "Henüz sipariş alınmadı" : "Bu türde kayıt yok" }}</div>
+          <div>{{ search || stateFilter || contactFilter ? "Eşleşen kayıt yok" : activeView === "orders" ? "Henüz sipariş alınmadı" : "Bu türde kayıt yok" }}</div>
           <p v-if="!search && !stateFilter" class="e-alt">
             {{ activeView === "orders" ? "“Eşitle” ile son bir yılın siparişlerini IdeaSoft’tan alın." : "Son 60 günün terk edilen kayıtları “Eşitle” ile alınır." }}
           </p>
@@ -341,7 +384,8 @@ const sorts: ListSort<SalesRow>[] = [
       </template>
     </ListPanel>
     <SalesDetail :row="current" :quotes="quotes.list" :busy="saving" @match="match" @unmatch="unmatch" @count="count" @open-quote="openQuote"
-      :contact="currentContact" @open-contact="openContact" @add-contact="addContact" @handled="markHandled" />
+      :contact="currentContact" @open-contact="openContact" @add-contact="addContact" @handled="markHandled"
+      @add-order-contact="addOrderContact" />
   </div>
 </template>
 

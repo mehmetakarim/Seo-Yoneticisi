@@ -280,16 +280,18 @@ sınırlı gruplar hâlinde işler ve GitHub günlüğüne yalnızca sonuç say�
 Siparişler, terk edilen siparişler ve sepetler IdeaSoft'tan `team_orders`, `team_order_items`
 ve `team_abandoned` tablolarına alınır. Geçişler sırasıyla `20261229003900_team_sales_orders.sql`,
 `20261229004000_team_order_matching.sql`, `20261229004100_team_abandoned_tasks.sql` ve
-`20261229004200_team_sales_automation.sql` dosyalarıdır.
+`20261229004200_team_sales_automation.sql`; ardından `20261229004300_team_order_new_contacts.sql`.
 
 Eşitlemeyi `team-sales-collector` Edge Function'ı yapar; kodu `team-ideasoft/handler.ts`
 içindedir ve `--no-verify-jwt` ile dağıtılır. İşlev yalnızca kendi `TEAM_SALES_SYNC_TOKEN`
 değerini kabul eder, `TEAM_SALES_SYNC_WORKSPACE` ile ayarlanan çalışma alanında çalışır ve
 IdeaSoft bağlantısını `team-ideasoft` ile aynı kayıttan okur. Her çalışmada son eşitlemeden
 bu yana değişen siparişleri ve son bir haftanın terk edilen kayıtlarını alır, kodu bir teklif
-numarasına uyan kuponla gelen siparişi teklifine bağlar ve siparişi veren kişi Kişiler'de
-kayıtlıysa kartının boş alanlarını (telefon, firma, adres, müşteri türü, ödeme tercihi)
-doldurur, aldığı ürünleri ve bir sipariş notunu ekler. Ekibin yazdığı bilginin üzerine yazmaz.
+numarasına uyan kuponla gelen siparişi teklifine bağlar ve siparişi veren müşterinin kişi
+kartını tamamlar: boş alanları (telefon, firma, adres, müşteri türü, ödeme tercihi) doldurur,
+aldığı ürünleri ve bir sipariş notunu ekler. Ekibin yazdığı bilginin üzerine yazmaz. Müşteri
+Kişiler'de yoksa ve sipariş satış sayılıyorsa "site müşterisi" kanalıyla yeni kişi açılır
+(`20261229004300_team_order_new_contacts.sql`).
 
 GitHub'da `sales-sync` ortamı varsayılan dalla sınırlandırılır. `SALES_SUPABASE_PROJECT_REF`
 değişkenine proje kimliği, `TEAM_SALES_SYNC_TOKEN` ortam sırrına Edge Function ile aynı

@@ -34,12 +34,17 @@ export interface SalesOrder {
   billing_tax_no: string;
   billing_tax_office: string;
   billing_city: string;
+  billing_address: string;
+  billing_zip: string;
+  shipping_address: string;
   item_count: number | null;
   ordered_at: string | null;
   counted: boolean | null;
   /** Bu kaydın IdeaSoft'tan en son alındığı an. */
   synced_at: string | null;
   quote_id: string | null;
+  /** Siparişin işlendiği kişi kartı (zamanlanmış eşitleme doldurur). */
+  contact_id: string | null;
   match_method: "coupon" | "suggested" | "manual" | null;
   team_order_items: SalesOrderItem[];
 }
@@ -60,8 +65,8 @@ export interface SalesAbandoned {
 export type SalesState = "sale" | "pending" | "excluded";
 
 const orderColumns = "remote_id,transaction_id,status,payment_status,payment_type,currency,amount,tax_amount,coupon_discount,promotion_discount,shipping_amount,final_amount," +
-  "customer_name,customer_email,customer_phone,member_group,billing_name,billing_tax_no,billing_tax_office,billing_city,item_count,ordered_at," +
-  "counted,synced_at,quote_id,match_method,team_order_items(sku,name,qty,unit_price,currency)";
+  "customer_name,customer_email,customer_phone,member_group,billing_name,billing_tax_no,billing_tax_office,billing_city,billing_address,billing_zip,shipping_address,item_count,ordered_at," +
+  "counted,synced_at,quote_id,contact_id,match_method,team_order_items(sku,name,qty,unit_price,currency)";
 const abandonedColumns = "kind,session_id,customer_name,customer_email,amount,items,mail_sent,started_at,remote_updated_at,handled_at";
 const missingTables = "Sipariş tabloları bu Supabase projesinde henüz kurulmadı. Önce göçü çalıştırın.";
 // `personal_status_2`: mağazanın kendi tanımladığı "Kargoya Verildi (Drop)" durumu — ürün distribütör
@@ -222,12 +227,18 @@ export interface SalesContact { id: string; name: string; company: string; email
 export interface MatchQuotes { list: MatchQuote[]; byId: Map<string, Quote>; contacts: SalesContact[] }
 
 const phoneKey = (text: string) => { const digits = text.replace(/\D/g, ""); return digits.length >= 10 ? digits.slice(-10) : ""; };
-/** Aynı e-posta ya da aynı telefonla kayıtlı kişi. */
-export function findSalesContact(contacts: readonly SalesContact[], email: string, phone: string) {
-  const mail = email.trim().toLocaleLowerCase("en"), number = phoneKey(phone);
-  if (!mail && !number) return null;
-  return contacts.find((contact) => (mail && contact.email.trim().toLocaleLowerCase("en") === mail)
-    || (number && phoneKey(contact.phone) === number)) ?? null;
+/** Kişileri kimlik, e-posta ve telefona göre bir kez dizinler; liste süzülürken her satırda yeniden taranmaz. */
+export function indexSalesContacts(contacts: readonly SalesContact[]) {
+  const byId = new Map<string, SalesContact>(), byEmail = new Map<string, SalesContact>(), byPhone = new Map<string, SalesContact>();
+  for (const contact of contacts) {
+    byId.set(contact.id, contact);
+    const mail = contact.email.trim().toLocaleLowerCase("en"), number = phoneKey(contact.phone);
+    if (mail && !byEmail.has(mail)) byEmail.set(mail, contact);
+    if (number && !byPhone.has(number)) byPhone.set(number, contact);
+  }
+  /** Bağlı kişi kimliği varsa o; yoksa aynı e-posta ya da aynı telefonla kayıtlı kişi. */
+  return (email: string, phone: string, id?: string | null) =>
+    (id ? byId.get(id) : undefined) ?? byEmail.get(email.trim().toLocaleLowerCase("en")) ?? byPhone.get(phoneKey(phone) || "-") ?? null;
 }
 
 /** Eşleştirmede kullanılan teklifler; kişi bilgisi (firma, e-posta, telefon) teklife eklenir. */

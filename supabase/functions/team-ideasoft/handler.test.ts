@@ -790,7 +790,7 @@ test("sales sync normalizes one order", async () => {
   const f = salesFixture([{
     id: 41, status: "approved", currency: "TL", currencyRates: '{"USD":[40.1,40.2]}', amount: "1000.50",
     customerFirstname: " Ayşe ", customerSurname: "Kaya", customerEmail: "Ayse@Example.com", member: { id: 9 },
-    billingAddress: { firstname: "Örnek", surname: "A.Ş.", taxNo: "1234567890", location: { name: "İstanbul" } },
+    billingAddress: { firstname: "Örnek", surname: "A.Ş.", taxNo: "1234567890", location: { name: "İstanbul" }, country: { id: 1, name: "Türkiye" } },
     createdAt: "2026-12-20 10:00:00", updatedAt: "2026-12-21T09:30:00+03:00",
     orderItems: [{ id: 5, productSku: "SKU-1", productName: "Ürün", productQuantity: 2, productPrice: 500, productTax: 20 }],
   }]);
@@ -800,6 +800,7 @@ test("sales sync normalizes one order", async () => {
   assert.equal(order.remote_id, 41);
   assert.equal(order.amount, 1000.5);
   assert.equal(order.customer_name, "Ayşe Kaya");
+  assert.deepEqual([order.customer_first_name, order.customer_last_name, order.billing_country], ["Ayşe", "Kaya", "TR"]);
   assert.equal(order.customer_email, "ayse@example.com");
   assert.equal(order.member_id, 9);
   assert.equal(order.billing_name, "Örnek A.Ş.");

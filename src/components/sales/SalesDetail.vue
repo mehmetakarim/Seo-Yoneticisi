@@ -6,7 +6,7 @@
  */
 import { computed, ref, watch } from "vue";
 import { couponKey, suggestMatches, type MatchQuote } from "../../salesMatching";
-import type { MatchMethod, SalesAbandoned, SalesContact } from "../../teamSales";
+import type { MatchMethod, SalesAbandoned, SalesContact, SalesOrder } from "../../teamSales";
 import { orderStatusLabel, salesState } from "../../teamSales";
 import Icon from "../Icon.vue";
 import SeoCard from "../SeoCard.vue";
@@ -20,6 +20,7 @@ const emit = defineEmits<{
   openQuote: [quote: string];
   openContact: [contact: string];
   addContact: [row: SalesAbandoned];
+  addOrderContact: [order: SalesOrder];
   handled: [key: string];
 }>();
 const order = computed(() => props.row?.type === "order" ? props.row.order : null);
@@ -60,7 +61,9 @@ const customer = computed(() => {
   return [
     ["Sipariş veren", o.customer_name], ["E-posta", o.customer_email], ["Telefon", o.customer_phone],
     ["Fatura adı", o.billing_name], ["Vergi numarası", o.billing_tax_no], ["Vergi dairesi", o.billing_tax_office],
-    ["Şehir", o.billing_city], ["Üye grubu", o.member_group],
+    ["Fatura adresi", [o.billing_address, o.billing_zip].filter(Boolean).join(" · ")], ["Şehir", o.billing_city],
+    ["Teslimat adresi", o.shipping_address && o.shipping_address !== o.billing_address ? o.shipping_address : ""],
+    ["Üye grubu", o.member_group],
   ].filter(([, value]) => value);
 });
 const totals = computed(() => {
@@ -154,7 +157,24 @@ const totals = computed(() => {
         </template>
       </SeoCard>
 
-      <SeoCard icon="users" title="Müşteri ve fatura" sub="Teklifle eşleştirme bu bilgilere dayanır">
+      <SeoCard icon="users" title="Müşteri ve fatura" sub="Teklifle eşleştirme bu bilgilere dayanır" stack
+        :badge-label="contact ? 'Kişilerde kayıtlı' : undefined"
+        :badge-style="{ background: 'var(--badge-tamamlandi-bg)', color: 'var(--badge-tamamlandi-c)' }">
+        <div class="match">
+          <div class="match-main">
+            <template v-if="contact">
+              <span class="match-no">{{ contact.name }}<template v-if="contact.company"> · {{ contact.company }}</template></span>
+              <span class="soft">Kişilerde kayıtlı. Siparişleri kartına kendiliğinden işlenir: boş alanlar dolar, aldığı ürünler ve sipariş notu eklenir.</span>
+            </template>
+            <template v-else>
+              <span class="match-no">Kişilerde kayıtlı değil</span>
+              <span class="soft">Satış sayılan siparişin müşterisi bir sonraki saatlik eşitlemede Kişiler'e kendiliğinden eklenir. Beklemeden eklemek için düğmeyi kullanın.</span>
+            </template>
+          </div>
+          <bl-button v-if="contact" size="small" icon="external_link" @bl-click="emit('openContact', contact.id)">Kişi kartını aç</bl-button>
+          <bl-button v-else variant="secondary" kind="neutral" size="small" icon="plus"
+            :disabled="busy || !(order.customer_email || order.customer_phone)" @bl-click="emit('addOrderContact', order)">Kişilere ekle ve aç</bl-button>
+        </div>
         <dl class="facts">
           <template v-for="[label, value] in customer" :key="label"><dt>{{ label }}</dt><dd>{{ value }}</dd></template>
         </dl>
