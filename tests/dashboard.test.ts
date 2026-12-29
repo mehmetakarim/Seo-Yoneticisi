@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  catalogCostTl, missingCosts, orderFigure, productTasks, resolveCost, productFacts, summarizeAbandoned, summarizePipeline, summarizeSales, targetPace,
+  catalogCostTl, missingCosts, orderFigure, productTasks, profitTable, resolveCost, productFacts, summarizeAbandoned, summarizePipeline, summarizeSales, targetPace,
   type PipelineQuote,
 } from "../src/dashboard.ts";
 import type { SalesAbandoned, SalesOrder } from "../src/teamSales.ts";
@@ -140,6 +140,38 @@ test("satıştan çıkan ürün işleri: satanın sayfası eksikse ve trafik al�
     ["no_sales", "ESKI-1", 0, 0, 48, ""],
     ["no_sales", "IPTAL-1", 0, 0, 12, ""],
   ]);
+});
+
+test("ürün kârlılık tablosu: trafik, satış ve kâr tek satırda; dört grup", () => {
+  const now = new Date(2026, 11, 29, 12);
+  const usd = { USD: [29.9, 30], TL: [1, 1] };
+  const sale = (id: number, sku: string, amount: number, cost: number | null, qty = 1) => order({
+    remote_id: id, amount, currency_rates: usd, team_order_items: [{ sku, name: `Ad ${sku}`, qty, unit_price: amount / qty, currency: "TL" }],
+    team_order_costs: cost === null ? [] : [{ sku, buying_price: cost, buying_currency: "USD", list_price: amount / qty / 30 }],
+  });
+  const table = profitTable([
+    sale(1, "KAZANAN", 30000, 800),      // 1.000 USD gelir, 200 kâr
+    sale(2, "GIZLI", 3000, 60),          // 100 USD gelir, 40 kâr, az trafik
+    sale(3, "ZARAR", 3000, 99),          // marj %1
+    sale(4, "BILINMEZ", 3000, null),
+    order({ remote_id: 5, amount: 9000, ordered_at: local(2026, 6, 1), team_order_items: [{ sku: "SATMAYAN", name: "Eski satış", qty: 1, unit_price: 9000, currency: "TL" }] }),
+  ], new Map(), [{ sku: "SATMAYAN", name: "Satmayan ürün" }, { sku: "SESSIZ", name: "Sessiz ürün" }], [
+    { sku: "kazanan", clicks: 120, impressions: 3000 }, { sku: "SATMAYAN", clicks: 90, impressions: 2000 },
+    { sku: "GIZLI", clicks: 3, impressions: 40 }, { sku: "ZARAR", clicks: 200, impressions: 5000 },
+    { sku: "SESSIZ", clicks: 1, impressions: 10 }, { sku: "X1", clicks: 2, impressions: 10 },
+    { sku: "X2", clicks: 1, impressions: 10 }, { sku: "X3", clicks: 1, impressions: 10 }, { sku: "X4", clicks: 1, impressions: 10 },
+  ], true, 90, now);
+  const group = (sku: string) => table.rows.find((row) => row.sku.toUpperCase() === sku)!.group;
+  assert.equal(table.highClicks, 90);
+  assert.deepEqual(["KAZANAN", "SATMAYAN", "GIZLI", "ZARAR", "BILINMEZ", "SESSIZ"].map(group),
+    ["winner", "no_sales", "hidden", "low_profit", "unknown", "other"]);
+  const winner = table.rows[0];
+  assert.equal(winner.sku, "KAZANAN");
+  near(winner.profit, 200);
+  near(winner.margin, 0.2);
+  assert.equal(winner.clicks, 120);
+  assert.equal(table.rows.find((row) => row.sku === "BILINMEZ")!.clicks, null);
+  assert.equal(table.rows.find((row) => row.sku === "SATMAYAN")!.name, "Satmayan ürün");
 });
 
 test("dönem özeti: bugün, bu ay, geçen ayın aynı günü; bekleyen ve sayılmayan ayrılır", () => {

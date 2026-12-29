@@ -330,6 +330,88 @@ export function productTasks(
 }
 
 // ---------------------------------------------------------------------------
+// Ürün kârlılık tablosu: "hangi ürüne emek harcarsam kâr artar?"
+// ---------------------------------------------------------------------------
+
+/**
+ * winner: çok tıklanıyor, satıyor, kârlı · no_sales: çok tıklanıyor, satmıyor ·
+ * hidden: az görünüyor ama gelen alıyor · low_profit: satıyor ama kâr bırakmıyor ·
+ * unknown: satıyor ama alış fiyatı bilinmiyor · other: az trafik, satış yok.
+ */
+export type ProfitGroup = "winner" | "no_sales" | "hidden" | "low_profit" | "unknown" | "other";
+export interface ProfitRow {
+  sku: string; name: string; category: string;
+  /** Rapor bu ürünü görmediyse null (GSC'de satırı yok ya da rapor eski). */
+  clicks: number | null; impressions: number | null;
+  qty: number;
+  /** KDV'siz gelir, TL. */
+  revenue: number;
+  /** Tahmini kâr, USD; alış fiyatı bilinmiyorsa null. */
+  profit: number | null;
+  margin: number | null;
+  group: ProfitGroup;
+}
+export interface ProfitTable {
+  rows: ProfitRow[];
+  days: number;
+  /** "Çok tıklanıyor" eşiği (tıklama). */
+  highClicks: number;
+  /** Raporda bütün ürünlerin trafiği var mı; yoksa trafik grupları eksik kalır. */
+  trafficComplete: boolean;
+}
+/** Bu marjın altı "kâr bırakmıyor" sayılır. */
+export const LOW_MARGIN = 0.05;
+
+export function profitTable(
+  orders: readonly SalesOrder[], facts: ReadonlyMap<string, ProductFacts>,
+  products: readonly { sku: string; name: string }[],
+  traffic: readonly { sku: string; clicks: number; impressions: number }[], trafficComplete: boolean,
+  days: number, now = new Date(),
+): ProfitTable {
+  type Acc = { sku: string; name: string; qty: number; revenue: number; costedUsd: number; profit: number; costed: boolean };
+  const from = now.getTime() - days * 86_400_000;
+  const sales = new Map<string, Acc>();
+  for (const order of orders) {
+    const at = order.ordered_at ? new Date(order.ordered_at).getTime() : NaN;
+    if (!Number.isFinite(at) || at < from || salesState(order) !== "sale") continue;
+    const usd = orderRate(order.currency_rates, "USD");
+    for (const line of orderFigure(order, facts)?.lines ?? []) {
+      const key = skuKey(line.sku);
+      if (!key || line.qty <= 0) continue;
+      const row = sales.get(key) ?? { sku: line.sku.trim(), name: line.name, qty: 0, revenue: 0, costedUsd: 0, profit: 0, costed: false };
+      row.qty += line.qty;
+      row.revenue += line.net;
+      if (line.profit !== null && usd !== null) { row.profit += line.profit; row.costedUsd += line.net / usd; row.costed = true; }
+      sales.set(key, row);
+    }
+  }
+  const seen = new Map(traffic.map((row) => [skuKey(row.sku), row]));
+  // "Çok tıklanıyor": tıklama alan ürünlerin üst üçte biri, en az 10 tıklama.
+  const clicked = traffic.map((row) => row.clicks).filter((clicks) => clicks > 0).sort((a, b) => a - b);
+  const highClicks = Math.max(10, clicked.length ? clicked[Math.floor(clicked.length * 2 / 3)] : 0);
+  const names = new Map(products.map((product) => [skuKey(product.sku), product]));
+  const keys = new Set([...names.keys(), ...seen.keys(), ...sales.keys()]);
+  const rows: ProfitRow[] = [];
+  for (const key of keys) {
+    const sale = sales.get(key), visit = seen.get(key), listed = names.get(key);
+    const margin = sale?.costed && sale.costedUsd > 0 ? sale.profit / sale.costedUsd : null;
+    const high = !!visit && visit.clicks >= highClicks;
+    const group: ProfitGroup = !sale ? (high ? "no_sales" : "other")
+      : !sale.costed ? "unknown"
+      : margin !== null && margin < LOW_MARGIN ? "low_profit"
+      : high ? "winner" : "hidden";
+    rows.push({
+      sku: listed?.sku ?? sale?.sku ?? visit!.sku, name: listed?.name ?? sale?.name ?? visit!.sku,
+      category: facts.get(key)?.category ?? "",
+      clicks: visit ? visit.clicks : null, impressions: visit ? visit.impressions : null,
+      qty: sale?.qty ?? 0, revenue: sale?.revenue ?? 0, profit: sale?.costed ? sale.profit : null, margin, group,
+    });
+  }
+  rows.sort((a, b) => (b.profit ?? -Infinity) - (a.profit ?? -Infinity) || b.revenue - a.revenue || (b.clicks ?? 0) - (a.clicks ?? 0));
+  return { rows, days, highClicks, trafficComplete };
+}
+
+// ---------------------------------------------------------------------------
 // Teklif hattı ve terk edilenler
 // ---------------------------------------------------------------------------
 

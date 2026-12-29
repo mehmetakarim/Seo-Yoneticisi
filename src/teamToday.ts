@@ -65,6 +65,13 @@ export function abandonedForQueue(rows: readonly SalesAbandoned[], now = Date.no
 // Önbellekten kurulan ilk kuyrukta da hepsi görünsün diye cihazda saklı son sipariş listeleri
 // kullanılır; eskiden ilk çizimde bu işler yoktu, yerlerini SEO işleri dolduruyor ve taze veri
 // gelince liste baştan değişiyordu (kullanıcı: "ekran iki kere çalışıyor").
+/** Bütün ürünlerin trafiği varsa o; eski raporda yalnızca tıklama oranı fırsatı olan ürünler. */
+function trafficRows(source: SalesWorkSource) {
+  const traffic = source.report?.product_traffic;
+  if (!traffic?.length) return source.report?.opportunities ?? [];
+  const names = new Map(source.products.map((product) => [product.sku, product.name]));
+  return traffic.map((row) => ({ ...row, name: names.get(row.sku) ?? row.sku }));
+}
 type SalesWork = { abandoned: AbandonedForQueue[]; costs: MissingCost[]; product_tasks: ProductTask[] };
 type SalesWorkSource = { catalog: Awaited<ReturnType<typeof readCachedTeamCatalog>>; products: TeamProduct[]; report: OpportunityReport | null };
 // Siparişler birkaç yüz satır olduğu için ağdan en çok on dakikada bir yeniden okunur.
@@ -74,7 +81,7 @@ async function loadSalesWork(scope: string, cachedOnly: boolean, source: SalesWo
   const build = (orders: Awaited<ReturnType<typeof listSalesOrders>>, abandoned: SalesAbandoned[]): SalesWork => ({
     abandoned: abandonedForQueue(abandoned),
     costs: missingCosts(orders, productFacts(source.catalog?.products ?? [])),
-    product_tasks: productTasks(orders, source.products, source.report?.opportunities ?? []),
+    product_tasks: productTasks(orders, source.products, trafficRows(source)),
   });
   try {
     if (cachedOnly) {

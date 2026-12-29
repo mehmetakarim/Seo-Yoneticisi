@@ -333,6 +333,8 @@ export interface OpportunityReport {
   /** Faz İ — eski önbellekte yok, `?? []` ile okunmalı. */
   content_gaps?: ContentGap[];
   navigational?: Navigational[];
+  /** GSC'de satırı olan bütün ürünlerin trafiği; bu alandan önceki raporlarda yok. */
+  product_traffic?: { sku: string; clicks: number; impressions: number; position: number }[];
 }
 
 /** EOL sayfa için halef ürün adayı (deterministik sıralama — öneri değil, aday). */

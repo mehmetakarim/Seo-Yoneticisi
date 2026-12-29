@@ -56,6 +56,17 @@ export const NAV = [
     group: "",
   },
 
+  // Yönetim ve Görevler'le aynı düzeyde: "hangi ürüne emek harcarsam kâr artar" sorusunun ekranı.
+  // Trafik (Search Console) ile satış ve kârı (siparişler) ürün ürün yan yana koyar.
+  {
+    key: "profit",
+    label: "Kârlılık",
+    icon: "trendUp",
+    title: "Ürün kârlılığı",
+    sub: "Trafik, satış ve kâr tek tabloda — emek nereye harcanmalı",
+    group: "",
+  },
+
   { key: "products", label: "Ürünler", icon: "box", title: "Ürünler", group: "Katalog" },
 
   // Faz İ2: ürün-dışı sayfalar da kataloğun parçası. Üçü de AYNI bileşenle çiziliyor

@@ -52,6 +52,20 @@ pub struct OpportunityReport {
     /// Kovalanmayacak sorgular — kuyruğa girmiyorlar ama kullanıcı gerekçesini görsün.
     #[serde(default)]
     pub navigational: Vec<content_gap::Navigational>,
+    /// GSC'de satırı olan **bütün** ürünlerin trafiği — fırsat olsun olmasın.
+    /// `opportunities` yalnızca tıklama oranı düşük ürünleri tutuyor; satışla karşılaştırma
+    /// ("çok tıklanıyor ama satmıyor", "az görünüyor ama satıyor") her ürünün rakamını ister.
+    /// ⚠️ `serde(default)`: bu alandan önce alınmış raporlarda YOK; analiz yenilenince dolar.
+    #[serde(default)]
+    pub product_traffic: Vec<ProductTraffic>,
+}
+
+#[derive(Serialize, serde::Deserialize, Clone)]
+pub struct ProductTraffic {
+    pub sku: String,
+    pub clicks: f64,
+    pub impressions: f64,
+    pub position: f64,
 }
 
 #[derive(Serialize, serde::Deserialize)]
@@ -92,6 +106,7 @@ impl Default for OpportunityReport {
             decay: Vec::new(),
             content_gaps: Vec::new(),
             navigational: Vec::new(),
+            product_traffic: Vec::new(),
         }
     }
 }
@@ -194,11 +209,15 @@ pub async fn analyze_opportunities(
     let mut opportunities = Vec::new();
     let mut invisible = Vec::new();
     let mut matched = 0usize;
+    let mut product_traffic = Vec::new();
 
     for (sku, name, url, category, brand, meta_status, details_status) in products {
         match by_url.get(&norm_url(&url)) {
             Some(st) => {
                 matched += 1;
+                product_traffic.push(ProductTraffic {
+                    sku: sku.clone(), clicks: st.clicks, impressions: st.impressions, position: st.position,
+                });
                 if let Some((reason, missed)) =
                     opportunity::classify(st.clicks, st.impressions, st.ctr, st.position)
                 {
@@ -347,6 +366,7 @@ pub async fn analyze_opportunities(
         decay,
         content_gaps: icerik.0,
         navigational: icerik.1,
+        product_traffic,
     };
 
     // Önbelleğe al: GSC verisi günlük değişir, her sayfa açılışında API'ye gitmeye gerek yok.
@@ -680,6 +700,7 @@ mod tests {
                 .collect(),
             content_gaps: Vec::new(),
             navigational: Vec::new(),
+            product_traffic: Vec::new(),
         };
 
         let t = Instant::now();
