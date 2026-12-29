@@ -170,7 +170,7 @@ function tarihMetni(c: { next_step_at: string | null }) {
           <div>Henüz kişi eklenmemiş</div>
           <p class="e-alt">
             Sağdaki formu doldurup ilk kişiyi ekleyin. Kişiye <b>sonraki adım tarihi</b>
-            verdiğinizde o gün Bugün ekranındaki listede çıkar.
+            verdiğinizde o gün Görevler ekranındaki listede çıkar.
           </p>
         </template>
       </template>

@@ -196,7 +196,7 @@ export async function queueTodayDecision(
     const contactRevision = kind === "contact" && action === "done"
       ? inputs.contacts.find((contact) => contact.id === reference)?.revision : null;
     if (kind === "contact" && action === "done" && contactRevision == null) {
-      throw new Error("Kişinin ortak sürümünü görmek için Bugün ekranını yenileyin.");
+      throw new Error("Kişinin ortak sürümünü görmek için Görevler ekranını yenileyin.");
     }
     const operationId = crypto.randomUUID();
     const actedAt = new Date().toISOString();

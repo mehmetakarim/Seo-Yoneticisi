@@ -613,7 +613,7 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
       <Icon name="calendarClock" :size="14" :stroke-width="2" />
       <span>
         <b>{{ takipOnerisi.ad }}</b> için {{ takipOnerisi.tarih }} tarihine takip koyulsun mu?
-        O gün Bugün listenizde çıkar.
+        O gün Görevler listenizde çıkar.
       </span>
       <bl-button size="small" @bl-click="takipKur">Koy</bl-button>
       <bl-button variant="secondary" kind="neutral" size="small" @bl-click="takipOnerisi = null">Gerek yok</bl-button>

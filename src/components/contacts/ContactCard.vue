@@ -360,7 +360,7 @@ function useSuggestion(event: Event, tag: string) {
 
     <!-- ⚠️ Arşiv SİLME değil: geçmiş temaslar bir kayıt, kişi listeden çıksa da kalmalı. -->
     <p v-if="store.contact?.archived" class="hint">
-      Bu kişi arşivde: listede soluk görünüyor ve Bugün kuyruğuna iş düşürmüyor. Temas geçmişi
+      Bu kişi arşivde: listede soluk görünüyor ve Görevler listesine iş düşürmüyor. Temas geçmişi
       olduğu gibi duruyor.
     </p>
 
@@ -408,7 +408,7 @@ function useSuggestion(event: Event, tag: string) {
         <!-- Fazın kalbi: bu tarih Bugün kuyruğunu besliyor. -->
         <section class="cc-box">
           <h3>Sonraki adım</h3>
-          <p class="cc-note">Tarih verirseniz kişi o gün Bugün listesinde çıkar.</p>
+          <p class="cc-note">Tarih verirseniz kişi o gün Görevler listesinde çıkar.</p>
           <div class="cc-step">
             <bl-input label="Tarih" label-fixed :value="f.nextStepAt" type="date" @bl-input="f.nextStepAt = $event.detail" />
             <bl-input label="Ne yapılacak?" label-fixed :value="f.nextStepNote" placeholder="ör. fiyat ver" @bl-input="f.nextStepNote = $event.detail" />

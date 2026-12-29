@@ -40,9 +40,9 @@ export const NAV = [
   // sorusuna cevap verir, bu ekran "bugün ne yapayım" sorusuna.
   {
     key: "today",
-    label: "Bugün",
-    icon: "sun",
-    title: "Bugün",
+    label: "Görevler",
+    icon: "clipboardList",
+    title: "Görevler",
     sub: "Bugün dokunulacak işler — en çok kazandıracaklar önce",
     group: "",
   },
@@ -88,7 +88,7 @@ export const NAV = [
     label: "Kişiler",
     icon: "users",
     title: "Müşteriler",
-    sub: "Kime ne zaman dönüleceği — sonraki adım tarihi Bugün kuyruğuna iş düşürür",
+    sub: "Kime ne zaman dönüleceği — sonraki adım tarihi Görevler listesine iş düşürür",
     group: "Müşteriler",
   },
 

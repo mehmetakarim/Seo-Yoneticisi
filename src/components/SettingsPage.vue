@@ -24,7 +24,7 @@ const sections = [
   { id: "store", label: "Mağaza ve katalog", icon: "box", description: "IdeaSoft bağlantısı, XML akışı ve sayfa envanteri." },
   { id: "search", label: "Arama ve ölçüm", icon: "search", description: "Google Search Console ve SEO araştırması." },
   { id: "ai", label: "Yapay zekâ", icon: "sparkles", description: "Gemini bağlantısı, model sırası ve kullanım." },
-  { id: "workflow", label: "İş akışı", icon: "clipboardList", description: "Teklif varsayılanlarını ve Bugün ekranındaki çalışma düzenini yönetin." },
+  { id: "workflow", label: "İş akışı", icon: "clipboardList", description: "Teklif varsayılanlarını ve Görevler ekranındaki çalışma düzenini yönetin." },
   { id: "backup", label: "Yedekleme", icon: "database", description: "Yerel yedekler ve çalışma alanına veri aktarımı." },
   { id: "maintenance", label: "Bakım ve sürüm", icon: "badgeCheck", description: "Veri tazeliği, bağlantı durumu ve uygulama güncellemeleri." },
 ] as const;
@@ -1020,7 +1020,7 @@ async function restoreBackup() {
                   <header class="card-head workflow-card-head">
                     <span class="settings-row-icon"><Icon name="sun" :size="17" aria-hidden="true" /></span>
                     <div>
-                      <h3 class="ch-title">Bugün ekranı</h3>
+                      <h3 class="ch-title">Görevler ekranı</h3>
                       <p class="ch-sub">Çalışma süreleri ve müşteri hatırlatmaları.</p>
                     </div>
                   </header>
@@ -1056,7 +1056,7 @@ async function restoreBackup() {
                     <section class="workflow-row" aria-labelledby="workflow-reminder-title">
                       <div>
                         <h4 id="workflow-reminder-title">Müşteri hatırlatması</h4>
-                        <p class="zhint">Sonraki adım tarihi olmayan müşteriler, belirlediğin süre boyunca temas kurulmadığında Bugün listesine düşer.</p>
+                        <p class="zhint">Sonraki adım tarihi olmayan müşteriler, belirlediğin süre boyunca temas kurulmadığında Görevler listesine düşer.</p>
                       </div>
                       <bl-switch id="contact-reminder" class="workflow-switch" :checked="reminderEnabled" aria-labelledby="workflow-reminder-title"
                         @bl-switch-toggle="reminderEnabled = $event.detail">{{ reminderEnabled ? "Açık" : "Kapalı" }}</bl-switch>
