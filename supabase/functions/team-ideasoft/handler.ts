@@ -857,6 +857,60 @@ async function handleProductWrite(
 type SalesPage = { has_more: boolean; received: number; written: number; without_items: number; cart_item_keys?: string[] };
 
 /** IdeaSoft'tan gelen bir sayfayı sadeleştirip Supabase'e yazar. Yazılamazsa `null` döner. */
+/** Ürün kartındaki alış fiyatı; para birimi kısaltması (USD, TL…) yoksa boş. */
+function productCost(product: Row) {
+  const price = amount(product.buyingPrice);
+  return {
+    buying_price: price !== null && price > 0 ? price : null,
+    buying_currency: object(product.currency) ? clipped(product.currency.abbr, 16).toUpperCase() : "",
+    list_price: amount(product.price1),
+  };
+}
+
+/**
+ * Satılan ürünlerin alış fiyatını siparişle birlikte saklar. Sipariş kalemindeki ürün özeti
+ * alış fiyatını ve para birimini taşıyorsa o kullanılır; eksikse ürünler tek istekte
+ * (`products?ids=`) okunur. Stoğu bitip XML'den düşen ürünün kartı burada hâlâ okunabilir.
+ * Maliyet yazılamazsa (göç yok, hız sınırı) sipariş alımı etkilenmez.
+ */
+async function recordOrderCosts(merchant: MerchantRequest, rpc: ServiceRpc, workspace: string, data: Row[]) {
+  const lines: { order_id: number; sku: string; product_id: number | null; cost: ReturnType<typeof productCost> | null }[] = [];
+  const missing = new Set<number>();
+  for (const row of data) {
+    if (!positiveId(row.id) || !Array.isArray(row.orderItems)) continue;
+    for (const line of row.orderItems.filter(object).slice(0, 500)) {
+      const sku = clipped(line.productSku, 255);
+      if (!sku) continue;
+      const id = reference(line.product);
+      const cost = object(line.product) ? productCost(line.product) : null;
+      // Para birimi boş kalabilir: kalemin kendi para birimi ürününkidir, istemci onu kullanır.
+      const complete = cost !== null && cost.buying_price !== null;
+      if (!complete && id !== null) missing.add(id);
+      lines.push({ order_id: row.id, sku, product_id: id, cost: complete ? cost : null });
+    }
+  }
+  const products = new Map<number, ReturnType<typeof productCost>>();
+  const ids = [...missing];
+  for (let start = 0; start < ids.length && start < 500; start += 100) {
+    const chunk = ids.slice(start, start + 100);
+    const response = await merchant(`products?${new URLSearchParams({ ids: chunk.join(","), limit: "100" })}`).catch(() => null);
+    if (!response?.ok) { await response?.body?.cancel().catch(() => undefined); break; }
+    const body = await response.json().catch(() => null);
+    for (const product of Array.isArray(body) ? body.filter(object) : []) {
+      if (positiveId(product.id)) products.set(product.id, productCost(product));
+    }
+  }
+  const payload = lines.flatMap((line) => {
+    const cost = line.cost ?? (line.product_id === null ? undefined : products.get(line.product_id));
+    return cost && cost.buying_price !== null
+      ? [{ order_id: line.order_id, sku: line.sku, product_id: line.product_id, ...cost }] : [];
+  });
+  for (let start = 0; start < payload.length; start += 2000) {
+    const saved = await rpc("team_record_order_costs", { target_workspace: workspace, payload: payload.slice(start, start + 2000) }).catch(() => null);
+    await saved?.body?.cancel().catch(() => undefined);
+  }
+}
+
 async function ingestSalesPage(
   merchant: MerchantRequest, rpc: ServiceRpc, workspace: string, source: SalesSource, data: Row[],
 ): Promise<SalesPage | null> {
@@ -900,6 +954,7 @@ async function ingestSalesPage(
     const saved = await rpc("team_ingest_sales", { target_workspace: workspace, source, payload }).catch(() => null);
     if (!saved?.ok) return null;
   }
+  if (source === "orders" && payload.length) await recordOrderCosts(merchant, rpc, workspace, data);
   return {
     has_more: data.length === salesPageSize(source), received: data.length, written: payload.length,
     ...(source === "orders" ? { without_items: payload.filter((row) => row.items === null).length }

@@ -786,6 +786,37 @@ test("sales sync stores orders with their lines and never returns customer data 
   assert.equal(f.ingests[0].payload[0].items, null);
 });
 
+test("sales sync stores the buying price of sold products, reading product cards only when the line lacks it", async () => {
+  const costs: { target_workspace: string; payload: Record<string, unknown>[] }[] = [];
+  const urls: string[] = [];
+  const f = fixture({ merchant: (url, init) => {
+    if (url.endsWith("/rpc/team_ingest_sales")) return Response.json(1);
+    if (url.endsWith("/rpc/team_record_order_costs")) { costs.push(JSON.parse(String(init?.body))); return Response.json(2); }
+    urls.push(url);
+    if (url.includes("/admin-api/products?")) return Response.json([
+      { id: 72, sku: "SKU-2", buyingPrice: 298.45, price1: 422, currency: { id: 2, abbr: "usd" } },
+      { id: 73, sku: "SKU-3", buyingPrice: 0, price1: 10, currency: { id: 1, abbr: "TL" } },
+    ]);
+    return Response.json([{ id: 41, status: "approved", orderItems: [
+      { id: 5, productSku: "SKU-1", productName: "A", productQuantity: 1, productPrice: 45000, productCurrency: "TL",
+        product: { id: 71, buyingPrice: 679.25, price1: 45000, currency: { id: 1 } } },
+      { id: 6, productSku: "SKU-2", productName: "B", productQuantity: 1, productPrice: 422, productCurrency: "USD", product: { id: 72 } },
+      { id: 7, productSku: "SKU-3", productName: "C", productQuantity: 1, productPrice: 10, productCurrency: "TL", product: { id: 73 } },
+      { id: 8, productSku: "SKU-4", productName: "D", productQuantity: 1, productPrice: 10, productCurrency: "TL" },
+    ] }]);
+  } });
+  assert.equal((await f.run({ operation: "sales_sync", source: "orders", page: 1 })).status, 200);
+  // Yalnızca alış fiyatı kalemde gelmeyen ürünler, tek istekte okunur.
+  assert.deepEqual(urls, [`${configuredOrigin}/admin-api/orders?limit=100&page=1&sort=id`, `${configuredOrigin}/admin-api/products?ids=72%2C73&limit=100`]);
+  assert.equal(costs.length, 1);
+  assert.equal(costs[0].target_workspace, workspace);
+  // Alış fiyatı girilmemiş (0) ve ürünü bilinmeyen kalem yazılmaz.
+  assert.deepEqual(costs[0].payload, [
+    { order_id: 41, sku: "SKU-1", product_id: 71, buying_price: 679.25, buying_currency: "", list_price: 45000 },
+    { order_id: 41, sku: "SKU-2", product_id: 72, buying_price: 298.45, buying_currency: "USD", list_price: 422 },
+  ]);
+});
+
 test("sales sync normalizes one order", async () => {
   const f = salesFixture([{
     id: 41, status: "approved", currency: "TL", currencyRates: '{"USD":[40.1,40.2]}', amount: "1000.50",
