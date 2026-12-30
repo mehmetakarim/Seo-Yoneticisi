@@ -1,6 +1,7 @@
 import { computed } from "vue";
 import { teamAccessIssue, teamClient, teamReachable, teamSession, teamUser, teamWorkspace } from "./teamConnection";
 import type { WorkspaceRole } from "./salesWorkspaceAccess";
+import { isTaskRole, MAX_DAILY_TASKS, type TaskRole } from "./todayShare";
 
 export type TeamMember = {
   user_id: string;
@@ -57,6 +58,38 @@ export async function listTeamMembers(): Promise<TeamMember[]> {
 export async function setTeamMemberRole(userId: string, role: WorkspaceRole): Promise<void> {
   const { client, workspace } = scope();
   const { error } = await client.rpc("team_set_member_role", { target_workspace: workspace, target_user: userId, next_role: role }).retry(false);
+  if (error) throw memberError(error);
+}
+
+export type MemberTasks = { role: TaskRole; daily: number };
+
+/**
+ * Üyelerin görev rolü ve günlük iş sayısı (Kanzo #523). Sunucu henüz güncellenmediyse null
+ * döner; kart bu sütunları göstermez.
+ */
+export async function listMemberTasks(): Promise<Map<string, MemberTasks> | null> {
+  const { client, workspace, current } = scope();
+  const now = new Date();
+  const day = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+  const { data, error } = await client.rpc("team_task_members", { target_workspace: workspace, target_day: day }).retry(false);
+  if (!current()) throw new Error("Çalışma alanı veya oturum değişti.");
+  if (error?.code === "PGRST202") return null;
+  if (error) throw memberError(error);
+  const tasks = new Map<string, MemberTasks>();
+  for (const row of (data ?? []) as { user_id?: unknown; task_role?: unknown; daily_tasks?: unknown }[]) {
+    if (typeof row.user_id === "string" && isTaskRole(row.task_role)) tasks.set(row.user_id, { role: row.task_role, daily: Number(row.daily_tasks) || 0 });
+  }
+  return tasks;
+}
+
+export async function setTeamMemberTasks(userId: string, tasks: MemberTasks): Promise<void> {
+  if (!Number.isInteger(tasks.daily) || tasks.daily < 0 || tasks.daily > MAX_DAILY_TASKS) {
+    throw new Error(`Günlük iş sayısı 0 ile ${MAX_DAILY_TASKS} arasında olmalı.`);
+  }
+  const { client, workspace } = scope();
+  const { error } = await client.rpc("team_set_member_tasks", {
+    target_workspace: workspace, target_user: userId, next_task_role: tasks.role, next_daily_tasks: tasks.daily,
+  }).retry(false);
   if (error) throw memberError(error);
 }
 

@@ -999,7 +999,7 @@ pub(super) fn build_shared_today_queue(conn: &Connection, shared: &SharedTodayIn
     };
     let all = build_candidates(conn, report, &in_flight, candidates_data);
     let oldest = events.iter().map(|(_, at)| at.as_str()).min();
-    assemble_today_queue(&report.analyzed_at, all, in_flight.len(), hidden, done, oldest)
+    assemble_today_queue(&report.analyzed_at, all, in_flight.len(), hidden, done, oldest, true)
 }
 
 /// Kuyruğu kurar — **bağlantıyı kilitlemeden**.
@@ -1029,6 +1029,7 @@ pub fn build_today_queue(conn: &Connection) -> Result<TodayQueue, String> {
         keys(hidden(conn)),
         keys(completed(conn, &report.analyzed_at)),
         oldest.as_deref(),
+        false,
     ))
 }
 
@@ -1039,6 +1040,8 @@ fn assemble_today_queue(
     hidden: DecisionKeys,
     done: DecisionKeys,
     oldest_store_event: Option<&str>,
+    // Ekip kuyruğu kişilere dağıtılır: tek kişilik liste yerine geniş aday havuzu döner.
+    pool: bool,
 ) -> TodayQueue {
     // Kuyruktan çıkarılan iş türleri aday üretmez ve slot tutmaz (bkz. `Bucket::retired`).
     let all: Vec<Candidate> = all.into_iter().filter(|c| !c.bucket.retired()).collect();
@@ -1079,7 +1082,7 @@ fn assemble_today_queue(
             .map(|day| (day + Duration::days(queue::REVIEW_AFTER_DAYS)).to_string()).unwrap_or_default()
     };
 
-    let mut items = queue::pick(kalan);
+    let mut items = if pool { queue::pick_pool(kalan) } else { queue::pick(kalan) };
     for it in &mut items {
         it.done = done.contains(&it.reference);
     }

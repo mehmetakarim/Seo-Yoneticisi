@@ -427,6 +427,25 @@ pub fn dedupe(mut cands: Vec<Candidate>) -> Vec<QueueItem> {
 /// ⚠️ Kova sınırı **doldurulamazsa kalan yer boş bırakılmaz**: sınıra takılmayan kovalardan
 /// devam edilir. Aksi halde iki kovası boş bir mağazada kuyruk 6 maddede kalırdı.
 pub fn pick(cands: Vec<Candidate>) -> Vec<QueueItem> {
+    pick_within(cands, PER_BUCKET, TOTAL)
+}
+
+/// Ekip havuzunda bir kovadan en çok kaç aday alınır (bkz. [`pick_pool`]).
+pub const POOL_PER_BUCKET: usize = 40;
+/// Ekip havuzunun üst sınırı: birkaç kişiye günlük pay çıkaracak kadar geniş, sunucuya tek
+/// istekte gönderilebilecek kadar dar.
+pub const POOL_TOTAL: usize = 200;
+
+/// Ekip için aday havuzu: işler kişilere dağıtılacağı için tek kişilik kuyruktan geniştir.
+///
+/// Günlük sayıyı ve çeşitliliği burası değil dağıtım belirler: her üye bu havuzdan rolüne
+/// uyan işleri kendi günlük sayısı kadar alır. [`PER_BUCKET`] tek kişinin gününü çeşitli
+/// tutmak içindi; havuzda aynı sınır satış rolündeki üyeye en çok altı iş bırakırdı.
+pub fn pick_pool(cands: Vec<Candidate>) -> Vec<QueueItem> {
+    pick_within(cands, POOL_PER_BUCKET, POOL_TOTAL)
+}
+
+fn pick_within(cands: Vec<Candidate>, per_bucket: usize, total: usize) -> Vec<QueueItem> {
     let items = dedupe(cands);
     let mut counts: Vec<(Bucket, usize)> = Vec::new();
     let mut out: Vec<QueueItem> = Vec::new();
@@ -445,7 +464,7 @@ pub fn pick(cands: Vec<Candidate>) -> Vec<QueueItem> {
                 counts.push((it.bucket, 1));
                 1
             });
-        if n <= PER_BUCKET && out.len() < TOTAL {
+        if n <= per_bucket && out.len() < total {
             out.push(it);
         } else {
             artan.push(it);
@@ -453,7 +472,7 @@ pub fn pick(cands: Vec<Candidate>) -> Vec<QueueItem> {
     }
     // Sınır yüzünden yer kaldıysa artanla tamamla — kuyruk kısa kalmasın.
     for it in artan {
-        if out.len() >= TOTAL {
+        if out.len() >= total {
             break;
         }
         out.push(it);
@@ -656,6 +675,17 @@ mod tests {
             .map(|i| aday(&format!("S{i}"), Bucket::Leverage, 100.0 - i as f64))
             .collect();
         assert_eq!(pick(c).len(), TOTAL);
+    }
+
+    #[test]
+    fn ekip_havuzu_tek_kisilik_kuyruktan_genis() {
+        // Satış rolündeki üyeye tek kovadan günlük sayısı kadar iş çıkabilmeli.
+        let c: Vec<_> = (0..60)
+            .map(|i| aday(&format!("S{i}"), Bucket::Leverage, 100.0 - i as f64))
+            .collect();
+        let havuz = pick_pool(c);
+        assert_eq!(havuz.len(), 60);
+        assert!(havuz.windows(2).all(|w| w[0].score >= w[1].score), "havuz değer sırasında değil");
     }
 
     #[test]

@@ -21,6 +21,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useStore } from "../../store";
 import { teamTodayMode, teamTodayScope, teamTodaySync, todayLocalDay } from "../../teamToday";
+import { taskRoleLabel } from "../../todayShare";
 import type { QueueItem } from "../../types";
 import { BUCKET_LABEL as LABEL } from "../../buckets";
 import { TOPICS, type Topic } from "../../topics";
@@ -39,7 +40,12 @@ onMounted(() => {
   // Kuyruk mevcut önbellekten hesaplanıyor; önbellek yoksa önce onu yükle.
   if (!store.opportunity) void store.loadOpportunityCache();
   void store.loadToday();
+  void store.loadTeamDoneToday();
 });
+
+// Kişiye dağıtım (Kanzo #523): ekip kipinde liste üyenin bugünkü payıdır.
+const share = computed(() => store.todayShare);
+const team = computed(() => store.teamProgress);
 
 const q = computed(() => store.today);
 const items = computed(() => q.value?.items ?? []);
@@ -197,7 +203,7 @@ const referenceLabel = (kind: string, reference: string) =>
           <div class="metrics">
             <div class="metric">
               <span class="m-val">{{ items.length }}</span>
-              <span class="m-lab">iş bugün için seçildi</span>
+              <span class="m-lab">{{ share ? "iş bugünkü payınız" : "iş bugün için seçildi" }}</span>
             </div>
             <span class="m-sep"></span>
             <div class="metric">
@@ -214,7 +220,12 @@ const referenceLabel = (kind: string, reference: string) =>
           </div>
           <div class="meta">
             <template v-if="q?.analyzed_at">Analiz {{ gunFarki <= 0 ? "bugün" : `${gunFarki} gün önce` }} çalıştı ·</template>
-            her iş türünden önce 3 iş, kalan yer en öncelikli işlerle dolar
+            <template v-if="!share">her iş türünden önce 3 iş, kalan yer en öncelikli işlerle dolar</template>
+            <template v-else-if="!share.confirmed">dağıtım okunamadı, rolünüze uyan en öncelikli işler gösteriliyor</template>
+            <template v-else>
+              günlük payınız {{ share.daily }} iş · rol: {{ taskRoleLabel(share.role) }}
+              <template v-if="items.length < share.daily && !share.spare"> · rolünüze uyan başka iş yok, bugünlük bu kadar</template>
+            </template>
             <!-- "gizli" değil "kuyruktan çıkarıldı": sayı hem kalıcı gizlenenleri hem
                  bugünlük ertelenenleri kapsıyor, ikisine birden "gizli" demek yanıltırdı. -->
             <template v-if="q && q.hidden">
@@ -261,6 +272,21 @@ const referenceLabel = (kind: string, reference: string) =>
         <Icon name="info" :size="14" aria-hidden="true" />
         İşleri tamamlandı diye işaretlemek için bu çalışma alanında düzenleme yetkisi gerekiyor; liste şu an yalnızca görüntüleniyor.
       </p>
+
+      <!-- Ekip takibi: kim kaç iş aldı, kaçını bitirdi. Tek kişilik ekipte gösterilmez. -->
+      <section v-if="team.length > 1" class="ekip-kutu" aria-labelledby="ekip-bugun">
+        <h3 id="ekip-bugun">Ekip bugün</h3>
+        <div class="ekip">
+          <template v-for="row in team" :key="row.id">
+            <span class="ekip-ad" :class="{ ben: row.me }" :title="row.name">{{ row.name }}<template v-if="row.me"> (siz)</template></span>
+            <span class="ekip-rol">{{ taskRoleLabel(row.role) }}</span>
+            <span class="ekip-iz" role="img" :aria-label="`${row.assigned} işten ${row.done} tanesi bitti`">
+              <span class="ekip-cubuk" :class="{ ben: row.me }" :style="{ width: `${Math.min(100, (row.done / Math.max(1, row.assigned, row.done)) * 100)}%` }"></span>
+            </span>
+            <span class="ekip-sayi">{{ row.done }} / {{ Math.max(row.assigned, row.done) }}</span>
+          </template>
+        </div>
+      </section>
 
       <!-- Konu düğmeleri: sayıyı gösterir, tıklanınca listeyi o konuya süzer. -->
       <div v-if="groups.length > 1" class="konular" role="group" aria-label="Konuya göre süz">
@@ -446,6 +472,16 @@ const referenceLabel = (kind: string, reference: string) =>
 .sure-sec.secili { background: var(--accent-tint); color: var(--c-text); font-weight: var(--bl-font-weight-semibold); }
 .sure-sec:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .salt-okur { display: flex; align-items: center; gap: 8px; margin: 0 auto 12px; padding: 8px 12px; border-radius: var(--bl-border-radius-m); background: var(--c-panel); color: var(--c-mid); font-size: var(--bl-font-size-s); }
+.ekip-kutu { margin-bottom: 16px; padding: 12px 16px; border: 1px solid var(--c-border); border-radius: var(--bl-border-radius-l); background: var(--c-card); }
+.ekip-kutu h3 { margin: 0 0 10px; font-size: var(--bl-font-size-s); font-weight: var(--bl-font-weight-semibold); color: var(--c-mid); }
+.ekip { display: grid; grid-template-columns: minmax(0, max-content) max-content minmax(60px, 1fr) max-content; gap: 8px 16px; align-items: center; font-size: var(--bl-font-size-s); }
+.ekip-ad { min-width: 0; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c-mid); }
+.ekip-ad.ben { color: var(--c-text); font-weight: var(--bl-font-weight-medium); }
+.ekip-rol { color: var(--c-faint); }
+.ekip-iz { height: 6px; border-radius: 3px; background: var(--c-chip); overflow: hidden; }
+.ekip-cubuk { display: block; height: 100%; border-radius: 3px; background: color-mix(in srgb, var(--green) 55%, var(--c-chip)); }
+.ekip-cubuk.ben { background: var(--green); }
+.ekip-sayi { font-variant-numeric: tabular-nums; color: var(--c-text); }
 .konular { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .konu {
   display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px;

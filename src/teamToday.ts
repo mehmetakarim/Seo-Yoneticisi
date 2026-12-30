@@ -12,7 +12,8 @@ import { listSalesAbandoned, listSalesOrders, savedSales, type SalesAbandoned } 
 import { missingCosts, productFacts, productTasks, profitTable, type MissingCost, type ProductTask } from "./dashboard";
 import { contentIdeas, type ContentIdea } from "./contentIdeas";
 import { doneByActor, type TeamDone } from "./topics";
-import type { Contact, ItemRef, OpportunityReport, StorePageDetail } from "./types";
+import { isTaskRole, shareCandidates, shareKey, teamProgress, type ShareState, type TeamProgress } from "./todayShare";
+import type { Contact, ItemRef, OpportunityReport, QueueItem, StorePageDetail } from "./types";
 
 type Kind = ItemRef["kind"];
 type Action = "done" | "dismiss" | "snooze" | "restore";
@@ -328,6 +329,68 @@ export async function loadTeamDoneToday(scope: string): Promise<TeamDone[] | nul
     if (typeof row?.user_id === "string" && typeof row.display_name === "string") names.set(row.user_id, row.display_name);
   }
   return doneByActor(rows.data, names, user, start.getTime());
+}
+
+const shareStore = (scope: string) => `today-share:${scope}`;
+
+/** Son bilinen dağıtım; bağlantı yokken liste bununla kurulur. */
+export function cachedShare(scope: string): ShareState | null {
+  try {
+    const state = JSON.parse(localStorage.getItem(shareStore(scope)) ?? "null") as ShareState | null;
+    return state && typeof state.day === "string" && isTaskRole(state.role) && Number.isFinite(state.daily)
+      && Array.isArray(state.mine) && Array.isArray(state.taken) ? state : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Bu üyenin bugünkü payını alır: aday havuzu sunucuya gider, sunucu rolüne uyan ve kimseye
+ * verilmemiş işleri günlük sayısı dolana kadar üyeye yazar ve günün dağıtımını döndürür.
+ * Bağlantı yoksa, yetki yalnızca okumaysa ya da sunucu henüz güncellenmediyse son bilinen
+ * dağıtım döner (yoksa null); çağıran listeyi yerelde tahmin eder.
+ */
+export async function claimTodayShare(scope: string, pool: readonly QueueItem[]): Promise<ShareState | null> {
+  const { client, workspace, user } = context(scope);
+  if (!client) return cachedShare(scope);
+  const day = todayLocalDay();
+  const result = await client.rpc("team_claim_today", {
+    target_workspace: workspace, target_day: day, candidates: shareCandidates(pool),
+  }).retry(false);
+  if (scope !== teamTodayScope()) throw new Error("Çalışma alanı değişti.");
+  const data = result.data as { task_role?: unknown; daily_tasks?: unknown; assignments?: unknown } | null;
+  if (result.error || !data || !isTaskRole(data.task_role) || !Array.isArray(data.assignments)) return cachedShare(scope);
+  const mine: string[] = [];
+  const taken: string[] = [];
+  for (const row of data.assignments as { kind?: unknown; reference?: unknown; user_id?: unknown }[]) {
+    if (typeof row?.kind !== "string" || typeof row.reference !== "string") continue;
+    (row.user_id === user ? mine : taken).push(shareKey({ kind: row.kind, ref: row.reference } as QueueItem["reference"]));
+  }
+  const state: ShareState = { day, role: data.task_role, daily: Number(data.daily_tasks) || 0, mine, taken };
+  try { localStorage.setItem(shareStore(scope), JSON.stringify(state)); } catch { /* Saklanamazsa bağlantısız açılış listeyi tahmin eder. */ }
+  return state;
+}
+
+/**
+ * Ekip takibi: her üyenin rolü, günlük sayısı, bugün aldığı ve tamamladığı iş. Bağlantı yoksa
+ * ya da okunamazsa null döner; çağıran eldeki tabloyu korur.
+ */
+export async function loadTeamProgress(scope: string): Promise<TeamProgress[] | null> {
+  const { client, workspace, user } = context(scope);
+  if (!client) return null;
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const [members, rows] = await Promise.all([
+    client.rpc("team_task_members", { target_workspace: workspace, target_day: todayLocalDay() }).retry(false),
+    client.from("team_today_decisions").select("actor,action,occurred_at").eq("workspace_id", workspace)
+      .eq("action", "done").gte("occurred_at", start.toISOString()).limit(1000).retry(false),
+  ]);
+  if (scope !== teamTodayScope() || members.error || rows.error || !Array.isArray(members.data)) return null;
+  const done = new Map(doneByActor(rows.data, new Map(), user, start.getTime()).map((row) => [row.id, row.count]));
+  return teamProgress(members.data.flatMap((row: Record<string, unknown>) => typeof row?.user_id === "string" && isTaskRole(row.task_role) ? [{
+    id: row.user_id, name: typeof row.display_name === "string" ? row.display_name : "Ekip üyesi", role: row.task_role,
+    daily: Number(row.daily_tasks) || 0, assigned: Number(row.assigned) || 0,
+  }] : []), done, user);
 }
 
 export function refreshTodayDecisions(scope: string, fromServer = false) {

@@ -2,9 +2,10 @@
 import { computed, ref, watch } from "vue";
 import { teamAccessIssue, teamClient, teamReachable, teamSession, teamUser, teamWorkspace } from "../teamConnection";
 import {
-  addTeamMember, generateTemporaryPassword, listTeamMembers, memberRoleHints, memberRoleLabels, removeTeamMember,
-  setTeamMemberRole, validateNewMember, type NewMember, type TeamMember,
+  addTeamMember, generateTemporaryPassword, listMemberTasks, listTeamMembers, memberRoleHints, memberRoleLabels, removeTeamMember,
+  setTeamMemberRole, setTeamMemberTasks, validateNewMember, type MemberTasks, type NewMember, type TeamMember,
 } from "../teamMembers";
+import { MAX_DAILY_TASKS, TASK_ROLES, taskRoleLabel, type TaskRole } from "../todayShare";
 import type { WorkspaceRole } from "../salesWorkspaceAccess";
 import ModalShell from "./ModalShell.vue";
 import SeoCard from "./SeoCard.vue";
@@ -34,7 +35,9 @@ async function load() {
   loading.value = true;
   error.value = "";
   try {
-    members.value = await listTeamMembers();
+    const [list, shares] = await Promise.all([listTeamMembers(), listMemberTasks().catch(() => null)]);
+    members.value = list;
+    tasks.value = shares;
     listVersion.value++;
   } catch (problem) {
     error.value = problem instanceof Error ? problem.message : "Ekip üyeleri alınamadı.";
@@ -47,6 +50,32 @@ watch([teamClient, teamWorkspace, teamUser, online, () => props.role], () => {
   if (!teamWorkspace.value) members.value = [];
   void load();
 }, { immediate: true });
+
+// ── Görev dağıtımı: rol ve günlük iş sayısı ────────────────────────────────
+// Sunucu henüz güncellenmediyse `null` kalır ve sütunlar gösterilmez.
+const tasks = ref<Map<string, MemberTasks> | null>(null);
+const tasksOf = (member: TeamMember): MemberTasks => tasks.value?.get(member.user_id) ?? { role: "all", daily: 15 };
+async function changeTasks(member: TeamMember, next: MemberTasks) {
+  const now = tasksOf(member);
+  if (busyMember.value || (next.role === now.role && next.daily === now.daily)) return;
+  busyMember.value = member.user_id;
+  error.value = "";
+  notice.value = "";
+  try {
+    await setTeamMemberTasks(member.user_id, next);
+    notice.value = `${member.display_name}: ${taskRoleLabel(next.role).toLocaleLowerCase("tr-TR")}, günde ${next.daily} iş. Yeni ayar bir sonraki pay alışta geçerli olur.`;
+  } catch (problem) {
+    error.value = problem instanceof Error ? problem.message : "Görev ayarı kaydedilemedi.";
+  } finally {
+    busyMember.value = "";
+    await load();
+  }
+}
+function changeDaily(member: TeamMember, value: unknown) {
+  const daily = Math.round(Number(value));
+  if (value === "" || !Number.isFinite(daily)) { listVersion.value++; return; }
+  void changeTasks(member, { ...tasksOf(member), daily });
+}
 
 function lastOwner(member: TeamMember) {
   return member.role === "owner" && ownerCount.value <= 1;
@@ -161,6 +190,8 @@ function closeAdd() {
           <bl-table-header-cell>Ad</bl-table-header-cell>
           <bl-table-header-cell v-if="isOwner">E-posta</bl-table-header-cell>
           <bl-table-header-cell>Yetki</bl-table-header-cell>
+          <bl-table-header-cell v-if="tasks">Görev rolü</bl-table-header-cell>
+          <bl-table-header-cell v-if="tasks">Günlük iş</bl-table-header-cell>
           <bl-table-header-cell v-if="isOwner">Son giriş</bl-table-header-cell>
           <bl-table-header-cell v-if="isOwner" />
         </bl-table-row>
@@ -180,6 +211,20 @@ function closeAdd() {
               <bl-select-option v-for="role in roles" :key="role" :value="role">{{ memberRoleLabels[role] }}</bl-select-option>
             </bl-select>
             <template v-else>{{ memberRoleLabels[member.role] }}</template>
+          </bl-table-cell>
+          <bl-table-cell v-if="tasks">
+            <bl-select v-if="isOwner" :key="`task:${member.user_id}:${listVersion}`" size="small" class="role-select" :value="tasksOf(member).role"
+              :disabled="!online || !!busyMember" :aria-label="`${member.display_name} görev rolü`"
+              @bl-select="changeTasks(member, { ...tasksOf(member), role: ($event.detail?.value ?? tasksOf(member).role) as TaskRole })">
+              <bl-select-option v-for="option in TASK_ROLES" :key="option.key" :value="option.key" :title="option.hint">{{ option.label }}</bl-select-option>
+            </bl-select>
+            <template v-else>{{ taskRoleLabel(tasksOf(member).role) }}</template>
+          </bl-table-cell>
+          <bl-table-cell v-if="tasks">
+            <bl-input v-if="isOwner" :key="`daily:${member.user_id}:${listVersion}`" size="small" class="daily-input" type="number" min="0" :max="MAX_DAILY_TASKS"
+              :value="tasksOf(member).daily" :disabled="!online || !!busyMember" :aria-label="`${member.display_name} günlük iş sayısı`"
+              @bl-change="changeDaily(member, $event.detail)" />
+            <template v-else>{{ tasksOf(member).daily }}</template>
           </bl-table-cell>
           <bl-table-cell v-if="isOwner">
             <small>{{ member.last_sign_in_at ? dateFormat.format(new Date(member.last_sign_in_at)) : "Henüz giriş yok" }}</small>
@@ -272,6 +317,7 @@ function closeAdd() {
 .members { width: 100%; }
 .member-name { margin-right: var(--bl-size-2xs); font-weight: var(--bl-font-weight-medium); }
 .role-select { width: 150px; }
+.daily-input { width: 84px; }
 .members-note { display: flex; align-items: center; gap: var(--bl-size-xs); margin: 0; color: var(--c-mid); font-size: var(--bl-font-size-s); }
 .dialog-copy { margin: 0; color: var(--c-text); font-size: var(--bl-font-size-m); line-height: 1.5; }
 .dialog-copy.muted { color: var(--c-mid); font-size: var(--bl-font-size-s); }

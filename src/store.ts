@@ -56,8 +56,9 @@ import type {
 import type { Page, SettingsTarget } from "./navigation";
 import { KIND_BY_PAGE, PAGE_BY_KIND } from "./catalog";
 import { acceptTodayConflict, flushTeamToday, loadTeamTodayInputs, queueTodayDecision, refreshTodayDecisions,
-  loadTeamDoneToday, teamTodayMode, teamTodayScope, teamTodaySync, todayLocalDay, type TeamTodayInputs } from "./teamToday";
+  claimTodayShare, cachedShare, loadTeamDoneToday, loadTeamProgress, teamTodayMode, teamTodayScope, teamTodaySync, todayLocalDay, type TeamTodayInputs } from "./teamToday";
 import type { TeamDone } from "./topics";
+import { shareOf, type ShareState, type TeamProgress, type TodayShare } from "./todayShare";
 import { markOwnDone } from "./reminder";
 import type { ItemRef } from "./types";
 
@@ -213,6 +214,10 @@ interface State {
   sessionStreak: number;
   /** Ekipte bugün tamamlanan işler, kişi bazında (yalnızca ekip çalışma alanında). */
   teamDoneToday: TeamDone[];
+  /** Ekip takibi: her üyenin bugünkü payı ve tamamladığı iş (Kanzo #523). */
+  teamProgress: TeamProgress[];
+  /** Bu üyenin bugünkü payının özeti; ekip kipinde değilse null. */
+  todayShare: Omit<TodayShare, "items"> | null;
   sessionBusy: boolean;
   /** EOL karar deposu (Faz D): slug → karar. ⚠️ Halef ÖNERİLERİ hâlâ bellekte
    *  (`successors`); burada yalnızca ONAYLANMIŞ kararlar var ve bunlar kalıcı. */
@@ -382,6 +387,8 @@ export const useStore = defineStore("app", {
     sessionList: false,
     sessionStreak: 0,
     teamDoneToday: [],
+    teamProgress: [],
+    todayShare: null,
     sessionBusy: false,
     eolDecisions: {},
     redirectPicking: "",
@@ -1862,12 +1869,23 @@ export const useStore = defineStore("app", {
       this.sessionBreakOffered = false;
     },
 
-    /** Ekibin bugün tamamladığı işleri okur; bağlantı yoksa eldeki sayım kalır. */
+    /** Ekibin bugün tamamladığı işleri ve paylarını okur; bağlantı yoksa eldeki sayım kalır. */
     async loadTeamDoneToday() {
       const source = todaySource();
-      if (!source) { this.teamDoneToday = []; return; }
-      const rows = await loadTeamDoneToday(source).catch(() => null);
-      if (rows && source === todaySource()) this.teamDoneToday = rows;
+      if (!source) { this.teamDoneToday = []; this.teamProgress = []; return; }
+      const [rows, progress] = await Promise.all([
+        loadTeamDoneToday(source).catch(() => null), loadTeamProgress(source).catch(() => null),
+      ]);
+      if (source !== todaySource()) return;
+      if (rows) this.teamDoneToday = rows;
+      if (progress) this.teamProgress = progress;
+    },
+
+    /** Aday havuzundan bu üyenin listesini çıkarır ve payın özetini saklar. */
+    applyTodayShare(pool: TodayQueue, state: ShareState | null): TodayQueue {
+      const { items, ...summary } = shareOf(pool.items, state, todayLocalDay());
+      this.todayShare = summary;
+      return { ...pool, items, done_count: items.filter((item) => item.done).length };
     },
 
     // --- EOL karar deposu + 301 CSV (Faz D) -------------------------------------------
@@ -1967,8 +1985,10 @@ export const useStore = defineStore("app", {
         // an eski hâline döndürüp sonra yenisiyle değiştiriyor, ekran "yenileniyor" gibi oynuyordu.
         if (source && !reuseInputs && !this.today) {
           const local = await loadTeamTodayInputs(source, true);
-          const cached = await api.getTodayQueue(local);
+          const pool = await api.getTodayQueue(local);
           if (request !== todayRequest || source !== todaySource()) return;
+          // Önbellekten açılışta ağ beklenmez: son bilinen dağıtımla kurulur.
+          const cached = this.applyTodayShare(pool, cachedShare(source));
           this.today = cached;
           todayInputs = local;
           this.sessionCanStart = cached.items.some((item) => !item.done);
@@ -1979,8 +1999,17 @@ export const useStore = defineStore("app", {
             ? { ...shared, decisions: await refreshTodayDecisions(source, refreshDecisions) }
             : await loadTeamTodayInputs(source);
         }
-        const queue = await api.getTodayQueue(shared);
+        let queue = await api.getTodayQueue(shared);
         if (request !== todayRequest || source !== todaySource()) return;
+        if (source) {
+          // Ekip kuyruğu bir aday havuzudur; üye yalnızca kendi payını görür.
+          const state = await claimTodayShare(source, queue.items).catch(() => cachedShare(source));
+          if (request !== todayRequest || source !== todaySource()) return;
+          queue = this.applyTodayShare(queue, state);
+          // Pay az önce alındıysa ekip tablosundaki "alınan iş" sayısı eskidir; yenile.
+          const known = this.teamProgress.find((row) => row.me)?.assigned;
+          if (state && known !== state.mine.length) void this.loadTeamDoneToday();
+        } else this.todayShare = null;
         todayInputs = shared;
         this.today = queue;
         this.sessionCanStart = queue.items.some((item) => !item.done);
