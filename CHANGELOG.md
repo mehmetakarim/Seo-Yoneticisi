@@ -13,7 +13,7 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
-## v0.26.0
+## v0.26.1
 
 - **Tek SEO ekranı.** SEO araçları tek bir "SEO" ekranında sekmeler olarak toplandı; menü sadeleşti. Fırsatlar, Yükselmeye yakın ve Düşüşte olanlar tablolarında her ürünün dönem kârı da görünür.
 - **İçerik fikirleri.** Görevler'de yeni "İçerik fikri" konusu: aranan ama karşılayan sayfası olmayan konular için açılacak kategori, marka sayfası ya da blog yazısı önerilir. Öncelik, aramanın ilgili olduğu ürünlerin kârına göredir; "Aç" oluşturma penceresini önerilen adla açar.
