@@ -183,8 +183,9 @@ function onSort(event: Event) {
 function toNumber(value: unknown): number | null {
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
   if (value === undefined || value === null) return null;
-  let text = String(value).replace(/[%\s]/g, "").replace(/[−–]/g, "-");
-  if (text.includes(",")) text = text.replace(/\./g, "").replace(",", ".");
+  let text = String(value).replace(/[%\s$₺]/g, "").replace(/[−–]/g, "-");
+  // "1.522" binlik ayraçlı tam sayıdır; "3.4" ondalıktır.
+  if (text.includes(",") || /^-?\d{1,3}(\.\d{3})+$/.test(text)) text = text.replace(/\./g, "").replace(",", ".");
   const parsed = Number(text);
   return text !== "" && Number.isFinite(parsed) ? parsed : null;
 }

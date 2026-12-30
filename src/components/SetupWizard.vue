@@ -334,7 +334,7 @@ async function finish(goto: "products" | "overview") {
         </li>
         <li v-else><b>Ürünler</b> ekranından meta ve açıklama üretmeye başlayabilirsiniz.</li>
         <li v-if="gscEmail || store.settings?.gsc_client_email">
-          <b>Genel Bakış</b>'tan analizi çalıştırıp nereye odaklanacağınızı görün.
+          <b>SEO</b> ekranından analizi çalıştırıp nereye odaklanacağınızı görün.
         </li>
         <li v-else>
           Search Console bağlarsanız hangi ürüne öncelik vereceğinizi Google söyler.
@@ -349,7 +349,7 @@ async function finish(goto: "products" | "overview") {
 
       <template v-if="step === 5">
         <bl-button variant="secondary" kind="neutral" @bl-click="finish('products')">Ürünler'e git</bl-button>
-        <bl-button v-if="gscEmail || store.settings?.gsc_client_email" @bl-click="finish('overview')">Genel Bakış'a git</bl-button>
+        <bl-button v-if="gscEmail || store.settings?.gsc_client_email" @bl-click="finish('overview')">SEO ekranına git</bl-button>
         <bl-button v-else @bl-click="finish('products')">Bitir</bl-button>
       </template>
       <bl-button v-else-if="step !== 4" :disabled="step === 1 && !canLeaveFeed" @bl-click="next()">{{ step === 0 ? "Kuruluma başla" : step === 3 ? "Geç ve devam et" : "İleri" }}</bl-button>

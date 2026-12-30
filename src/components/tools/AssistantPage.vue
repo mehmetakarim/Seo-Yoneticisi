@@ -151,7 +151,7 @@ watch(
       <Icon name="info" :size="12" />
       <span v-if="!hasReport">
         Henüz analiz çalıştırılmadı — asistanın elinde veri yok.
-        <a class="link" @click="store.page = 'overview'">Genel Bakış</a>'tan çalıştırın.
+        <a class="link" @click="store.page = 'overview'">SEO</a> ekranından çalıştırın.
       </span>
       <span v-else-if="chosen.length">
         <b>{{ chosen.length }} veri kaynağı</b> yüklü · kaynak başına {{ perSource }} satır

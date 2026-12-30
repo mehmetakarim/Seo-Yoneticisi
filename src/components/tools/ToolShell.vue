@@ -45,7 +45,6 @@ onMounted(async () => {
   <div class="page om-scroll">
     <div class="report-toolbar">
       <div class="report-source">
-        <bl-button variant="secondary" kind="neutral" icon="arrow_left" @bl-click="store.page = 'overview'">Genel Bakış</bl-button>
         <span v-if="store.opportunity">Search Console · {{ store.opportunity.days }} günlük analiz</span>
       </div>
       <div v-if="store.opportunity && !empty" class="report-controls">
@@ -65,7 +64,7 @@ onMounted(async () => {
       <Icon name="search" :size="26" :stroke-width="1.6" style="color: var(--c-soft)" />
       <p class="c-title">Henüz analiz çalıştırılmadı</p>
       <p class="c-sub">
-        Tüm raporlar aynı Search Console analizini kullanır. Analizi Genel Bakış’tan çalıştırın.
+        Tüm raporlar aynı Search Console analizini kullanır. Analizi Özet sekmesinden çalıştırın.
       </p>
     </div>
 

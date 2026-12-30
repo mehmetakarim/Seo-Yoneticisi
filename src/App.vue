@@ -38,6 +38,7 @@ import EolPage from "./components/tools/EolPage.vue";
 import ContentGapPage from "./components/tools/ContentGapPage.vue";
 import AssistantPage from "./components/tools/AssistantPage.vue";
 import FocusBar from "./components/FocusBar.vue";
+import SeoTabs from "./components/tools/SeoTabs.vue";
 import FocusSummaryModal from "./components/FocusSummaryModal.vue";
 import UpdateModal from "./components/UpdateModal.vue";
 import SetupWizard from "./components/SetupWizard.vue";
@@ -568,6 +569,7 @@ onUnmounted(() => {
         <div class="workspace-content">
           <!-- Odak seansı ekran değiştiğinde de görünür kalır. -->
           <FocusBar />
+          <SeoTabs />
           <div class="workspace-viewport">
             <Transition name="surface-slide" @leave="removePreviousPage">
               <!-- Katalog ekranları aynı bileşeni kullandığı için geçişte seçim ve arama sıfırlanmalı. -->

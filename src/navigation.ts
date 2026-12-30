@@ -18,7 +18,7 @@
  */
 /// ⚠️ İlk grubun adı BOŞ (`""`) — Sidebar başlığı `v-if` ile atlıyor. "Bugün" menünün en
 /// üstünde tek başına duruyor; "BUGÜN" başlığı altında "Bugün" öğesi gibi bir tekrar olmuyor.
-export const GROUPS = ["", "Katalog", "Müşteriler", "SEO Araçları", "Asistan", "Sistem"] as const;
+export const GROUPS = ["", "Katalog", "Müşteriler", "Asistan", "Sistem"] as const;
 export type Group = (typeof GROUPS)[number];
 
 export interface NavItem {
@@ -33,6 +33,12 @@ export interface NavItem {
   /** üst şeritteki sabit alt metin (duruma bağlı olanları App.vue hesaplar) */
   sub?: string;
   group: Group;
+  /**
+   * Doluysa bu sayfa menüde ayrı öğe DEĞİL, `parent` ekranının bir sekmesidir. Sayfa anahtarı
+   * ve bileşeni aynen durur (kuyruk, asistan ve satır odağı bu anahtarlarla çalışıyor);
+   * değişen yalnızca nereden ulaşıldığı.
+   */
+  parent?: string;
 }
 
 export const NAV = [
@@ -132,66 +138,70 @@ export const NAV = [
     group: "Müşteriler",
   },
 
-  // SEO araçları: her analiz kendi ekranında. Sıra bilinçli — önce "nereye bakayım"
-  // (Genel Bakış), sonra en çok iş çıkaran araç, sonra sorgu düzeyi analizler.
+  // SEO tek menü öğesi; altı analiz bu ekranın sekmeleri (`parent`). Menüde yedi ayrı öğe
+  // "rapor okuma" davet ediyordu; ekip rapor okumuyor, iş yapıyor. Sekme sırası bilinçli:
+  // önce özet, sonra en çok iş çıkaran analiz, sonra sorgu düzeyi analizler.
   {
     key: "overview",
-    label: "Genel Bakış",
-    icon: "layout",
-    title: "Genel Bakış",
-    sub: "Search Console verileri, öncelikler ve sonuç takibi",
-    group: "SEO Araçları",
+    label: "SEO",
+    icon: "search",
+    title: "SEO",
+    sub: "Arama performansı ve kâr gözüyle SEO raporları",
+    group: "",
   },
   {
     key: "opportunities",
     label: "Fırsatlar",
     icon: "search",
-    title: "Fırsatlar",
+    title: "SEO",
     sub: "Konumuna göre düşük tıklama oranı alan ürünler",
-    group: "SEO Araçları",
+    group: "",
+    parent: "overview",
   },
   {
     key: "striking",
     label: "Yükselmeye yakın",
     icon: "trendUp",
-    title: "Yükselmeye yakın sorgular",
+    title: "SEO",
     sub: "4–20. sıradaki ürün sorguları ve tahmini tıklama potansiyeli",
-    group: "SEO Araçları",
-  },
-  {
-    key: "cannibal",
-    label: "Yarışan sayfalar",
-    icon: "split",
-    title: "Birbiriyle yarışan sayfalar",
-    sub: "Aynı sorguda görünürlüğü birden çok sayfaya dağılan sonuçlar",
-    group: "SEO Araçları",
+    group: "",
+    parent: "overview",
   },
   {
     key: "decay",
     label: "Düşüşte olanlar",
     icon: "trendDown",
-    title: "Düşüşte olanlar",
+    title: "SEO",
     sub: "Önceki döneme göre trafik veya sıra kaybeden sayfalar",
-    group: "SEO Araçları",
+    group: "",
+    parent: "overview",
+  },
+  {
+    key: "cannibal",
+    label: "Yarışan sayfalar",
+    icon: "split",
+    title: "SEO",
+    sub: "Aynı sorguda görünürlüğü birden çok sayfaya dağılan sonuçlar",
+    group: "",
+    parent: "overview",
   },
   {
     key: "eol",
     label: "Satışta olmayanlar",
     icon: "archive",
-    title: "Satışta olmayan ama trafik alan sayfalar",
+    title: "SEO",
     sub: "Katalog dışı adreslere gelen arama trafiği ve yönlendirme kararları",
-    group: "SEO Araçları",
+    group: "",
+    parent: "overview",
   },
-
-  // Faz İ: ürün-dışı sayfaların ilk kez göründüğü ekran. SEO Araçları'nın yedincisi —
-  // diğer altısı ürün-merkezli, bu onların göremediği yeri gösteriyor.
   {
     key: "contentgap",
     label: "İçerik açığı",
     icon: "fileText",
-    title: "İçerik açığı",
+    title: "SEO",
     sub: "Sıralandığınız ama sayfası niyete uymayan aramalar",
-    group: "SEO Araçları",
+    group: "",
+    parent: "overview",
   },
 
   {
@@ -242,10 +252,24 @@ export const TOOL_PAGES: readonly Page[] = [
   "eol",
 ];
 
-/** Kenar çubuğu için: boş grup çizilmesin diye yalnızca öğesi olanlar döner. */
+/** Sekme olan sayfanın bağlı olduğu menü öğesi; kendisi menü öğesiyse kendisi. */
+export function rootOf(page: Page): Page {
+  const item = NAV.find((n) => n.key === page);
+  return item && "parent" in item ? (item.parent as Page) : page;
+}
+
+/** Bir menü öğesinin sekmeleri: önce kendisi, sonra ona bağlı sayfalar. Sekmesi yoksa boş. */
+export function tabsOf(page: Page): { key: Page; label: string }[] {
+  const root = rootOf(page);
+  const children = NAV.filter((n) => "parent" in n && n.parent === root);
+  if (!children.length) return [];
+  return [{ key: root, label: "Özet" }, ...children.map((n) => ({ key: n.key as Page, label: n.label as string }))];
+}
+
+/** Kenar çubuğu için: boş grup çizilmesin diye yalnızca öğesi olanlar döner. Sekmeler menüde yok. */
 export function groupedNav(): { group: Group; items: NavEntry[] }[] {
   return GROUPS.map((group) => ({
     group,
-    items: NAV.filter((n): n is NavEntry => n.group === group),
+    items: NAV.filter((n): n is NavEntry => n.group === group && !("parent" in n)),
   })).filter((g) => g.items.length > 0);
 }

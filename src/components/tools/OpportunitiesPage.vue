@@ -16,6 +16,7 @@ import { useStore } from "../../store";
 import { workState, type Opportunity, type OpportunityReason, type WorkState } from "../../types";
 import AnalysisSection from "../AnalysisSection.vue";
 import ToolShell from "./ToolShell.vue";
+import { useProductMoney } from "../../productMoney";
 import { useRowFocus } from "../../useRowFocus";
 import { useReportSearch } from "../../useReportSearch";
 import SeoTable, { type Chip, type TableCol, type TableRow } from "./SeoTable.vue";
@@ -125,6 +126,9 @@ const REASON: Record<OpportunityReason, { label: string; badge: string; tip: str
   },
 };
 
+/** Kâr sütunu: ürünün analiz dönemindeki tahmini kârı (USD). Tıklama aynı, para farklı olabilir. */
+const money = useProductMoney(computed(() => store.opportunity?.days ?? 90));
+
 const cols: TableCol[] = [
   { key: "name", label: "Ürün", type: "text" },
   { key: "durum", label: "Durum", type: "badge" },
@@ -132,7 +136,9 @@ const cols: TableCol[] = [
   { key: "clk", label: "Tıklama", type: "num" },
   { key: "ctr", label: "CTR", type: "pct" },
   { key: "pos", label: "Konum", type: "num" },
-  { key: "miss", label: "Tahmini ek tıklama", type: "num", emphasis: "up", w: "minmax(112px, 1fr)" },
+  // Başlık kısa: "Kâr" sütunu eklenince tablo 1200px pencerede yatay kaydırmaya düşüyordu.
+  { key: "miss", label: "Ek tıklama", type: "num", emphasis: "up" },
+  { key: "kar", label: "Kâr", type: "num" },
   { key: "sebep", label: "Sebep", type: "badge" },
   // Ölçüm omurgası (Faz Ö): gönderim sonrası ne olduğu. Rozet sütunu Faz B'de hazırdı,
   // ekran yalnızca bu satırı ve `sonuc` rozetini ekliyor.
@@ -171,6 +177,7 @@ const rows = computed<TableRow[]>(() =>
         ctr: `%${pct(o.ctr)}`,
         pos: o.position.toFixed(1),
         miss: Math.round(o.missed_clicks),
+        kar: money.cell(o.sku),
       },
       actions: [{ key: "open" as const }],
     };

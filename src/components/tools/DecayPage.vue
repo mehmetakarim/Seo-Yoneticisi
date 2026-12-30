@@ -10,6 +10,7 @@ import { computed, watch } from "vue";
 import { useStore } from "../../store";
 import ToolShell from "./ToolShell.vue";
 import SeoTable, { type TableCol, type TableRow } from "./SeoTable.vue";
+import { useProductMoney } from "../../productMoney";
 import { useRowFocus } from "../../useRowFocus";
 import { useReportSearch } from "../../useReportSearch";
 
@@ -22,11 +23,15 @@ const lost = computed(() => Math.round(filtered.value.reduce((sum, row) => sum +
 const focusId = useRowFocus("decay", () => veri.value.map((d) => d.sku));
 watch(focusId, (id) => { if (id) search.value = ""; });
 
+/** Kâr sütunu: ürünün analiz dönemindeki tahmini kârı (USD). Tıklama aynı, para farklı olabilir. */
+const money = useProductMoney(computed(() => store.opportunity?.days ?? 90));
+
 const cols: TableCol[] = [
   { key: "name", label: "Ürün", type: "text" },
   { key: "clk", label: "Tıklama · önce → şimdi", type: "change" },
   { key: "pos", label: "Konum · önce → şimdi", type: "change" },
   { key: "loss", label: "Tıklama kaybı", type: "num", emphasis: "down" },
+  { key: "kar", label: "Kâr", type: "num" },
   { key: "act", label: "İşlem", type: "actions", w: "70px" },
 ];
 
@@ -42,7 +47,7 @@ const rows = computed<TableRow[]>(() =>
       clk: { from: n(d.clicks_before), to: n(d.clicks_now), tone: d.clicks_now < d.clicks_before ? "down" : d.clicks_now > d.clicks_before ? "up" : undefined },
       pos: { from: d.position_before.toFixed(1), to: d.position_now.toFixed(1), tone: d.position_now > d.position_before ? "down" : d.position_now < d.position_before ? "up" : undefined },
     },
-    values: { loss: `−${n(d.clicks_lost)}` },
+    values: { loss: `−${n(d.clicks_lost)}`, kar: money.cell(d.sku) },
     actions: [{ key: "open" }],
   })),
 );

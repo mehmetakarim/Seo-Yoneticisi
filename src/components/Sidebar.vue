@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useStore } from "../store";
-import { groupedNav } from "../navigation";
+import { groupedNav, rootOf } from "../navigation";
 import { teamAccessIssue, teamCheckedAt, teamReachable, teamRestoring, teamServiceStatus, teamUser, teamWorkspace } from "../teamConnection";
 import Icon from "./Icon.vue";
 
@@ -14,9 +14,11 @@ const groups = groupedNav();
 
 const store = useStore();
 const openGroup = ref<(typeof groups)[number]["group"] | null>(null);
+/** Sekme sayfalarında (SEO raporları) menüde bağlı oldukları öğe seçili görünür. */
+const current = computed(() => rootOf(store.page));
 
 watch(
-  () => store.page,
+  current,
   (page) => {
     openGroup.value = groups.find(({ items }) => items.some((item) => item.key === page))?.group ?? null;
   },
@@ -82,10 +84,10 @@ const connection = computed(() => {
             v-for="item in g.items"
             :key="item.key"
             class="nav-item"
-            :class="{ active: store.page === item.key }"
+            :class="{ active: current === item.key }"
             variant="tertiary"
-            :kind="store.page === item.key ? 'default' : 'neutral'"
-            :aria-current="store.page === item.key ? 'page' : undefined"
+            :kind="current === item.key ? 'default' : 'neutral'"
+            :aria-current="current === item.key ? 'page' : undefined"
             :data-nav="item.key"
             @bl-click="store.page = item.key"
           >

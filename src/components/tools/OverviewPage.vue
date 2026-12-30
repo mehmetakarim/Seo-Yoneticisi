@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import type { Page } from "../../navigation";
 import { teamGscMode } from "../../teamGsc";
 import { useStore } from "../../store";
+import { useProductMoney } from "../../productMoney";
 import Icon from "../Icon.vue";
 
 const store = useStore();
@@ -57,7 +58,9 @@ const metrics = computed(() => {
   ];
 });
 
-type ReportLink = { page: Page; title: string; icon: string; count: number | null; signal: string; next: string };
+/** Kâr gözü: rapordaki ürünlerden kaçı dönemde satış yaptı ve ne kadar kâr bıraktı. */
+const money = useProductMoney(days);
+type ReportLink = { page: Page; title: string; icon: string; count: number | null; signal: string; next: string; skus?: string[] };
 const reports = computed<ReportLink[]>(() => {
   const data = report.value;
   if (!data) return [];
@@ -65,9 +68,9 @@ const reports = computed<ReportLink[]>(() => {
   const lost = (data.decay ?? []).reduce((sum, row) => sum + row.clicks_lost, 0);
   return [
     { page: "eol", title: "Satışta olmayanlar", icon: "archive", count: data.eol?.length ?? 0, signal: number.format(data.eol_clicks ?? 0) + " tıklama", next: "Trafik alan katalog dışı adresleri incele" },
-    { page: "decay", title: "Düşüşte olanlar", icon: "trendDown", count: data.decay?.length ?? 0, signal: number.format(lost) + " tıklama kaybı", next: "Önceki döneme göre gerileyen ürünleri incele" },
-    { page: "opportunities", title: "Fırsatlar", icon: "search", count: data.opportunities?.length ?? 0, signal: number.format(missed) + " tahmini ek tıklama", next: "Konumuna göre düşük CTR alan ürünleri bul" },
-    { page: "striking", title: "Yükselmeye yakın", icon: "trendUp", count: data.striking?.length ?? 0, signal: "4–20. sıra", next: "İyileştirilebilecek ürün sorgularını seç" },
+    { page: "decay", title: "Düşüşte olanlar", icon: "trendDown", count: data.decay?.length ?? 0, signal: number.format(lost) + " tıklama kaybı", next: "Önceki döneme göre gerileyen ürünleri incele", skus: (data.decay ?? []).map((row) => row.sku) },
+    { page: "opportunities", title: "Fırsatlar", icon: "search", count: data.opportunities?.length ?? 0, signal: number.format(missed) + " tahmini ek tıklama", next: "Konumuna göre düşük CTR alan ürünleri bul", skus: (data.opportunities ?? []).map((row) => row.sku) },
+    { page: "striking", title: "Yükselmeye yakın", icon: "trendUp", count: data.striking?.length ?? 0, signal: "4–20. sıra", next: "İyileştirilebilecek ürün sorgularını seç", skus: (data.striking ?? []).map((row) => row.sku) },
     { page: "cannibal", title: "Yarışan sayfalar", icon: "split", count: data.cannibalization?.length ?? 0, signal: "Ortak sorgular", next: "Aynı sorguda görünen adresleri karşılaştır" },
     { page: "contentgap", title: "İçerik açığı", icon: "fileText", count: data.content_gaps?.length ?? null, signal: "Arama niyeti", next: "Sorguyla daha iyi eşleşecek sayfayı belirle" },
   ];
@@ -149,6 +152,7 @@ function openGscSettings() {
         <section v-if="report" class="overview-card" aria-labelledby="reports-title">
           <header class="overview-card-head">
             <h3 id="reports-title">İncelenecek raporlar</h3>
+            <span v-if="money.ready.value">Ortadaki sütun: rapordaki ürünlerin {{ days }} günlük satışı ve tahmini kârı</span>
           </header>
           <bl-table class="dense report-table">
             <bl-table-body>
@@ -156,6 +160,7 @@ function openGscSettings() {
                 <bl-table-cell><span class="report-line">
             <span class="report-icon"><Icon :name="item.icon" :size="16" aria-hidden="true" /></span>
             <span class="report-label"><strong>{{ item.title }}</strong><small>{{ item.next }}</small></span>
+            <span v-if="money.ready.value" class="report-money">{{ item.skus ? money.lens(item.skus).text : "" }}</span>
             <span class="report-signal"><strong>{{ item.signal }}</strong><small>{{ item.count === null ? "Analiz bekliyor" : number.format(item.count) + " sonuç" }}</small></span>
             </span></bl-table-cell>
               </bl-table-row>
@@ -219,7 +224,9 @@ function openGscSettings() {
 .report-icon { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--bl-border-radius-l); background: var(--accent-tint); color: var(--badge-bekliyor-c); }
 .report-label, .report-signal { display: grid; min-width: 0; gap: 4px; }
 .report-label strong, .report-signal strong { font-size: var(--bl-font-size-s); font-weight: var(--bl-font-weight-semibold); }
-.report-signal { text-align: right; font-variant-numeric: tabular-nums; }
+.report-label { flex: 1 1 0; }
+.report-money { flex: 0 1 auto; min-width: 150px; font-size: var(--bl-font-size-s); font-weight: var(--bl-font-weight-medium); color: var(--green); font-variant-numeric: tabular-nums; }
+.report-signal { flex: 0 0 150px; text-align: right; font-variant-numeric: tabular-nums; }
 .report-line small { font-size: var(--bl-font-size-s); color: var(--c-mid); }
 .report-arrow { color: var(--c-mid); }
 .outcome-content { display: grid; gap: 12px; padding: 12px 16px; }

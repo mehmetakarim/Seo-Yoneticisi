@@ -54,7 +54,7 @@ export function resolveCost(price: number | null | undefined, currency: string, 
   return { cost: price, currency: code };
 }
 
-const skuKey = (sku: string) => sku.trim().toLocaleLowerCase("en");
+export const skuKey = (sku: string) => sku.trim().toLocaleLowerCase("en");
 export function productFacts(products: readonly { sku: string; facts: CatalogPrice }[]): Map<string, ProductFacts> {
   const facts = new Map<string, ProductFacts>();
   for (const product of products) {

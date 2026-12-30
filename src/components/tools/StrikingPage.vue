@@ -13,11 +13,15 @@ import { computed } from "vue";
 import { useStore } from "../../store";
 import ToolShell from "./ToolShell.vue";
 import { useReportSearch } from "../../useReportSearch";
+import { useProductMoney } from "../../productMoney";
 import SeoTable, { type TableCol, type TableRow } from "./SeoTable.vue";
 
 const store = useStore();
 const veri = computed(() => store.opportunity?.striking ?? []);
 const { search, filtered } = useReportSearch(veri, (row) => [row.query, row.name, row.sku]);
+
+/** Kâr sütunu: ürünün analiz dönemindeki tahmini kârı (USD). Tıklama aynı, para farklı olabilir. */
+const money = useProductMoney(computed(() => store.opportunity?.days ?? 90));
 
 const cols: TableCol[] = [
   { key: "name", label: "Sorgu / Ürün", type: "text" },
@@ -25,6 +29,7 @@ const cols: TableCol[] = [
   { key: "clk", label: "Tıklama", type: "num" },
   { key: "pos", label: "Konum", type: "num" },
   { key: "miss", label: "Tahmini ek tıklama", type: "num", emphasis: "up", w: "minmax(112px, 1fr)" },
+  { key: "kar", label: "Kâr", type: "num" },
   { key: "act", label: "İşlem", type: "actions", w: "70px" },
 ];
 
@@ -34,7 +39,7 @@ const rows = computed<TableRow[]>(() =>
     id: q.sku + q.query,
     name: q.query,
     sub: q.name,
-    values: { imp: n(q.impressions), clk: n(q.clicks), pos: q.position.toFixed(1), miss: n(q.missed_clicks) },
+    values: { imp: n(q.impressions), clk: n(q.clicks), pos: q.position.toFixed(1), miss: n(q.missed_clicks), kar: money.cell(q.sku) },
     actions: [{ key: "open" }],
   })),
 );
