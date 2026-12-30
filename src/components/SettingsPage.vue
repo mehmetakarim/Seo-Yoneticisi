@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
+import { loadReminderSettings, normalizeSettings, saveReminderSettings } from "../reminder";
+import { applyBackground } from "../background";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import TeamBackupModal from "./TeamBackupModal.vue";
 import SeoBackupPreview from "./SeoBackupPreview.vue";
@@ -157,6 +159,17 @@ async function checkSharedIdeasoft() {
     sharedIdeasoftBusy.value = false;
   }
 }
+
+// --- Günlük görev hatırlatıcısı (Aşama 5) ---
+// Bu cihaza kaydedilir ve değiştiği anda geçerli olur; aşağıdaki "Değişiklikleri kaydet"
+// akışına girmez (hatırlatma kişisel bir tercih, ekiple paylaşılmaz).
+const gunluk = reactive(loadReminderSettings());
+watch(gunluk, () => {
+  const settings = normalizeSettings(gunluk);
+  saveReminderSettings(settings);
+  void applyBackground(settings);
+}, { deep: true });
+const tamSayi = (value: unknown, fallback: number) => Number.isFinite(Number(value)) && value !== "" ? Number(value) : fallback;
 
 // --- Odak seansı (Faz S) ---
 const seansDk = ref(25);
@@ -1053,6 +1066,34 @@ async function restoreBackup() {
                       </details>
                     </section>
 
+                    <section class="workflow-row" aria-labelledby="workflow-daily-title">
+                      <div>
+                        <h4 id="workflow-daily-title">Günlük görev hatırlatıcısı</h4>
+                        <p class="zhint">O gün hiç iş tamamlamadıysan, belirlediğin saatten sonra uygulama açıkken tam ekran hatırlatma çıkar. Bu cihaza kaydedilir, hemen geçerli olur.</p>
+                      </div>
+                      <bl-switch id="daily-reminder" class="workflow-switch" :checked="gunluk.enabled" aria-labelledby="workflow-daily-title"
+                        @bl-switch-toggle="gunluk.enabled = $event.detail">{{ gunluk.enabled ? "Açık" : "Kapalı" }}</bl-switch>
+                      <div v-if="gunluk.enabled" class="workflow-reminder-fields">
+                        <div>
+                          <label class="lbl" for="daily-time">İlk hatırlatma saati</label>
+                          <input id="daily-time" v-model="gunluk.time" class="daily-time" type="time" required />
+                        </div>
+                        <div>
+                          <label class="lbl" for="daily-snooze">Erteleme (dk.)</label>
+                          <bl-input :value="gunluk.snoozeMinutes" id="daily-snooze" type="number" min="5" max="480" @bl-change="gunluk.snoozeMinutes = tamSayi($event.detail, 60)" />
+                        </div>
+                        <div>
+                          <label class="lbl" for="daily-max">Günde en çok</label>
+                          <bl-input :value="gunluk.maxPerDay" id="daily-max" type="number" min="1" max="10" @bl-change="gunluk.maxPerDay = tamSayi($event.detail, 3)" />
+                        </div>
+                        <bl-checkbox class="daily-weekdays" :checked="gunluk.weekdaysOnly" @bl-checkbox-change="gunluk.weekdaysOnly = $event.detail">Yalnızca hafta içi</bl-checkbox>
+                        <div class="daily-background">
+                          <bl-checkbox :checked="gunluk.background" @bl-checkbox-change="gunluk.background = $event.detail">Pencere kapalıyken de hatırlat</bl-checkbox>
+                          <p class="zhint">Açıkken pencereyi kapatmak uygulamayı kapatmaz, sistem tepsisine gizler; uygulama bilgisayar açılınca kendiliğinden başlar ve hatırlatma Windows bildirimi olarak gelir. Tamamen kapatmak için tepsi simgesine sağ tıklayıp Çıkış'ı seç.</p>
+                        </div>
+                      </div>
+                    </section>
+
                     <section class="workflow-row" aria-labelledby="workflow-reminder-title">
                       <div>
                         <h4 id="workflow-reminder-title">Müşteri hatırlatması</h4>
@@ -1370,6 +1411,11 @@ async function restoreBackup() {
 .workflow-reminder-fields { display: flex; align-items: end; flex-wrap: wrap; gap: 8px 16px; }
 .workflow-reminder-fields > div { width: 134px; }
 .workflow-reminder-fields .zhint { padding-bottom: 8px; }
+.daily-time { width: 100%; height: 48px; padding: 0 12px; border: 1px solid var(--c-border); border-radius: var(--bl-border-radius-m); background: var(--c-input); color: var(--c-text); font: inherit; }
+.daily-time:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.workflow-reminder-fields > .daily-background { width: 100%; }
+.daily-background .zhint { padding: 4px 0 0 28px; }
+.daily-weekdays { align-self: center; padding-bottom: 12px; }
 .workflow-switch { display: inline-flex; align-items: center; gap: 8px; justify-self: end; cursor: pointer; }
 .workflow-switch > span { min-width: 34px; font-size: var(--bl-font-size-s); color: var(--c-mid); }
 .workflow-save-bar {

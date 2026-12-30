@@ -4,6 +4,8 @@ mod chat_pip;
 mod chat_video;
 mod chat_video_loopback;
 mod commands;
+#[cfg(desktop)]
+mod tray;
 
 use commands::AppState;
 use seo_core::db;
@@ -12,13 +14,29 @@ use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Uygulama tepsideyken yeniden başlatılırsa ikinci bir kopya açılmaz, mevcut pencere öne gelir.
+    // Geliştirme derlemesinde kapalı: kurulu sürümle aynı kimliği paylaştığı için onu öne getirip
+    // kendisi kapanırdı.
+    #[cfg(all(desktop, not(debug_assertions)))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| tray::show_main(app)));
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec![tray::AUTOSTART_ARG]),
+        ));
+    builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .on_window_event(|_window, _event| {
+            // Pencere tepsiye gizlendiyse kapanış işleri (mini oynatıcıyı kapatmak) yapılmaz.
             #[cfg(desktop)]
-            chat_pip::on_window_event(_window, _event);
+            if !tray::hide_on_close(_window, _event) {
+                chat_pip::on_window_event(_window, _event);
+            }
         })
         .setup(|app| {
             #[cfg(windows)]
@@ -28,6 +46,7 @@ pub fn run() {
             #[cfg(desktop)]
             {
                 app.manage(chat_pip::PipController::default());
+                tray::setup(app.handle())?;
                 app.handle()
                     .plugin(tauri_plugin_updater::Builder::new().build())
                     .expect("updater eklentisi yüklenemedi");
@@ -49,6 +68,8 @@ pub fn run() {
             // Pencere çerçevesini kayıtlı temayla açılışta hizala — ilk karede doğru renk.
             let kayitli = db::get_setting(&conn, "theme").ok().flatten();
             commands::apply_window_theme(app.handle(), kayitli.as_deref());
+            #[cfg(desktop)]
+            tray::restore(app.handle(), db::get_setting(&conn, "background_mode").ok().flatten().as_deref());
 
             app.manage(AppState {
                 conn: Mutex::new(conn),
@@ -69,6 +90,8 @@ pub fn run() {
             chat_pip::team_chat_pip_progress,
             #[cfg(desktop)]
             chat_pip::team_chat_pip_close,
+            #[cfg(desktop)]
+            tray::set_background_mode,
             chat_video_loopback::team_chat_video_embed,
             commands::sync_feed,
             commands::get_last_sync,

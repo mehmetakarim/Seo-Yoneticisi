@@ -40,6 +40,7 @@ import AssistantPage from "./components/tools/AssistantPage.vue";
 import FocusBar from "./components/FocusBar.vue";
 import SeoTabs from "./components/tools/SeoTabs.vue";
 import FocusSummaryModal from "./components/FocusSummaryModal.vue";
+import DailyReminder from "./components/DailyReminder.vue";
 import UpdateModal from "./components/UpdateModal.vue";
 import SetupWizard from "./components/SetupWizard.vue";
 import StartupCheck from "./components/StartupCheck.vue";
@@ -564,6 +565,7 @@ onUnmounted(() => {
       <SetupWizard />
       <StartupCheck />
       <FocusSummaryModal />
+      <DailyReminder />
 
       <div class="workspace" :class="{ 'workspace-pinned': teamPanelOpen && teamPanelPinned }">
         <div class="workspace-content">

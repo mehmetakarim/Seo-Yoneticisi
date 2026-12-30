@@ -58,6 +58,7 @@ import { KIND_BY_PAGE, PAGE_BY_KIND } from "./catalog";
 import { acceptTodayConflict, flushTeamToday, loadTeamTodayInputs, queueTodayDecision, refreshTodayDecisions,
   loadTeamDoneToday, teamTodayMode, teamTodayScope, teamTodaySync, todayLocalDay, type TeamTodayInputs } from "./teamToday";
 import type { TeamDone } from "./topics";
+import { markOwnDone } from "./reminder";
 import type { ItemRef } from "./types";
 
 type Theme = "light" | "dark";
@@ -2654,6 +2655,8 @@ export const useStore = defineStore("app", {
       const shared = todayInputs;
       if (shared?.focus_scope !== source) throw new Error("İş kuyruğunu yenileyip yeniden deneyin.");
       await queueTodayDecision(source, shared, kind, reference, action, until, recordStoreChange);
+      // Günlük hatırlatıcı, eşitleme beklerken de bugün iş yapıldığını bilsin.
+      if (action === "done") markOwnDone();
       if (source !== todaySource()) return;
       await this.loadToday(true);
       this.syncTodayDecisions(source);

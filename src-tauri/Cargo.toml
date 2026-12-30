@@ -45,7 +45,7 @@ tauri-build = { version = "2", features = [] }
 # İş mantığı `seo-core`'da; oraya ait bir şey buraya sızmamalı.
 [dependencies]
 seo-core = { path = "core" }
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-opener = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-clipboard-manager = "2"
@@ -81,6 +81,10 @@ windows = { version = "0.61.3", features = ["Win32_Foundation", "Win32_Security_
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+# Aşama 5: uygulama penceresi kapalıyken günlük hatırlatma (tepsi, bildirim, açılışta başlatma).
+tauri-plugin-notification = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-single-instance = "2"
 
 # ── Derleme hızı (2026-07-26 ölçümleri) ─────────────────────────────────────
 # Proje harici USB diskte: 19 MB/s (dahili SSD 518 MB/s). Tek dosya değişince
