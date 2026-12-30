@@ -23,6 +23,8 @@ import { useStore } from "../../store";
 import { teamTodayMode, teamTodayScope, teamTodaySync, todayLocalDay } from "../../teamToday";
 import type { QueueItem } from "../../types";
 import { BUCKET_LABEL as LABEL } from "../../buckets";
+import { TOPICS, type Topic } from "../../topics";
+import FocusScreen from "./FocusScreen.vue";
 import Icon from "../Icon.vue";
 import ModalShell from "../ModalShell.vue";
 
@@ -49,15 +51,16 @@ const bitti = computed(() => q.value?.done_count ?? 0);
  * konusuna göre gruplanır, her konunun kendi rengi ve simgesi vardır ve üstteki konu düğmeleri
  * listeyi süzer. Sıra işin doğasını izler: önce bekleyen insan (satış, müşteri), sonra veri, sonra SEO.
  */
-type Topic = "sales" | "customer" | "product" | "data" | "content" | "seo";
-const TOPICS: { key: Topic; label: string; icon: string; hint: string; buckets: QueueItem["bucket"][] }[] = [
-  { key: "sales", label: "Terk edilen sepet", icon: "cart", hint: "Almaya niyetlenmiş müşteriler — arayın, satış soğumadan", buckets: ["abandoned"] },
-  { key: "customer", label: "Müşteri", icon: "users", hint: "Dönüş bekleyen kişiler ve teklifler", buckets: ["contact"] },
-  { key: "product", label: "Ürün", icon: "box", hint: "Satış verisine göre ilgilenilecek ürünler — satanın sayfasını tamamlayın, satmayanın nedenini bulun", buckets: ["sold_page", "no_sales"] },
-  { key: "data", label: "Alış fiyatı", icon: "tag", hint: "Satılmış ama kârı ölçülemeyen ürünler — IdeaSoft ürün kartına alış fiyatını girin", buckets: ["cost"] },
-  { key: "content", label: "İçerik fikri", icon: "fileEdit", hint: "Aranıyor ama karşılayan sayfamız yok — ilgili ürünleri kâr getiren aramalara kategori, marka sayfası ya da blog yazısı açın", buckets: ["content"] },
-  { key: "seo", label: "SEO", icon: "search", hint: "Kaybedilen satışı durduran sayfa işleri — satın alınamayan sayfaya giden trafik ve canlıdaki yanlış içerik", buckets: ["urgent", "leverage", "leak", "upkeep", "review"] },
-];
+/** Seans süresi başlatırken seçilir; son seçim cihazda saklanır. */
+const SURELER = [15, 25, 45];
+const sure = ref(SURELER.includes(Number(localStorage.getItem("focus-minutes"))) ? Number(localStorage.getItem("focus-minutes")) : 25);
+function sureSec(minutes: number) {
+  sure.value = minutes;
+  localStorage.setItem("focus-minutes", String(minutes));
+}
+/** Seans açıkken liste yerine odak ekranı gösterilir; "Listeye dön" listeyi geri getirir. */
+const odakta = computed(() => !!store.session?.session_id && !store.sessionList);
+
 const topicOf = (it: QueueItem) => TOPICS.find((topic) => topic.buckets.includes(it.bucket))?.key ?? "seo";
 const activeTopic = ref<Topic | "">("");
 const groups = computed(() => TOPICS.map((topic) => {
@@ -157,7 +160,8 @@ const referenceLabel = (kind: string, reference: string) =>
 </script>
 
 <template>
-  <div class="page om-scroll">
+  <FocusScreen v-if="odakta" />
+  <div v-else class="page om-scroll">
     <div v-if="sync && (sync.pending || sync.conflicts.length)" class="queue-status" role="status">
       <Icon :name="sync.conflicts.length ? 'alert' : 'refresh'" :size="15" />
       <span v-if="sync.pending">{{ sync.pending }} iş kararı eşitleme bekliyor.</span>
@@ -241,9 +245,13 @@ const referenceLabel = (kind: string, reference: string) =>
           <!-- Seans çubuğu kabukta yaşıyor; buradaki düğme yalnızca başlatıyor. -->
           <!-- ⚠️ Kilitlenecek iş yoksa düğme PASİF: basıldığında "Seans bitti · 0 iş"
                modali çıkıyordu ve bu bir hata gibi okunuyordu (saha hatası). -->
+          <div v-if="items.length && !store.session?.session_id" class="sureler" role="group" aria-label="Seans süresi">
+            <button v-for="dk in SURELER" :key="dk" type="button" class="sure-sec" :class="{ secili: sure === dk }" :aria-pressed="sure === dk" @click="sureSec(dk)">{{ dk }} dk</button>
+          </div>
+          <bl-button v-else-if="store.session?.session_id" icon="clock" @bl-click="store.sessionList = false">Seansa dön</bl-button>
           <bl-button v-if="items.length && !store.session?.session_id" icon="clock" :disabled="!store.sessionCanStart || !canSet || store.sessionBusy" v-tip="store.sessionCanStart
               ? 'İşleri sırayla tek tek önünüze getirir ve her birine harcadığınız süreyi ölçer. Listedeki süre tahminleri bu ölçümlerle gerçek değerine yaklaşır.'
-              : 'Bugünün işleri bitmiş — kilitlenecek iş kalmadı'" @bl-click="store.startSession()">Odak seansı başlat</bl-button>
+              : 'Bugünün işleri bitmiş — kilitlenecek iş kalmadı'" @bl-click="store.startSession(sure)">Odak seansı başlat</bl-button>
           <bl-button variant="secondary" kind="neutral" icon="info" @bl-click="skorAcik = true">Skor nasıl hesaplanıyor?</bl-button>
         </div>
       </div>
@@ -431,12 +439,12 @@ const referenceLabel = (kind: string, reference: string) =>
 .page > * { max-width: 1120px; margin-inline: auto; }
 
 /* ── Konular ─────────────────────────────────────────────────────────────── */
-.k-sales { --konu: var(--badge-uygun-c); --konu-bg: var(--badge-uygun-bg); }
-.k-customer { --konu: var(--badge-bekliyor-c); --konu-bg: var(--badge-bekliyor-bg); }
-.k-data { --konu: var(--badge-hatali-c); --konu-bg: var(--badge-hatali-bg); }
-.k-product { --konu: color-mix(in srgb, #0c8f86 82%, var(--c-text)); --konu-bg: color-mix(in srgb, #0c8f86 11%, var(--c-card)); }
-.k-content { --konu: color-mix(in srgb, #c2570c 82%, var(--c-text)); --konu-bg: color-mix(in srgb, #c2570c 11%, var(--c-card)); }
-.k-seo { --konu: color-mix(in srgb, #6b4fd8 80%, var(--c-text)); --konu-bg: color-mix(in srgb, #6b4fd8 11%, var(--c-card)); }
+.sureler { display: inline-flex; border: 1px solid var(--c-border); border-radius: var(--bl-border-radius-m); overflow: hidden; }
+.sure-sec { padding: 0 10px; height: 36px; border: 0; border-right: 1px solid var(--c-border); background: var(--c-card); color: var(--c-mid); font: inherit; font-size: var(--bl-font-size-s); cursor: pointer; }
+.sure-sec:last-child { border-right: 0; }
+.sure-sec:hover { background: var(--c-panel); }
+.sure-sec.secili { background: var(--accent-tint); color: var(--c-text); font-weight: var(--bl-font-weight-semibold); }
+.sure-sec:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .salt-okur { display: flex; align-items: center; gap: 8px; margin: 0 auto 12px; padding: 8px 12px; border-radius: var(--bl-border-radius-m); background: var(--c-panel); color: var(--c-mid); font-size: var(--bl-font-size-s); }
 .konular { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .konu {
@@ -491,6 +499,7 @@ const referenceLabel = (kind: string, reference: string) =>
 .strip {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 16px;
   padding: 16px 20px;
   margin-bottom: 16px;
@@ -499,7 +508,7 @@ const referenceLabel = (kind: string, reference: string) =>
   background: var(--c-list);
 }
 .s-main {
-  flex: 1;
+  flex: 1 1 360px;
   min-width: 0;
 }
 .metrics {
@@ -560,8 +569,9 @@ const referenceLabel = (kind: string, reference: string) =>
 }
 .s-btns {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  flex: none;
+  margin-left: auto;
 }
 
 /* ---- kuyruk: tek yüzey, kart çerçevesi yok ---- */

@@ -6,11 +6,11 @@
  * canonical Satışta olmayanlar'da. Seans bir ekrana bağlı olsaydı kullanıcı işi yapmak için
  * oraya geçtiği anda sayacı ve "Bitti" düğmesini kaybederdi.
  *
- * # 🚫 Oyunlaştırma yok
+ * Görevler'de seansın kendi ekranı var (`FocusScreen`); orada bu çubuk gizlenir. Başka bir
+ * ekrana geçildiğinde ya da listeye dönüldüğünde çubuk görünür ve "Seansa dön" ile odak
+ * ekranına geri götürür.
  *
- * Yol haritasının açık yasağı: XP yok · lig yok · seri cezası yok · konfeti yok ·
- * "Harikasın! 🔥" yok. Sayaç sakin, özet bir bilanço. Ertesi sabah yine açılacak bir ekranda
- * coşku yorar.
+ * Ton kurumsal: puan, rozet, kutlama yok. Sayaç sakin, özet bir bilanço.
  */
 import { computed, onMounted, onUnmounted } from "vue";
 import { useStore } from "../store";
@@ -31,6 +31,12 @@ onUnmounted(() => {
 });
 
 const s = computed(() => store.session);
+/** Odak ekranı görünürken çubuk aynı bilgiyi ikinci kez göstermez. */
+const gizli = computed(() => store.page === "today" && !store.sessionList);
+function seansaDon() {
+  store.sessionList = false;
+  store.page = "today";
+}
 const it = computed(() => s.value?.locked ?? null);
 const canSet = computed(() => !teamTodayMode() || !!teamTodayScope() && teamTodaySync.value.scope === teamTodayScope() && teamTodaySync.value.canEdit);
 
@@ -68,7 +74,7 @@ async function ertele() {
 </script>
 
 <template>
-  <div v-if="s?.session_id" class="bar" :class="{ bitti: sureDoldu }">
+  <div v-if="s?.session_id && !gizli" class="bar" :class="{ bitti: sureDoldu }">
     <!-- Sayaç: sakin, tek renk, uyarı kırmızısı yok. -->
     <div class="sayac" :title="`Planlanan ${s.planned_minutes} dakika`">
       <Icon :name="sureDoldu ? 'check' : 'clock'" :size="14" />
@@ -88,8 +94,8 @@ async function ertele() {
         <bl-button variant="secondary" kind="neutral" size="small" icon="check" :disabled="!canSet || store.sessionBusy" @bl-click="store.resolveSessionItem('done')">Bitti</bl-button>
         <!-- ⚠️ "Atla" YALNIZCA bu seans için: iş kuyrukta kalır, kalıcı karar yazılmaz.
              Kalıcı kararlar (Gizle / Bugünlük ertele) Bugün ekranında ve burada erteleme. -->
-        <bl-button variant="secondary" kind="neutral" :disabled="store.sessionBusy" v-tip="'Bu seansta atla — iş kuyrukta kalır'" @bl-click="store.resolveSessionItem('skipped')">Atla</bl-button>
-        <bl-button variant="secondary" kind="neutral" :disabled="!canSet || store.sessionBusy" v-tip="'Yarın tekrar göster'" @bl-click="ertele()">Ertele</bl-button>
+        <bl-button variant="secondary" kind="neutral" size="small" :disabled="store.sessionBusy" v-tip="'Bu seansta atla — iş kuyrukta kalır'" @bl-click="store.resolveSessionItem('skipped')">Atla</bl-button>
+        <bl-button variant="secondary" kind="neutral" size="small" :disabled="!canSet || store.sessionBusy" v-tip="'Yarın tekrar göster'" @bl-click="ertele()">Ertele</bl-button>
       </div>
     </template>
     <span v-else class="baslik bos">Kuyrukta kilitlenecek iş kalmadı.</span>
@@ -100,7 +106,8 @@ async function ertele() {
       <span v-if="store.sessionBreakOffered" class="mola">
         {{ s.break_minutes }} dakika mola?
       </span>
-      <bl-button variant="secondary" kind="neutral" :disabled="store.sessionBusy" @bl-click="store.endSession('stopped')">Seansı bitir</bl-button>
+      <bl-button variant="secondary" kind="neutral" size="small" icon="clock" @bl-click="seansaDon()">Seansa dön</bl-button>
+      <bl-button variant="secondary" kind="neutral" size="small" :disabled="store.sessionBusy" @bl-click="store.endSession('stopped')">Seansı bitir</bl-button>
     </div>
   </div>
 </template>

@@ -11,6 +11,7 @@ import { listTeamStorePages } from "./teamStorePages";
 import { listSalesAbandoned, listSalesOrders, savedSales, type SalesAbandoned } from "./teamSales";
 import { missingCosts, productFacts, productTasks, profitTable, type MissingCost, type ProductTask } from "./dashboard";
 import { contentIdeas, type ContentIdea } from "./contentIdeas";
+import { doneByActor, type TeamDone } from "./topics";
 import type { Contact, ItemRef, OpportunityReport, StorePageDetail } from "./types";
 
 type Kind = ItemRef["kind"];
@@ -305,6 +306,28 @@ export async function queueTodayDecision(
     await cache(scope, { action: "queue", id: operationId, contact: projected, payload });
     await decisionOverlay(scope);
   });
+}
+
+/**
+ * Ekipte bugün tamamlanan işler, kişi bazında. Bağlantı yoksa ya da okunamazsa null döner;
+ * çağıran eldeki sayımı korur. Adlar sohbet üye listesinden gelir, okunamazsa "Ekip üyesi" yazılır.
+ */
+export async function loadTeamDoneToday(scope: string): Promise<TeamDone[] | null> {
+  const { client, workspace, user } = context(scope);
+  if (!client) return null;
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const [rows, members] = await Promise.all([
+    client.from("team_today_decisions").select("actor,action,occurred_at").eq("workspace_id", workspace)
+      .eq("action", "done").gte("occurred_at", start.toISOString()).limit(1000).retry(false),
+    client.rpc("team_chat_members", { target_workspace: workspace }).retry(false),
+  ]);
+  if (scope !== teamTodayScope() || rows.error) return null;
+  const names = new Map<string, string>();
+  for (const row of Array.isArray(members.data) ? members.data : []) {
+    if (typeof row?.user_id === "string" && typeof row.display_name === "string") names.set(row.user_id, row.display_name);
+  }
+  return doneByActor(rows.data, names, user, start.getTime());
 }
 
 export function refreshTodayDecisions(scope: string, fromServer = false) {

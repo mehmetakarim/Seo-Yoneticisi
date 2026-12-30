@@ -408,3 +408,11 @@ bl-badge.tone-tamamlandi { --bl-badge-bg-color: var(--badge-tamamlandi-bg); --bl
 bl-input, bl-textarea, bl-select { display: block; width: 100%; min-width: 0; box-sizing: border-box; }
 /* Esnek satırlarda alan daralır, düğme kendi genişliğini korur. */
 bl-button { flex: none; }
+
+/* Görev konularının renkleri: Görevler listesi, odak ekranı ve seans özeti ortak kullanır. */
+.k-sales { --konu: var(--badge-uygun-c); --konu-bg: var(--badge-uygun-bg); }
+.k-customer { --konu: var(--badge-bekliyor-c); --konu-bg: var(--badge-bekliyor-bg); }
+.k-data { --konu: var(--badge-hatali-c); --konu-bg: var(--badge-hatali-bg); }
+.k-product { --konu: color-mix(in srgb, #0c8f86 82%, var(--c-text)); --konu-bg: color-mix(in srgb, #0c8f86 11%, var(--c-card)); }
+.k-content { --konu: color-mix(in srgb, #c2570c 82%, var(--c-text)); --konu-bg: color-mix(in srgb, #c2570c 11%, var(--c-card)); }
+.k-seo { --konu: color-mix(in srgb, #6b4fd8 80%, var(--c-text)); --konu-bg: color-mix(in srgb, #6b4fd8 11%, var(--c-card)); }

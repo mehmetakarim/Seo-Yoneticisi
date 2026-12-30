@@ -56,7 +56,8 @@ import type {
 import type { Page, SettingsTarget } from "./navigation";
 import { KIND_BY_PAGE, PAGE_BY_KIND } from "./catalog";
 import { acceptTodayConflict, flushTeamToday, loadTeamTodayInputs, queueTodayDecision, refreshTodayDecisions,
-  teamTodayMode, teamTodayScope, teamTodaySync, todayLocalDay, type TeamTodayInputs } from "./teamToday";
+  loadTeamDoneToday, teamTodayMode, teamTodayScope, teamTodaySync, todayLocalDay, type TeamTodayInputs } from "./teamToday";
+import type { TeamDone } from "./topics";
 import type { ItemRef } from "./types";
 
 type Theme = "light" | "dark";
@@ -205,6 +206,12 @@ interface State {
   sessionSummary: FocusSummary | null;
   /** Kuyrukta kilitlenebilecek iş var mı — "Odak seansı başlat" düğmesi buna bakıyor. */
   sessionCanStart: boolean;
+  /** Seans açıkken Görevler'de odak ekranı yerine liste mi gösteriliyor. */
+  sessionList: boolean;
+  /** Bu seansta art arda "yapıldı" denen iş sayısı; atlanınca sıfırlanır. Yalnızca gösterim. */
+  sessionStreak: number;
+  /** Ekipte bugün tamamlanan işler, kişi bazında (yalnızca ekip çalışma alanında). */
+  teamDoneToday: TeamDone[];
   sessionBusy: boolean;
   /** EOL karar deposu (Faz D): slug → karar. ⚠️ Halef ÖNERİLERİ hâlâ bellekte
    *  (`successors`); burada yalnızca ONAYLANMIŞ kararlar var ve bunlar kalıcı. */
@@ -371,6 +378,9 @@ export const useStore = defineStore("app", {
     sessionBreakOffered: false,
     sessionSummary: null,
     sessionCanStart: false,
+    sessionList: false,
+    sessionStreak: 0,
+    teamDoneToday: [],
     sessionBusy: false,
     eolDecisions: {},
     redirectPicking: "",
@@ -1720,7 +1730,7 @@ export const useStore = defineStore("app", {
      */
     // --- Odak seansı (Faz S) ---------------------------------------------------------
     //
-    // 🚫 Oyunlaştırma yok: XP, lig, seri cezası, konfeti yok. Sakin bir çalışma ritmi.
+    // Ton kurumsal: puan, rozet, kutlama yok. Gösterilen ilerleme, süre ve ekip görünürlüğü.
 
     /** Seans durumunu okur (açılışta ve her eylemden sonra). */
     async loadSession() {
@@ -1741,14 +1751,14 @@ export const useStore = defineStore("app", {
     },
 
     /** Seansı başlatır ve ilk işi kilitler. */
-    async startSession() {
+    async startSession(minutes?: number) {
       const source = todaySource();
       if (source === "" || this.sessionBusy || (source && !teamTodaySync.value.canEdit)) return;
       this.sessionBusy = true;
       try {
         if (source && !this.today) await this.loadToday();
         if (source !== todaySource()) return;
-        const d = await api.startFocusSession(source, source ? this.today?.items ?? [] : undefined);
+        const d = await api.startFocusSession(source, source ? this.today?.items ?? [] : undefined, minutes);
         if (source !== todaySource()) return;
         // ⚠️ Kilitlenecek iş yoksa arka uç seans AÇMIYOR. Eskiden açıp hemen kapatıyordu ve
         // kullanıcı "Seans bitti · 0 iş" modaliyle karşılaşıyordu — başarısızlık gibi
@@ -1762,6 +1772,9 @@ export const useStore = defineStore("app", {
         this.sessionSummary = null;
         this.sessionBreakOffered = false;
         this.sessionCanStart = true;
+        this.sessionList = false;
+        this.sessionStreak = 0;
+        void this.loadTeamDoneToday();
         this.tickSession();
       } catch (e) {
         this.toast(String(e), "error");
@@ -1806,6 +1819,7 @@ export const useStore = defineStore("app", {
           await this.recordTodayDecision(it.kind as ItemRef["kind"], it.reference, until ? "snooze" : "dismiss", until);
         }
         if (source !== todaySource()) return;
+        this.sessionStreak = outcome === "done" ? this.sessionStreak + 1 : 0;
         const session = await api.resolveFocusItem(outcome, source, source ? this.today?.items ?? [] : undefined, id, it.item_id);
         if (source !== todaySource()) return;
         this.session = session;
@@ -1841,9 +1855,18 @@ export const useStore = defineStore("app", {
       const summary = await api.endFocusSession(reason, source, id);
       if (source !== todaySource()) return;
       this.sessionSummary = summary;
+      void this.loadTeamDoneToday();
       this.session = null;
       this.sessionElapsed = 0;
       this.sessionBreakOffered = false;
+    },
+
+    /** Ekibin bugün tamamladığı işleri okur; bağlantı yoksa eldeki sayım kalır. */
+    async loadTeamDoneToday() {
+      const source = todaySource();
+      if (!source) { this.teamDoneToday = []; return; }
+      const rows = await loadTeamDoneToday(source).catch(() => null);
+      if (rows && source === todaySource()) this.teamDoneToday = rows;
     },
 
     // --- EOL karar deposu + 301 CSV (Faz D) -------------------------------------------

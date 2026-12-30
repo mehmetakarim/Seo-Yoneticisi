@@ -260,8 +260,8 @@ export const api = {
   restoreQueueItems: () => invoke<void>("restore_queue_items"),
 
   // --- Odak seansı (Faz S) ---
-  startFocusSession: (queueScope?: string, queueItems?: QueueItem[]) =>
-    invoke<FocusState>("start_focus_session", { queueScope, queueItems }),
+  startFocusSession: (queueScope?: string, queueItems?: QueueItem[], plannedMinutes?: number) =>
+    invoke<FocusState>("start_focus_session", { queueScope, queueItems, plannedMinutes }),
   /** `outcome`: "done" | "skipped" | "dismissed" */
   resolveFocusItem: (outcome: string, queueScope?: string, queueItems?: QueueItem[], expectedSessionId?: number, expectedItemId?: number) =>
     invoke<FocusState>("resolve_focus_item", { outcome, queueScope, queueItems, expectedSessionId, expectedItemId }),

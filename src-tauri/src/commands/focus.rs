@@ -256,19 +256,22 @@ pub fn start_focus_session(
     state: State<'_, AppState>,
     queue_scope: Option<String>,
     queue_items: Option<Vec<queue::QueueItem>>,
+    planned_minutes: Option<i64>,
 ) -> Result<FocusState, String> {
     let conn = state.conn.lock().unwrap();
     let scope = session_scope(queue_scope.as_deref())?;
     let items = session_queue(&conn, scope, queue_items)?;
-    start_session(&conn, scope, &items)
+    start_session(&conn, scope, &items, planned_minutes)
 }
 
-fn start_session(conn: &Connection, scope: &str, items: &[queue::QueueItem]) -> Result<FocusState, String> {
+/// `planned`: kullanıcının başlatırken seçtiği süre (5–120 dk); yoksa ayardaki süre kullanılır.
+fn start_session(conn: &Connection, scope: &str, items: &[queue::QueueItem], planned: Option<i64>) -> Result<FocusState, String> {
     let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
     if open_session(&tx, scope).is_some() || next_item(&tx, 0, items).is_none() {
         return Ok(durum(&tx, scope, items));
     }
-    let work = setting_i64(&tx, "focus_work_minutes", DEFAULT_WORK);
+    let work = planned.map(|minutes| minutes.clamp(5, 120))
+        .unwrap_or_else(|| setting_i64(&tx, "focus_work_minutes", DEFAULT_WORK));
     let brk = setting_i64(&tx, "focus_break_minutes", DEFAULT_BREAK);
     tx.execute(
         "INSERT INTO focus_sessions (scope, started_at, planned_minutes, break_minutes)
@@ -636,11 +639,13 @@ mod tests {
         ).unwrap();
 
         let standalone = session_queue(&conn, "", None).unwrap();
-        assert_eq!(start_session(&conn, "", &standalone).unwrap().locked.unwrap().reference, "LOCAL");
+        assert_eq!(start_session(&conn, "", &standalone, None).unwrap().locked.unwrap().reference, "LOCAL");
         let empty = session_queue(&conn, "team-a:user-1", None).unwrap();
-        assert!(start_session(&conn, "team-a:user-1", &empty).unwrap().session_id.is_none());
+        assert!(start_session(&conn, "team-a:user-1", &empty, None).unwrap().session_id.is_none());
         let items = vec![shared_item("DONE", true), shared_item("A", false), shared_item("B", false)];
-        let first = start_session(&conn, "team-a:user-1", &items).unwrap();
+        // Başlatırken seçilen süre ayarın önüne geçer ve 5–120 dakikaya sıkıştırılır.
+        let first = start_session(&conn, "team-a:user-1", &items, Some(900)).unwrap();
+        assert_eq!(first.planned_minutes, 120);
         let id = first.session_id.unwrap();
         let lock = first.locked.unwrap();
         assert_eq!(lock.reference, "A");
