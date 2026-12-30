@@ -8,9 +8,12 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, State, Window, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, State, Window, WindowEvent};
 
 const MAIN_LABEL: &str = "main";
+/// Pencere tepsiye gizlendi / tepsiden geri açıldı. Ön yüz açılış animasyonu için dinler.
+const HIDDEN_EVENT: &str = "main-hidden";
+const SHOWN_EVENT: &str = "main-shown";
 /// Bilgisayar açılışında kendiliğinden başlatıldığında verilen bağımsız değişken.
 pub const AUTOSTART_ARG: &str = "--autostart";
 
@@ -43,11 +46,17 @@ pub fn restore(app: &AppHandle, saved: Option<&str>) {
 }
 
 /// Ana pencereyi gösterir ve öne getirir (tepsi tıklaması, ikinci kez başlatma).
+///
+/// Pencere gizliyken açıldıysa ön yüze haber verilir: açılış animasyonu yeniden oynar.
 pub fn show_main(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(MAIN_LABEL) {
+        let was_hidden = !window.is_visible().unwrap_or(true);
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
+        if was_hidden {
+            let _ = window.emit(SHOWN_EVENT, ());
+        }
     }
 }
 
@@ -102,5 +111,6 @@ pub fn hide_on_close(window: &Window, event: &WindowEvent) -> bool {
     }
     api.prevent_close();
     let _ = window.hide();
+    let _ = window.emit(HIDDEN_EVENT, ());
     true
 }

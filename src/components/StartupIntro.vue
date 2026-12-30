@@ -7,9 +7,12 @@
  * henüz yüklenmediği için önce son açılışta saklanan ölçüm çizilir; ekran yüklenince taze
  * ölçümle değiştirilir ve bir sonraki açılış için saklanır. Saklı ölçüm yoksa (ilk açılış,
  * pencere boyutu değişmiş) ekranın yüklenmesi beklenir, sonra çizilir.
+ *
+ * Pencere tepsiye gizlenip geri açıldığında da oynar: gizlenirken ekran örtülür ki pencere
+ * geri geldiğinde arayüz bir an görünüp kaybolmasın, açılınca o anki ekran ölçülüp çizilir.
  */
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
-import { introDue, introEnabled, introPreview, markIntroPlayed } from "../intro";
+import { introEnabled, introPreview } from "../intro";
 import { loadIntroLayout, measureIntroLayout, saveIntroLayout, screenBusy, type IntroLayout, type IntroShape } from "../introLayout";
 import { windowVisible } from "../background";
 
@@ -22,6 +25,8 @@ const props = defineProps<{
 
 /** İzometrik duruşun en kısa süresi, ekranın dolmasını bekleme üst sınırı ve geçişler (ms). */
 const HOLD_MIN = 1900;
+/** Tepsiden geri açılışta ekran zaten hazırdır; izometrik duruş kısa tutulur. */
+const HOLD_REOPEN = 1100;
 const WAIT_MAX = 6000;
 const FLATTEN = 650;
 const FADE = 260;
@@ -29,9 +34,8 @@ const POLL = 250;
 
 type Phase = "wait" | "draw" | "iso" | "flat" | "out";
 const calmMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-// Geliştirme derlemesinde her açılışta oynar; yoksa üzerinde çalışırken günde bir kez görülürdü.
-const due = import.meta.env.DEV ? introEnabled(localStorage) : introDue(localStorage, new Date());
-const shown = ref(!calmMotion && due);
+const wanted = () => !calmMotion && introEnabled(localStorage);
+const shown = ref(wanted());
 const phase = ref<Phase>("wait");
 /** Taze ölçüm sonradan yerine konduğunda çizgiler yeniden çizilmez, hazır görünür. */
 const instant = ref(false);
@@ -79,7 +83,6 @@ function settle(fresh: IntroLayout | null) {
       instant.value = true;
       layout.value = fresh;
     }
-    markIntroPlayed(localStorage, new Date());
     phase.value = "flat";
     later(hide, FLATTEN);
   };
@@ -111,25 +114,61 @@ function play() {
   awaitScreen(performance.now());
 }
 
-/** Ayarlar'daki önizleme: o an açık olan ekran ölçülür ve aynı animasyon oynar. */
-function preview() {
-  if (calmMotion) return;
+/** O an açık olan ekranı ölçüp çizer: Ayarlar'daki önizleme ve tepsiden geri açılış. */
+function replay(hold: number) {
   clear();
-  const fresh = measure();
-  if (!fresh) return;
+  const fresh = props.match ? measure() : null;
+  if (!fresh) { if (shown.value) hide(); return; }
+  saveIntroLayout(localStorage, fresh);
   shown.value = true;
   draw(fresh);
-  later(() => { phase.value = "flat"; later(hide, FLATTEN); }, HOLD_MIN);
+  later(() => { phase.value = "flat"; later(hide, FLATTEN); }, hold);
+}
+function preview() {
+  if (!calmMotion) replay(HOLD_MIN);
 }
 
+/** Pencere gizlendi: geri açıldığında arayüz çıplak görünmesin diye ekranı şimdiden ört. */
+let covered = false;
+function cover() {
+  if (!wanted()) return;
+  clear();
+  layout.value = null;
+  instant.value = false;
+  phase.value = "wait";
+  shown.value = true;
+  covered = true;
+}
+/** Pencere geri açıldı (ya da örtülüyken odak geldi): animasyonu oynat. */
+function reopen() {
+  if (!covered && !wanted()) return;
+  covered = false;
+  if (!wanted()) { shown.value = false; return; }
+  replay(HOLD_REOPEN);
+}
+// "Geri açıldı" haberi gelmezse örtü ekranda kalmasın: pencere odak alınca da açılır.
+const onFocus = () => { if (covered) reopen(); };
+
+const unlisten: (() => void)[] = [];
 onMounted(async () => {
+  window.addEventListener("focus", onFocus);
+  try {
+    const { listen } = await import("@tauri-apps/api/event");
+    unlisten.push(await listen("main-hidden", cover), await listen("main-shown", reopen));
+  } catch {
+    // Masaüstü kabuğu yoksa (tarayıcı) pencere gizlenmez; dinleyecek bir şey yok.
+  }
   if (!shown.value) return;
-  // Bilgisayar açılışında tepside gizli başlarken kimse izlemiyor: oynatma, hakkı da harcama.
-  if (!await windowVisible()) { shown.value = false; return; }
+  // Bilgisayar açılışında tepside gizli başlar: örtülü bekle, pencere açılınca oyna.
+  if (!await windowVisible()) { cover(); return; }
   play();
 });
 watch(introPreview, preview);
-onUnmounted(clear);
+onUnmounted(() => {
+  clear();
+  window.removeEventListener("focus", onFocus);
+  unlisten.forEach((stop) => stop());
+});
 
 /** Tıklayınca geç. */
 function skip() {

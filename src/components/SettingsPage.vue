@@ -1106,7 +1106,7 @@ async function restoreBackup() {
                     <section class="workflow-row" aria-labelledby="workflow-intro-title">
                       <div>
                         <h4 id="workflow-intro-title">Açılış animasyonu</h4>
-                        <p class="zhint">Günün ilk açılışında arayüz çizgilerle çizilerek açılır; yaklaşık üç saniye sürer, tıklayınca geçilir. Bu cihaza kaydedilir.</p>
+                        <p class="zhint">Uygulama her açıldığında ve tepsiden geri getirildiğinde arayüz çizgilerle çizilerek açılır; birkaç saniye sürer, tıklayınca geçilir. Bu cihaza kaydedilir.</p>
                         <bl-button variant="tertiary" size="small" @bl-click="introPreview++">Önizle</bl-button>
                       </div>
                       <bl-switch id="startup-intro" class="workflow-switch" :checked="acilis" aria-labelledby="workflow-intro-title"
