@@ -13,6 +13,10 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.27.0
+
+- **Açılış animasyonu.** Günün ilk açılışında menü ve açılan ekran çizgilerle çizilir, ekran dolunca yerine oturur; yaklaşık üç saniye sürer, tıklayınca geçilir. Ayarlar → İş akışı bölümündeki "Açılış animasyonu" satırından kapatabilir ya da önizleyebilirsiniz.
+
 ## v0.26.1
 
 - **Tek SEO ekranı.** SEO araçları tek bir "SEO" ekranında sekmeler olarak toplandı; menü sadeleşti. Fırsatlar, Yükselmeye yakın ve Düşüşte olanlar tablolarında her ürünün dönem kârı da görünür.
