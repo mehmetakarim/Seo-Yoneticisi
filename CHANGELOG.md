@@ -13,6 +13,11 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.28.1
+
+- **Açılış animasyonu her açılışta.** Animasyon artık günde bir kez değil, uygulama her açıldığında oynar.
+- **Tepsiden geri açılışta da oynar.** Pencereyi kapatıp tepsi simgesinden geri açtığınızda o an açık olan ekran çizilerek gelir; bu sürüm daha kısadır. İstemezseniz Ayarlar → İş akışı bölümündeki "Açılış animasyonu" anahtarını kapatın.
+
 ## v0.28.0
 
 - **Görevler kişiye dağıtılıyor.** Görevler ekranı artık herkese aynı listeyi değil, o günkü payınızı gösterir: rolünüze uyan ve başka kimseye verilmemiş işlerden günlük sayınız kadar. Aynı iş aynı gün iki kişiye düşmez.
