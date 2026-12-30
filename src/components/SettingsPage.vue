@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import { loadReminderSettings, normalizeSettings, saveReminderSettings } from "../reminder";
+import { introEnabled, introPreview, setIntroEnabled } from "../intro";
 import { applyBackground } from "../background";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import TeamBackupModal from "./TeamBackupModal.vue";
@@ -169,6 +170,14 @@ watch(gunluk, () => {
   saveReminderSettings(settings);
   void applyBackground(settings);
 }, { deep: true });
+// --- Açılış animasyonu ---
+// Günlük hatırlatıcı gibi bu cihaza kaydedilir ve hemen geçerli olur.
+const acilis = ref(introEnabled(localStorage));
+function acilisAyarla(enabled: boolean) {
+  acilis.value = enabled;
+  setIntroEnabled(localStorage, enabled);
+}
+
 const tamSayi = (value: unknown, fallback: number) => Number.isFinite(Number(value)) && value !== "" ? Number(value) : fallback;
 
 // --- Odak seansı (Faz S) ---
@@ -1092,6 +1101,16 @@ async function restoreBackup() {
                           <p class="zhint">Açıkken pencereyi kapatmak uygulamayı kapatmaz, sistem tepsisine gizler; uygulama bilgisayar açılınca kendiliğinden başlar ve hatırlatma Windows bildirimi olarak gelir. Tamamen kapatmak için tepsi simgesine sağ tıklayıp Çıkış'ı seç.</p>
                         </div>
                       </div>
+                    </section>
+
+                    <section class="workflow-row" aria-labelledby="workflow-intro-title">
+                      <div>
+                        <h4 id="workflow-intro-title">Açılış animasyonu</h4>
+                        <p class="zhint">Günün ilk açılışında arayüz çizgilerle çizilerek açılır; yaklaşık üç saniye sürer, tıklayınca geçilir. Bu cihaza kaydedilir.</p>
+                        <bl-button variant="tertiary" size="small" @bl-click="introPreview++">Önizle</bl-button>
+                      </div>
+                      <bl-switch id="startup-intro" class="workflow-switch" :checked="acilis" aria-labelledby="workflow-intro-title"
+                        @bl-switch-toggle="acilisAyarla($event.detail)">{{ acilis ? "Açık" : "Kapalı" }}</bl-switch>
                     </section>
 
                     <section class="workflow-row" aria-labelledby="workflow-reminder-title">

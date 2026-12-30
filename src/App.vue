@@ -16,6 +16,7 @@ import { flushTeamToday, teamTodayMode, teamTodayScope, teamTodaySync } from "./
 import { KIND_BY_PAGE } from "./catalog";
 import { NAV, subOf, titleOf, TOOL_PAGES, type Page } from "./navigation";
 import Sidebar from "./components/Sidebar.vue";
+import StartupIntro from "./components/StartupIntro.vue";
 import ProductsPage from "./components/ProductsPage.vue";
 import ContactsPage from "./components/contacts/ContactsPage.vue";
 // Faz İ2: kategori · marka · içerik ekranlarının ÜÇÜ de bu bileşen. Kayıt üç satır,
@@ -528,6 +529,7 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <StartupIntro :ready="startupReady" :match="workspaceOpen" />
   <TeamSignIn v-if="!workspaceOpen" :checking="!startupReady" />
   <div v-else class="app">
     <Sidebar :activity="screenLoading || (syncing ? 'Eşitleniyor…' : '')" />
