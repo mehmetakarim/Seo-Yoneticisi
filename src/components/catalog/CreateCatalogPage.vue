@@ -6,10 +6,10 @@ import { flushTeamStorePages, recordTeamStorePage, storePageWriteTarget, teamSto
 import type { NewStorePage, StorePageDetail } from "../../types";
 import ModalShell from "../ModalShell.vue";
 
-const props = defineProps<{ kind: string; title: string }>();
+const props = defineProps<{ kind: string; title: string; initialName?: string; query?: string }>();
 const emit = defineEmits<{ close: []; created: [page: StorePageDetail] }>();
 const draft = reactive<NewStorePage>({
-  name: "", slug: "", pageTitle: "", metaDescription: "", excerpt: "", content: "", publish: false,
+  name: props.initialName ?? "", slug: "", pageTitle: "", metaDescription: "", excerpt: "", content: "", publish: false,
 });
 const busy = ref(false);
 const error = ref("");
@@ -77,6 +77,7 @@ async function submit() {
     <div @keydown.stop @keydown.esc.stop="!busy && emit('close')">
       <ModalShell open scroll icon="plus" :title="title" :label="title" :width="560" :closable="!busy" @close="emit('close')">
         <form id="catalog-create-form" class="catalog-form" @submit.prevent="submit">
+          <p v-if="query" class="idea-note">Bu kayıt “{{ query }}” araması için öneriliyor. Adı dilediğiniz gibi değiştirebilirsiniz.</p>
           <fieldset :disabled="busy">
             <label>
               {{ kind === "blog" ? "Yazı başlığı" : kind === "category" ? "Kategori adı" : "Marka adı" }}
@@ -121,6 +122,15 @@ async function submit() {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.idea-note {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--accent-tint);
+  color: var(--c-text);
+  font-size: var(--bl-font-size-s);
+  line-height: 1.5;
 }
 .create-error {
   color: var(--red);

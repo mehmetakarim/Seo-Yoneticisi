@@ -52,7 +52,8 @@ pub const PER_BUCKET: usize = 3;
 /// ⚠️ Alış fiyatı kovasıyla 16 → 18: aynı kural, dokuz kova.
 /// ⚠️ 30 Ara 2026: dört SEO kovası kuyruktan çıkarıldı (`Bucket::retired`), iki satış kovası
 /// eklendi. Etkin yedi kova × 3 = 21; toplam, etkin kovaların hepsi dolabilsin diye 21.
-pub const TOTAL: usize = 21;
+/// ⚠️ İçerik kovası "içerik fikri" olarak geri geldi (Aşama 3): sekiz kova × 3 = 24.
+pub const TOTAL: usize = 24;
 
 /// Bir olayın sonucunun kontrol edilebilmesi için gereken gün.
 ///
@@ -83,7 +84,9 @@ pub enum Bucket {
     Upkeep,
     /// Sonraki adım tarihi gelmiş müşteri (Faz C) — kuyruğun tek insan işi.
     Contact,
-    /// Sıralanıyoruz ama sayfanın tipi sorgunun niyetini karşılamıyor (Faz İ).
+    /// İçerik fikri: aranıyor ama karşılayan sayfamız yok — açılacak kategori, marka ya da blog
+    /// yazısı. Önceliği aramanın ilgili olduğu ürünlerin kârı belirler (Aşama 3). Faz İ'deki eski
+    /// anlamı (mevcut sayfanın metnini iyileştir) günlük kuyruktan çıkarıldı.
     Content,
     /// Sitede sepeti ya da ödeme adımını yarıda bırakmış müşteri — aranacak sıcak satış.
     Abandoned,
@@ -100,7 +103,7 @@ impl Bucket {
     /// ekibin günlük satış işi değil. Analizleri SEO ekranlarında durmaya devam eder; yalnızca
     /// günlük kuyruğa aday üretmezler. Kaçak trafik ve Acil kalır: ikisi doğrudan kaybedilen satış.
     pub fn retired(&self) -> bool {
-        matches!(self, Bucket::Leverage | Bucket::Upkeep | Bucket::Content | Bucket::Review)
+        matches!(self, Bucket::Leverage | Bucket::Upkeep | Bucket::Review)
     }
 
     pub fn label(&self) -> &'static str {
@@ -111,7 +114,7 @@ impl Bucket {
             Bucket::Review => "Sonuç kontrolü",
             Bucket::Upkeep => "Bakım",
             Bucket::Contact => "Müşteri",
-            Bucket::Content => "İçerik",
+            Bucket::Content => "İçerik fikri",
             Bucket::Abandoned => "Terk edilen sepet",
             Bucket::Cost => "Alış fiyatı",
             Bucket::SoldPage => "Satan ürün",
@@ -139,12 +142,8 @@ impl Bucket {
             Bucket::Review => 1.0,
             // Müşteride de ağırlık değil taban kullanılıyor (bkz. CONTACT_BASE).
             Bucket::Contact => 1.0,
-            // ⚠️ `Leak` ile AYNI (0,6) ve sebebi aynı sınıftan: kaçırılan tıklama gerçek
-            // ama uygulamanın çözümü kısmi. Kategori/marka/blog sayfasının metnini üretip
-            // gönderebiliyoruz — bu `Leak`'ten iyi, orada 301'i hiç yapamıyoruz. Ama sorgu
-            // "sayfa yok" kovasındaysa yazılacak sayfa uygulamanın dışında; ortalaması
-            // Leak ile aynı yere düşüyor. Eylem tamamen içeri alınırsa yükseltilmeli.
-            Bucket::Content => 0.6,
+            // İçerik fikrinde de taban kullanılıyor (bkz. CONTENT_BASE).
+            Bucket::Content => 1.0,
             // Terk edilende de ağırlık değil taban kullanılıyor (bkz. ABANDONED_BASE).
             Bucket::Abandoned => 1.0,
             // Alış fiyatında da taban kullanılıyor (bkz. COST_BASE).
@@ -162,7 +161,7 @@ impl Bucket {
             Bucket::Urgent => "tıklaması düşük olsa da canlıda yanlış içerik duruyor",
             Bucket::Review => "kayıp değil, zamanı gelmiş bir kontrol",
             Bucket::Contact => "bekleyen insan bozulabilir bir iştir — sayfa bir gün beklemekle kaybetmez",
-            Bucket::Content => "kaçırılan tıklama gerçek; metni uygulama üretip gönderebiliyor ama yeni sayfa açmak dışarıda",
+            Bucket::Content => "aranıyor ama karşılayan sayfa yok; ilgili ürünler kâr getiriyorsa sayfa satışa döner",
             Bucket::Abandoned => "müşteri almaya niyetlenmiş; arama gecikirse satış soğur",
             Bucket::Cost => "satış gerçekleşmiş ama kârı ölçülemiyor; hedef eksik görünür",
             Bucket::SoldPage => "ürün zaten satıyor; sayfası tamamlanırsa aynı trafik daha çok satar",
@@ -225,6 +224,13 @@ pub const SOLD_PAGE_BASE: f64 = 25.0;
 pub const NO_SALES_BASE: f64 = 15.0;
 pub const NO_SALES_CLICKS_PER_POINT: f64 = 10.0;
 pub const NO_SALES_CLICK_CAP: f64 = 20.0;
+
+/// İçerik fikrinin tabanı — acele gerektirmeyen yatırım işi: satış ve ürün işlerinin altında.
+pub const CONTENT_BASE: f64 = 15.0;
+/// Aramanın ilgili olduğu ürünlerin dönem kârı skora katkı yapar: her bu kadar USD bir puan.
+pub const CONTENT_USD_PER_POINT: f64 = 100.0;
+/// Kârın ekleyebileceği en fazla puan.
+pub const CONTENT_PROFIT_CAP: f64 = 20.0;
 
 /// Kuyruk maddesinin kimliği. Ürün maddeleri sku, EOL maddeleri slug, müşteri maddeleri
 /// kişi kimliği taşır.
@@ -370,6 +376,8 @@ pub fn score(c: &Candidate) -> f64 {
         // ⚠️ `clicks`: Satan üründe **satış geliri (TL)**, satmayanda gerçekten **tıklama**.
         Bucket::SoldPage => SOLD_PAGE_BASE + (c.clicks / COST_TL_PER_POINT).clamp(0.0, COST_AMOUNT_CAP),
         Bucket::NoSales => NO_SALES_BASE + (c.clicks / NO_SALES_CLICKS_PER_POINT).clamp(0.0, NO_SALES_CLICK_CAP),
+        // ⚠️ İçerik fikrinde `clicks` alanı ilgili ürünlerin **kârını (USD)** taşıyor.
+        Bucket::Content => CONTENT_BASE + (c.clicks / CONTENT_USD_PER_POINT).clamp(0.0, CONTENT_PROFIT_CAP),
         b => c.clicks * b.weight(),
     }
 }

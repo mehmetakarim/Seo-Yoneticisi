@@ -250,6 +250,8 @@ interface State {
   storePage: StorePageDetail | null;
   /** İçerik açığından gelindiğinde açılacak sayfa — ekran kurulunca tüketiliyor. */
   storePagePending: { kind: string; id: number } | null;
+  /** Görevler'deki içerik fikrinden gelen "yeni kayıt" isteği; katalog ekranı tüketip pencereyi açar. */
+  storePageCreate: { kind: string; name: string; query: string } | null;
 
   /** Ölçüm omurgası (Faz Ö) — sonuç özeti ve satır rozetleri. */
   outcomeSummary: OutcomeSummary | null;
@@ -378,6 +380,7 @@ export const useStore = defineStore("app", {
     storePageFilter: "hepsi",
     storePage: null,
     storePagePending: null,
+    storePageCreate: null,
 
     outcomeSummary: null,
     outcomeBadges: {},
@@ -1985,6 +1988,13 @@ export const useStore = defineStore("app", {
         return;
       }
       const kind = KIND_BY_PAGE[page as Page];
+      if (kind && id.startsWith("new:")) {
+        // İçerik fikri: kimlik "new:<arama>\n<önerilen ad>" — kayıt henüz yok, oluşturma penceresi açılır.
+        const [query, name = ""] = id.slice(4).split("\n");
+        this.storePageCreate = { kind, name, query };
+        this.page = page as Page;
+        return;
+      }
       if (kind) {
         await this.openStorePage(kind, Number(id));
         return;

@@ -9,7 +9,8 @@ import { storeKinds } from "./ideasoftInventory";
 import { listTeamProductSeo } from "./teamProductSeo";
 import { listTeamStorePages } from "./teamStorePages";
 import { listSalesAbandoned, listSalesOrders, savedSales, type SalesAbandoned } from "./teamSales";
-import { missingCosts, productFacts, productTasks, type MissingCost, type ProductTask } from "./dashboard";
+import { missingCosts, productFacts, productTasks, profitTable, type MissingCost, type ProductTask } from "./dashboard";
+import { contentIdeas, type ContentIdea } from "./contentIdeas";
 import type { Contact, ItemRef, OpportunityReport, StorePageDetail } from "./types";
 
 type Kind = ItemRef["kind"];
@@ -38,6 +39,7 @@ export type TeamTodayInputs = {
   abandoned: AbandonedForQueue[];
   costs: MissingCost[];
   product_tasks: ProductTask[];
+  content_ideas: ContentIdea[];
 };
 /** Rust `SharedTodayAbandoned` ile birebir. */
 type AbandonedForQueue = {
@@ -72,8 +74,23 @@ function trafficRows(source: SalesWorkSource) {
   const names = new Map(source.products.map((product) => [product.sku, product.name]));
   return traffic.map((row) => ({ ...row, name: names.get(row.sku) ?? row.sku }));
 }
-type SalesWork = { abandoned: AbandonedForQueue[]; costs: MissingCost[]; product_tasks: ProductTask[] };
-type SalesWorkSource = { catalog: Awaited<ReturnType<typeof readCachedTeamCatalog>>; products: TeamProduct[]; report: OpportunityReport | null };
+type SalesWork = { abandoned: AbandonedForQueue[]; costs: MissingCost[]; product_tasks: ProductTask[]; content_ideas: ContentIdea[] };
+type SalesWorkSource = {
+  catalog: Awaited<ReturnType<typeof readCachedTeamCatalog>>; products: TeamProduct[]; report: OpportunityReport | null;
+  pages: readonly Pick<StorePageDetail, "kind" | "name">[];
+};
+/** Açılacak sayfa fikirleri: rapordaki içerik açıkları, ilgili ürünlerin dönem kârıyla sıralanır. */
+function ideasFor(orders: Awaited<ReturnType<typeof listSalesOrders>>, source: SalesWorkSource): ContentIdea[] {
+  const report = source.report;
+  const catalog = source.catalog?.products ?? [];
+  if (!report?.content_gaps?.length && !report?.navigational?.length) return [];
+  const days = report.days || 90;
+  return contentIdeas({
+    gaps: report.content_gaps ?? [], navigational: report.navigational ?? [], days, pages: source.pages,
+    products: catalog.map(({ sku, name, facts }) => ({ sku, name, brand: facts.brand, category: facts.main_category || facts.category })),
+    money: profitTable(orders, productFacts(catalog), catalog, [], false, days).rows,
+  });
+}
 // Siparişler birkaç yüz satır olduğu için ağdan en çok on dakikada bir yeniden okunur.
 const SALES_WORK_REFRESH = 10 * 60_000;
 let lastSalesWork: { scope: string; orders: Awaited<ReturnType<typeof listSalesOrders>>; at: number } | undefined;
@@ -82,6 +99,7 @@ async function loadSalesWork(scope: string, cachedOnly: boolean, source: SalesWo
     abandoned: abandonedForQueue(abandoned),
     costs: missingCosts(orders, productFacts(source.catalog?.products ?? [])),
     product_tasks: productTasks(orders, source.products, trafficRows(source)),
+    content_ideas: ideasFor(orders, source),
   });
   try {
     if (cachedOnly) {
@@ -94,7 +112,7 @@ async function loadSalesWork(scope: string, cachedOnly: boolean, source: SalesWo
     return build(orders, abandoned);
   } catch {
     // Sipariş tabloları kurulmamış ya da bağlantı yok: kuyruk satış işleri olmadan kurulur.
-    return { abandoned: [], costs: [], product_tasks: [] };
+    return { abandoned: [], costs: [], product_tasks: [], content_ideas: [] };
   }
 }
 type DecisionRequest = {
@@ -230,7 +248,7 @@ export async function loadTeamTodayInputs(scope: string, cachedOnly = false): Pr
       pushed_at: typeof draft?.ideasoft_pushed_at === "string" ? draft.ideasoft_pushed_at : null,
     };
   });
-  const sales = await loadSalesWork(scope, cachedOnly, { catalog, products, report });
+  const sales = await loadSalesWork(scope, cachedOnly, { catalog, products, report, pages: pages.flat() });
   current(scope);
   return {
     focus_scope: scope,

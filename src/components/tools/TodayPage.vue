@@ -49,13 +49,14 @@ const bitti = computed(() => q.value?.done_count ?? 0);
  * konusuna göre gruplanır, her konunun kendi rengi ve simgesi vardır ve üstteki konu düğmeleri
  * listeyi süzer. Sıra işin doğasını izler: önce bekleyen insan (satış, müşteri), sonra veri, sonra SEO.
  */
-type Topic = "sales" | "customer" | "product" | "data" | "seo";
+type Topic = "sales" | "customer" | "product" | "data" | "content" | "seo";
 const TOPICS: { key: Topic; label: string; icon: string; hint: string; buckets: QueueItem["bucket"][] }[] = [
   { key: "sales", label: "Terk edilen sepet", icon: "cart", hint: "Almaya niyetlenmiş müşteriler — arayın, satış soğumadan", buckets: ["abandoned"] },
   { key: "customer", label: "Müşteri", icon: "users", hint: "Dönüş bekleyen kişiler ve teklifler", buckets: ["contact"] },
   { key: "product", label: "Ürün", icon: "box", hint: "Satış verisine göre ilgilenilecek ürünler — satanın sayfasını tamamlayın, satmayanın nedenini bulun", buckets: ["sold_page", "no_sales"] },
   { key: "data", label: "Alış fiyatı", icon: "tag", hint: "Satılmış ama kârı ölçülemeyen ürünler — IdeaSoft ürün kartına alış fiyatını girin", buckets: ["cost"] },
-  { key: "seo", label: "SEO", icon: "search", hint: "Kaybedilen satışı durduran sayfa işleri — satın alınamayan sayfaya giden trafik ve canlıdaki yanlış içerik", buckets: ["urgent", "leverage", "leak", "upkeep", "content", "review"] },
+  { key: "content", label: "İçerik fikri", icon: "fileEdit", hint: "Aranıyor ama karşılayan sayfamız yok — ilgili ürünleri kâr getiren aramalara kategori, marka sayfası ya da blog yazısı açın", buckets: ["content"] },
+  { key: "seo", label: "SEO", icon: "search", hint: "Kaybedilen satışı durduran sayfa işleri — satın alınamayan sayfaya giden trafik ve canlıdaki yanlış içerik", buckets: ["urgent", "leverage", "leak", "upkeep", "review"] },
 ];
 const topicOf = (it: QueueItem) => TOPICS.find((topic) => topic.buckets.includes(it.bucket))?.key ?? "seo";
 const activeTopic = ref<Topic | "">("");
@@ -114,6 +115,8 @@ function skorMetni(it: QueueItem): string {
     return `25 (satan ürün tabanı) + satış geliri ÷ 10.000 TL (en çok 15) = ${Math.round(it.score)}`;
   if (it.bucket === "no_sales")
     return `15 (satmayan ürün tabanı) + tıklama ÷ 10 (en çok 20) = ${Math.round(it.score)}`;
+  if (it.bucket === "content")
+    return `15 (içerik fikri tabanı) + ilgili ürünlerin kârı ÷ 100 USD (en çok 20) = ${Math.round(it.score)}`;
   if (it.bucket === "contact")
     return `40 (müşteri tabanı) + ${Math.round(it.clicks)} gün gecikme = ${Math.round(it.score)}`;
   const w = it.bucket === "leverage" ? "1,0" : it.bucket === "upkeep" ? "0,8" : "0,6";
@@ -127,6 +130,7 @@ const AGIRLIKLAR = [
   { kova: "Trafik var, satış yok", agirlik: "15 + tıklama ÷ 10", gerekce: "ziyaretçi geliyor ama almıyor; sorun fiyatta, stokta ya da sayfada" },
   { kova: "Terk edilen sepet", agirlik: "40 + tutar ÷ 2.000 TL", gerekce: "müşteri almaya niyetlenmiş; arama gecikirse satış soğur" },
   { kova: "Alış fiyatı", agirlik: "20 + gelir ÷ 10.000 TL", gerekce: "satış gerçekleşmiş ama kârı ölçülemiyor; hedef eksik görünür" },
+  { kova: "İçerik fikri", agirlik: "15 + kâr ÷ 100 USD", gerekce: "aranıyor ama karşılayan sayfa yok; ilgili ürünler kâr getiriyorsa sayfa satışa döner" },
   { kova: "Müşteri", agirlik: "40 + gecikme günü", gerekce: "bekleyen insan bozulabilir bir iştir — sayfa bir gün beklemekle kaybetmez" },
 ];
 
@@ -431,6 +435,7 @@ const referenceLabel = (kind: string, reference: string) =>
 .k-customer { --konu: var(--badge-bekliyor-c); --konu-bg: var(--badge-bekliyor-bg); }
 .k-data { --konu: var(--badge-hatali-c); --konu-bg: var(--badge-hatali-bg); }
 .k-product { --konu: color-mix(in srgb, #0c8f86 82%, var(--c-text)); --konu-bg: color-mix(in srgb, #0c8f86 11%, var(--c-card)); }
+.k-content { --konu: color-mix(in srgb, #c2570c 82%, var(--c-text)); --konu-bg: color-mix(in srgb, #c2570c 11%, var(--c-card)); }
 .k-seo { --konu: color-mix(in srgb, #6b4fd8 80%, var(--c-text)); --konu-bg: color-mix(in srgb, #6b4fd8 11%, var(--c-card)); }
 .salt-okur { display: flex; align-items: center; gap: 8px; margin: 0 auto 12px; padding: 8px 12px; border-radius: var(--bl-border-radius-m); background: var(--c-panel); color: var(--c-mid); font-size: var(--bl-font-size-s); }
 .konular { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }

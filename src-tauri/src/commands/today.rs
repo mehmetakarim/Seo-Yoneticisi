@@ -63,6 +63,62 @@ pub struct SharedTodayInputs {
     /// Satış verisinden çıkan ürün işleri (satan ama sayfası eksik; trafik var, satış yok).
     #[serde(default)]
     product_tasks: Vec<SharedTodayProductTask>,
+    /// Açılacak sayfa fikirleri (kategori, marka, blog yazısı); eski istemci göndermez.
+    #[serde(default)]
+    content_ideas: Vec<SharedTodayContentIdea>,
+}
+
+/// İçerik fikri. Hangi aramanın fikir olduğunu ve ilgili ürünlerin kârını istemci hesaplar
+/// (`src/contentIdeas.ts`); burası metni biçimler. Kimlik aramanın kendisidir (`ItemRef::Query`).
+#[derive(serde::Deserialize)]
+struct SharedTodayContentIdea {
+    query: String,
+    /// "category", "brand" ya da "blog".
+    kind: String,
+    /// Oluşturma penceresine yazılacak önerilen ad.
+    title: String,
+    impressions: f64,
+    position: f64,
+    /// Şu an sıralanan sayfa türü ("product", "home"…); bilinmiyorsa boş.
+    ranking: String,
+    products: usize,
+    sellers: usize,
+    /// İlgili ürünlerin dönem kârı (USD) ve KDV'siz geliri (TL).
+    profit: f64,
+    revenue: f64,
+    days: i64,
+}
+
+fn content_idea_title(row: &SharedTodayContentIdea) -> String {
+    let action = match row.kind.as_str() {
+        "category" => "Kategori açın",
+        "brand" => "Marka sayfası açın",
+        _ => "Blog yazısı yazın",
+    };
+    format!("{action}: {}", row.title)
+}
+
+fn content_idea_reason(row: &SharedTodayContentIdea) -> String {
+    let mut parts = vec![format!(
+        "“{}” araması {} gösterim aldı, konum {:.1}",
+        row.query, row.impressions.round() as i64, row.position
+    )];
+    match row.ranking.as_str() {
+        "product" => parts.push("karşısına tek bir ürün sayfası çıkıyor".into()),
+        "home" => parts.push("karşısına anasayfa çıkıyor".into()),
+        _ => {}
+    }
+    parts.push(if row.sellers == 0 {
+        format!("ilgili {} ürün var, son {} günde satış yok", row.products, row.days)
+    } else if row.profit > 0.0 {
+        format!(
+            "ilgili {} ürün son {} günde ${} kâr getirdi",
+            row.products, row.days, row.profit.round() as i64
+        )
+    } else {
+        format!("ilgili {} ürün son {} günde {} sattı", row.products, row.days, tl(row.revenue))
+    });
+    parts.join(" · ")
 }
 
 /// Satışla ilişkilendirilmiş ürün işi. Hangi ürünün aday olduğunu istemci hesaplar (sipariş +
@@ -442,7 +498,6 @@ struct CandidateData<'a> {
     products: &'a [ProductState],
     events: &'a [(ItemRef, String)],
     decided_pages: HashSet<String>,
-    active_slugs: HashSet<String>,
     contacts: Vec<(String, DueContact)>,
     /// Bugün işaretlenen terk edilen kayıtlar; "yapıldı" madde gün boyu listede kalsın diye.
     done_carts: HashSet<String>,
@@ -469,18 +524,10 @@ fn candidates(
     report: &OpportunityReport,
     in_flight: &HashSet<ItemRef>,
 ) -> Vec<Candidate> {
-    let active_slugs = conn
-        .prepare("SELECT lower(slug) FROM store_pages WHERE status = 1")
-        .and_then(|mut st| {
-            st.query_map([], |row| row.get::<_, String>(0))
-                .map(|rows| rows.filter_map(Result::ok).collect())
-        })
-        .unwrap_or_default();
     build_candidates(conn, report, in_flight, CandidateData {
         products: &product_states(conn),
         events: &store_events(conn),
         decided_pages: decided_pages(conn),
-        active_slugs,
         contacts: local_contact_work(conn, &report.analyzed_at),
         done_carts: HashSet::new(),
         shared: None,
@@ -780,35 +827,30 @@ fn build_candidates(
         });
     }
 
-    // ===== İçerik açığı (Faz İ) =====
-    // ⚠️ Yalnızca **eylemi olan** maddeler kuyruğa giriyor: sıralanan sayfanın envanterde
-    // karşılığı olmalı ki panel açılabilsin. "Sayfa yok" kovasındaki maddeler bu yüzden
-    // kuyruğa GİRMİYOR — uygulama yeni sayfa açamıyor ve eylemsiz madde, kullanıcıyı
-    // "Yapıldı" demekten başka bir şey yapamayacağı bir işe yönlendirir (`Leak`'te bu
-    // bedel yaşandı, ağırlığı o yüzden 0,6).
-    for g in &report.content_gaps {
-        let slug = seo_core::page_kind::last_segment(&g.page).unwrap_or_default();
-        if slug.is_empty() || !input.active_slugs.contains(&slug) {
-            continue;
-        }
+    // ===== İçerik fikri (Aşama 3) =====
+    // Açılacak sayfa: kategori, marka ya da blog yazısı. "Aç" ilgili ekranda oluşturma
+    // penceresini önerilen adla açar (`focus_id` "new:" ile başlar; bkz. `store.openQueueItem`).
+    // ⚠️ Faz İ'nin eski maddeleri (mevcut sayfanın metnini iyileştir) artık üretilmiyor: o iş
+    // günlük kuyruktan çıkarıldı, analizi SEO → İçerik açığı sekmesinde duruyor.
+    for row in input.shared.map(|shared| shared.content_ideas.as_slice()).unwrap_or_default() {
+        let page = match row.kind.as_str() {
+            "category" => "categories",
+            "brand" => "brands",
+            "blog" => "blogs",
+            _ => continue,
+        };
         out.push(Candidate {
-            reference: ItemRef::Query(g.query.clone()),
+            reference: ItemRef::Query(row.query.clone()),
             bucket: Bucket::Content,
-            title: g.query.clone(),
-            reason: format!(
-                "{} · {} sayfası sıralanıyor, {:.0} gösterimde konum {:.1}",
-                g.kind.reason(),
-                g.page_kind.label().to_lowercase(),
-                g.impressions,
-                g.position
-            ),
-            clicks: g.missed_clicks,
-            page: "contentgap".into(),
-            // ⚠️ Ekrandaki satır kimliği `query + page` — `ContentGapPage` böyle üretiyor.
-            // Ayrışırsa odaklama sessizce çalışmaz (0b3'te yaşanan kaydırma hatasının sınıfı).
-            focus_id: format!("{}{}", g.query, g.page),
-            minutes: sure(Bucket::Content, 12).0,
-            minutes_measured: sure(Bucket::Content, 12).1,
+            title: content_idea_title(row),
+            reason: content_idea_reason(row),
+            // ⚠️ `clicks` alanı bu kovada ilgili ürünlerin KÂRINI (USD) taşıyor (bkz. `queue::score`).
+            // Kârı eşit fikirlerde gösterimi yüksek olan öne geçsin diye bir doların altında pay eklenir.
+            clicks: row.profit.max(0.0) + (row.impressions / 100_000.0).clamp(0.0, 0.99),
+            page: page.into(),
+            focus_id: format!("new:{}\n{}", row.query, row.title),
+            minutes: sure(Bucket::Content, if row.kind == "blog" { 30 } else { 10 }).0,
+            minutes_measured: sure(Bucket::Content, 10).1,
         });
     }
 
@@ -948,7 +990,6 @@ pub(super) fn build_shared_today_queue(conn: &Connection, shared: &SharedTodayIn
         products: &shared.products,
         events: &events,
         decided_pages: HashSet::new(),
-        active_slugs: shared.pages.iter().filter(|page| page.status == 1).map(|page| page.slug.to_lowercase()).collect(),
         contacts: shared_contact_work(conn, &shared.contacts, &done, now.date()),
         done_carts: done.iter().filter_map(|reference| match reference {
             ItemRef::Cart(key) => Some(key.clone()),
@@ -1264,6 +1305,53 @@ mod tests {
         assert!((idle.score - 19.8).abs() < 1e-9);
         // Ürün kimliği: karar kaydında mevcut 'product' türü kullanılır.
         assert_eq!(ref_key(&sold.reference), ("product", "SOLD-1".to_string()));
+    }
+
+    #[test]
+    fn team_queue_lists_content_ideas_ranked_by_related_profit() {
+        let conn = Connection::open_in_memory().unwrap();
+        db::init(&conn).unwrap();
+        let idea = |query: &str, kind: &str, title: &str, profit: f64, sellers: usize, ranking: &str| json!({
+            "query": query, "kind": kind, "title": title, "impressions": 358.0, "position": 5.8, "ranking": ranking,
+            "products": 4, "sellers": sellers, "profit": profit, "revenue": 120_000.0, "days": 90
+        });
+        let scoped = serde_json::from_value(json!({
+            "report": { "analyzed_at": "2026-12-30T10:00:00",
+                // Eski içerik açığı maddeleri artık iş üretmez.
+                "content_gaps": [{ "query": "eski açık", "page": "https://x/kategori/a", "page_kind": "category", "clicks": 1.0,
+                    "impressions": 900.0, "ctr": 0.001, "position": 5.0, "missed_clicks": 40.0, "kind": "intent_mismatch" }] },
+            "products": [], "events": [], "contacts": [],
+            "pages": [{ "kind": "category", "slug": "a", "remote_id": 1, "status": 1 }],
+            "decisions": [{ "kind": "query", "reference": "uçuşta", "action": "done",
+                "occurred_at": (Utc::now() - Duration::days(3)).to_rfc3339(), "analyzed_at": "2026-12-27T10:00:00" }],
+            "content_ideas": [
+                idea("lazer gravür", "category", "Lazer Gravür", 562.4, 2, "product"),
+                idea("firewall nedir", "blog", "Firewall Nedir", 0.0, 1, "home"),
+                idea("jabra", "brand", "Jabra", 5_000.0, 0, ""),
+                idea("uçuşta", "category", "Uçuşta", 900.0, 1, "product"),
+                idea("bilinmeyen tür", "page", "X", 900.0, 1, "product")
+            ]
+        })).unwrap();
+        let queue = build_shared_today_queue(&conn, &scoped);
+        let item = |key: &str| queue.items.iter().find(|item| item.reference.key() == key);
+        let category = item("lazer gravür").unwrap();
+        assert_eq!((category.bucket, category.page.as_str(), category.focus_id.as_str()),
+            (Bucket::Content, "categories", "new:lazer gravür\nLazer Gravür"));
+        assert_eq!(category.title, "Kategori açın: Lazer Gravür");
+        assert_eq!(category.reason, "“lazer gravür” araması 358 gösterim aldı, konum 5.8 · karşısına tek bir ürün sayfası çıkıyor · ilgili 4 ürün son 90 günde $562 kâr getirdi");
+        // 15 taban + kâr ÷ 100 USD (gösterim payı yuvarlamada kaybolur).
+        assert!((category.score - 20.62).abs() < 0.01, "{}", category.score);
+        assert_eq!(ref_key(&category.reference), ("query", "lazer gravür".to_string()));
+        let blog = item("firewall nedir").unwrap();
+        assert_eq!((blog.page.as_str(), blog.title.as_str(), blog.minutes), ("blogs", "Blog yazısı yazın: Firewall Nedir", 30));
+        assert!(blog.reason.ends_with("karşısına anasayfa çıkıyor · ilgili 4 ürün son 90 günde 120.000 TL sattı"), "{}", blog.reason);
+        let brand = item("jabra").unwrap();
+        assert_eq!((brand.page.as_str(), brand.score), ("brands", 35.0)); // kâr katkısı 20 puanla sınırlı
+        assert!(brand.reason.ends_with("konum 5.8 · ilgili 4 ürün var, son 90 günde satış yok"), "{}", brand.reason);
+        // Önceki günlerde yapılan fikir 28 gün susar; bilinmeyen tür ve eski içerik açığı iş üretmez.
+        for omitted in ["uçuşta", "bilinmeyen tür", "eski açık"] {
+            assert!(item(omitted).is_none(), "{omitted}");
+        }
     }
 
     #[test]

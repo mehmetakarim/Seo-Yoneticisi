@@ -24,6 +24,15 @@ import type { StorePageDetail } from "../../types";
 const store = useStore();
 const kind = computed(() => KIND_BY_PAGE[store.page] ?? "category");
 const showCreate = ref(false);
+/** Pencere bir içerik fikrinden açıldıysa önerilen ad ve fikrin araması. */
+const idea = ref<{ name: string; query: string } | null>(null);
+// Görevler'den gelen istek ekran kurulurken de, ekran zaten açıkken de (odak çubuğu) tüketilir.
+watch(() => store.storePageCreate, (request) => {
+  if (!request || request.kind !== kind.value) return;
+  store.storePageCreate = null;
+  idea.value = { name: request.name, query: request.query };
+  showCreate.value = true;
+}, { immediate: true });
 const createTitle = computed(() => ({
   category: "Yeni kategori",
   brand: "Yeni marka",
@@ -32,6 +41,10 @@ const createTitle = computed(() => ({
 
 async function onCreated(page: StorePageDetail) {
   showCreate.value = false;
+  const from = idea.value;
+  idea.value = null;
+  // Fikirden açılan kayıt oluşunca Görevler'deki iş de tamamlanır.
+  if (from?.query) void store.recordTodayDecision("query", from.query, "done").catch(console.warn);
   store.storePageSearch = "";
   store.storePageFilter = "hepsi";
   await store.loadStorePages(page.kind);
@@ -43,6 +56,7 @@ async function onCreated(page: StorePageDetail) {
 const listRef = ref<InstanceType<typeof CatalogList> | null>(null);
 async function closeCreate() {
   showCreate.value = false;
+  idea.value = null;
   await nextTick();
   listRef.value?.focusCreate();
 }
@@ -76,9 +90,9 @@ onMounted(async () => {
 
 <template>
   <div class="split">
-    <CatalogList ref="listRef" :kind="kind" :create-title="createTitle" @create="showCreate = true" />
+    <CatalogList ref="listRef" :kind="kind" :create-title="createTitle" @create="idea = null; showCreate = true" />
     <CatalogDetail :kind="kind" />
-    <CreateCatalogPage v-if="showCreate" :kind="kind" :title="createTitle" @close="closeCreate" @created="onCreated" />
+    <CreateCatalogPage v-if="showCreate" :kind="kind" :title="createTitle" :initial-name="idea?.name" :query="idea?.query" @close="closeCreate" @created="onCreated" />
   </div>
 </template>
 
