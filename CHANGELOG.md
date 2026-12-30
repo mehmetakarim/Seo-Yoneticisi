@@ -13,6 +13,13 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.28.0
+
+- **Görevler kişiye dağıtılıyor.** Görevler ekranı artık herkese aynı listeyi değil, o günkü payınızı gösterir: rolünüze uyan ve başka kimseye verilmemiş işlerden günlük sayınız kadar. Aynı iş aynı gün iki kişiye düşmez.
+- **Görev rolü ve günlük iş sayısı.** Yönetici, Ekip üyeleri kartından her üyeye Satış (sepet ve müşteri işleri), İçerik (ürün, alış fiyatı, içerik fikri ve SEO işleri) ya da ikisini birden verir ve günlük iş sayısını belirler; başlangıçta herkes ikisini birden alır, günde 15 iş.
+- **Ekip bugün.** Görevler ekranında her üyenin o gün aldığı ve bitirdiği iş sayısı görünür.
+- **İş azsa.** Rolünüze uyan iş kalmadıysa liste sayıyı doldurmak için düşük öncelikli işlerle şişirilmez; ekranda bugünlük bu kadar olduğu yazar.
+
 ## v0.27.0
 
 - **Açılış animasyonu.** Günün ilk açılışında menü ve açılan ekran çizgilerle çizilir, ekran dolunca yerine oturur; yaklaşık üç saniye sürer, tıklayınca geçilir. Ayarlar → İş akışı bölümündeki "Açılış animasyonu" satırından kapatabilir ya da önizleyebilirsiniz.
