@@ -13,6 +13,14 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.26.0
+
+- **Tek SEO ekranı.** SEO araçları tek bir "SEO" ekranında sekmeler olarak toplandı; menü sadeleşti. Fırsatlar, Yükselmeye yakın ve Düşüşte olanlar tablolarında her ürünün dönem kârı da görünür.
+- **İçerik fikirleri.** Görevler'de yeni "İçerik fikri" konusu: aranan ama karşılayan sayfası olmayan konular için açılacak kategori, marka sayfası ya da blog yazısı önerilir. Öncelik, aramanın ilgili olduğu ürünlerin kârına göredir; "Aç" oluşturma penceresini önerilen adla açar.
+- **Odak seansı yenilendi.** Seans artık kendi ekranında: tek iş büyük bir kartta, yanında günün ilerlemesi ve ekibin bugün bitirdiği işler. Başlatırken 15, 25 ya da 45 dakika seçilir; başka ekrana geçince üst şeritten "Seansa dön" ile geri gelinir.
+- **Günlük görev hatırlatıcısı.** O gün hiç iş tamamlamadıysanız belirlediğiniz saatten sonra tam ekran hatırlatma çıkar. Saat, erteleme süresi ve günlük sayı Ayarlar → İş akışı bölümünden değiştirilir ya da kapatılır.
+- **Pencere kapalıyken de çalışır.** Pencereyi kapatmak artık uygulamayı kapatmaz, sistem tepsisine gizler; hatırlatma Windows bildirimi olarak gelir ve uygulama bilgisayar açılınca kendiliğinden başlar. Tamamen kapatmak için tepsi simgesine sağ tıklayıp Çıkış'ı seçin; bu davranışı Ayarlar'daki "Pencere kapalıyken de hatırlat" seçeneğiyle kapatabilirsiniz.
+
 ## v0.25.0
 
 - **Yönetim Ekranı.** Uygulama artık satış özetiyle açılır: bugünkü ve aylık ciro, dolar olarak tahmini kâr ve marj, günlük ciro grafiği, en çok satan ürünler, teklif hattı ve terk edilen sepetler.
