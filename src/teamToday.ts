@@ -358,13 +358,20 @@ export async function claimTodayShare(scope: string, pool: readonly QueueItem[])
     target_workspace: workspace, target_day: day, candidates: shareCandidates(pool),
   }).retry(false);
   if (scope !== teamTodayScope()) throw new Error("Çalışma alanı değişti.");
-  const data = result.data as { task_role?: unknown; daily_tasks?: unknown; assignments?: unknown } | null;
+  const data = result.data as { task_role?: unknown; daily_tasks?: unknown; assignments?: unknown; reserved?: unknown } | null;
   if (result.error || !data || !isTaskRole(data.task_role) || !Array.isArray(data.assignments)) return cachedShare(scope);
   const mine: string[] = [];
   const taken: string[] = [];
   for (const row of data.assignments as { kind?: unknown; reference?: unknown; user_id?: unknown }[]) {
     if (typeof row?.kind !== "string" || typeof row.reference !== "string") continue;
     (row.user_id === user ? mine : taken).push(shareKey({ kind: row.kind, ref: row.reference } as QueueItem["reference"]));
+  }
+  // Teklif sahibine ayrılan müşteri işleri (Kanzo #560) henüz kimsede değil ama bu üyeye de
+  // verilmez; "alınabilecek başka iş" sayısına girmesin diye başkasında sayılır.
+  for (const row of (Array.isArray(data.reserved) ? data.reserved : []) as { kind?: unknown; reference?: unknown }[]) {
+    if (typeof row?.kind !== "string" || typeof row.reference !== "string") continue;
+    const key = shareKey({ kind: row.kind, ref: row.reference } as QueueItem["reference"]);
+    if (!mine.includes(key) && !taken.includes(key)) taken.push(key);
   }
   const state: ShareState = { day, role: data.task_role, daily: Number(data.daily_tasks) || 0, mine, taken };
   try { localStorage.setItem(shareStore(scope), JSON.stringify(state)); } catch { /* Saklanamazsa bağlantısız açılış listeyi tahmin eder. */ }
