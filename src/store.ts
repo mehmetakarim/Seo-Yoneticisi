@@ -2465,6 +2465,29 @@ export const useStore = defineStore("app", {
       }
     },
 
+    /** Listelenen teklifleri toplu atar; yarıda kalsa bile liste sunucudaki son durumu gösterir. */
+    async setQuotesOwner(ids: string[], owner: string | null, progress?: (done: number) => void) {
+      const source = quoteSource();
+      const open = this.quote?.id;
+      try {
+        const { changed, skipped } = await teamQuotes.setOwners(ids, owner, progress);
+        if (source !== quoteSource()) return;
+        const note = skipped ? ` ${skipped.toLocaleString("tr-TR")} teklif eşitlenmeyi beklediği için atlandı.` : "";
+        this.toast(`${changed.toLocaleString("tr-TR")} teklifin sahibi değişti.${note}`, "ok");
+        return true;
+      } catch (e) {
+        if (source === quoteSource()) this.toast(e instanceof Error ? e.message : String(e), "error");
+      } finally {
+        if (source === quoteSource()) {
+          await teamQuotes.list().catch(() => {});
+          if (source === quoteSource()) {
+            await this.loadQuotes();
+            if (open !== undefined && this.quote?.id === open && ids.includes(String(open))) await this.openQuote(open);
+          }
+        }
+      }
+    },
+
     async setQuoteStatus(status: string, reason = "") {
       const q = this.quote;
       if (!q) return;

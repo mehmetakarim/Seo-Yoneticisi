@@ -728,6 +728,36 @@ export const teamQuotes = {
     if (result.error.code === "P0002") throw new Error("Teklif bulunamadı. Listeyi yenileyin.");
     throw new Error("Teklif sahibi değiştirilemedi. Bağlantıyı kontrol edip tekrar deneyin.");
   },
+  /**
+   * Birçok teklifin sahibini değiştirir. Eşitlenmeyi bekleyen yerel değişikliği olan teklif
+   * atlanır: revizyonu artarsa bekleyen kayıt çakışırdı. Yarıda kesilirse o ana dek atananlar
+   * kalır; dönen değer gerçekten değişen ve atlanan teklif sayısıdır.
+   */
+  async setOwners(ids: readonly string[], owner: string | null, progress?: (done: number) => void) {
+    const ctx = context();
+    await flushTeamQuotes();
+    const client = ctx.client;
+    if (!client) throw new Error("Toplu atama için internet bağlantısı gerekiyor.");
+    const waiting = new Set((await pending(ctx.scope)).map((op) => op.contact.id));
+    const targets = ids.filter((id) => !waiting.has(id));
+    let changed = 0;
+    for (let offset = 0; offset < targets.length; offset += 200) {
+      assertQuoteScope(ctx);
+      const result = await client.rpc("team_set_quotes_owner", {
+        target_workspace: ctx.workspace, target_quotes: targets.slice(offset, offset + 200), next_owner: owner,
+      }).retry(false);
+      if (result.error) {
+        const done = changed ? ` ${changed.toLocaleString("tr-TR")} teklif atandı, kalanı için yeniden deneyin.` : "";
+        if (result.error.code === "PGRST202") throw new Error("Toplu atama bu Supabase projesinde henüz kurulmadı.");
+        if (result.error.code === "42501") throw new Error("Teklif sahibini değiştirmek için düzenleme yetkisi gerekiyor.");
+        if (result.error.code === "22023") throw new Error("Seçilen kişi artık bu çalışma alanında değil. Listeyi yenileyin.");
+        throw new Error(`Toplu atama tamamlanamadı.${done || " Bağlantıyı kontrol edip tekrar deneyin."}`);
+      }
+      changed += Number(result.data) || 0;
+      progress?.(Math.min(offset + 200, targets.length));
+    }
+    return { changed, skipped: ids.length - targets.length };
+  },
 };
 
 function validateDraft(quote: Quote) {

@@ -15,6 +15,7 @@ import { matchesOwner, openByOwner, ownerName, OWNER_ALL, OWNER_ME, OWNER_NONE }
 import Icon from "../Icon.vue";
 import ListPanel, { type ListSort } from "../ListPanel.vue";
 import type { Quote } from "../../types";
+import QuoteOwnerBulkDialog from "./QuoteOwnerBulkDialog.vue";
 
 type QuoteRow = Quote;
 
@@ -81,6 +82,28 @@ const acikSahipler = computed(() => {
   const rows = owners.value && owners.value.length > 1 ? openByOwner(store.quotes, owners.value) : [];
   return rows.length > 1 || rows.some((row) => row.id !== null) ? rows : [];
 });
+
+// Toplu atama: hangi teklifler atanacağını o an listelenenler belirler.
+const bulkOpen = ref(false);
+const bulkBusy = ref(false);
+const bulkDone = ref(0);
+const bulkIds = ref<string[]>([]);
+const canBulk = computed(() => !!owners.value && teamQuoteCanEdit.value && !teamQuotesOffline.value);
+function openBulk() {
+  bulkIds.value = visibleQuotes.value.flatMap((quote) => (typeof quote.id === "string" ? [quote.id] : []));
+  bulkDone.value = 0;
+  bulkOpen.value = bulkIds.value.length > 0;
+}
+async function confirmBulk(owner: string | null) {
+  if (bulkBusy.value) return;
+  bulkBusy.value = true;
+  try {
+    await store.setQuotesOwner(bulkIds.value, owner, (done) => { bulkDone.value = done; });
+  } finally {
+    bulkBusy.value = false;
+    bulkOpen.value = false;
+  }
+}
 
 const acikTeklifler = computed(() => ownedQuotes.value.filter((quote) => quote.status === "sent"));
 const acikToplamlar = computed(() => {
@@ -170,6 +193,9 @@ function deletionDate(value: string) {
         <bl-select-option v-for="owner in owners.filter((o) => o.id !== teamUser)" :key="owner.id" :value="owner.id">{{ owner.name }}</bl-select-option>
         <bl-select-option :value="OWNER_NONE">Sahipsiz</bl-select-option>
       </bl-select>
+      <bl-button v-if="canBulk" class="toplu-ata" variant="secondary" kind="neutral" size="small" aria-haspopup="dialog"
+        :disabled="!visibleQuotes.length || teamQuoteSaving || store.quoteLifecycleBusy"
+        title="Şu an listelenen tekliflerin hepsini bir kişiye yazar" @bl-click="openBulk">Listelenenleri ata</bl-button>
     </template>
 
     <template v-if="!trashOpen && acikTeklifler.length" #info>
@@ -249,6 +275,11 @@ function deletionDate(value: string) {
       </span>
     </template>
 
+    <template #footer>
+      <QuoteOwnerBulkDialog v-if="bulkOpen && owners" :count="bulkIds.length" :owners="owners" :busy="bulkBusy"
+        :done="bulkDone" @close="bulkOpen = false" @confirm="confirmBulk" />
+    </template>
+
     <template #empty>
       <template v-if="!store.quotesBusy">
         <Icon name="fileEdit" :size="30" style="margin-bottom: 10px" />
@@ -267,7 +298,8 @@ function deletionDate(value: string) {
 </template>
 
 <style scoped>
-.sahip-suzgec { min-width: 160px; }
+.sahip-suzgec { min-width: 0; }
+.toplu-ata { align-self: end; justify-self: start; }
 .baslik { flex: 1; min-width: 0; display: flex; flex-direction: column; font: var(--bl-font-title-3-medium); }
 .ozet {
   display: flex;
