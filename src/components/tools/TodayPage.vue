@@ -21,7 +21,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useStore } from "../../store";
 import { teamTodayMode, teamTodayScope, teamTodaySync, todayLocalDay } from "../../teamToday";
-import { taskRoleLabel } from "../../todayShare";
+import { shareKey, taskRoleLabel } from "../../todayShare";
 import type { QueueItem } from "../../types";
 import { BUCKET_LABEL as LABEL } from "../../buckets";
 import { TOPICS, type Topic } from "../../topics";
@@ -45,6 +45,8 @@ onMounted(() => {
 
 // Kişiye dağıtım (Kanzo #523): ekip kipinde liste üyenin bugünkü payıdır.
 const share = computed(() => store.todayShare);
+/** Teklif sahibi olduğu için bu üyeye gelen müşteri işleri (Kanzo #561). */
+const sahibi = computed(() => new Set(share.value?.owned ?? []));
 const team = computed(() => store.teamProgress);
 
 const q = computed(() => store.today);
@@ -315,6 +317,7 @@ const referenceLabel = (kind: string, reference: string) =>
               <div class="is-ust">
                 <span v-if="group.buckets.length > 1" class="tur" :class="{ acil: it.bucket === 'urgent' }">{{ LABEL[it.bucket] }}</span>
                 <span class="is-baslik" :title="it.title">{{ baslik(it) }}</span>
+                <span v-if="sahibi.has(shareKey(it.reference))" class="tur" v-tip="'Bu kişinin açık teklifinin sahibi sizsiniz; takip işi başkasına verilmez.'">teklif sahibi sizsiniz</span>
               </div>
               <p class="is-neden">{{ it.reason }}</p>
               <p v-for="(a, i) in it.also" :key="i" class="is-ayrica">ayrıca: {{ a }}</p>

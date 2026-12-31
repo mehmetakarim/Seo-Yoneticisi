@@ -62,3 +62,13 @@ test("ekip takibi: çok bitiren önce, iş almayan izleyici listede yok", () => 
   ], new Map([["b", 4], ["a", 1]]), "a");
   assert.deepEqual(rows.map((row) => [row.name, row.done, row.assigned, row.me]), [["Burak", 4, 12, false], ["Ayşe", 1, 9, true]]);
 });
+
+test("teklif sahibi etiketi yalnızca üyenin elindeki işlerde görünür", () => {
+  const pool = [item("contact", "k1", "contact"), item("contact", "k2", "contact")];
+  const key = (ref: string) => shareKey({ kind: "contact", ref } as never);
+  const state = { day: "2026-12-31", role: "all" as const, daily: 15, mine: [key("k1")], taken: [], owned: [key("k1"), key("k2")] };
+  assert.deepEqual(shareOf(pool, state, "2026-12-31").owned, [key("k1")]);
+  // Sunucu eski ya da dağıtım dünden kalmışsa etiket çizilmez.
+  assert.deepEqual(shareOf(pool, { ...state, owned: undefined }, "2026-12-31").owned, []);
+  assert.deepEqual(shareOf(pool, state, "2027-01-01").owned, []);
+});

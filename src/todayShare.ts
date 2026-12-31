@@ -64,6 +64,8 @@ export interface ShareState {
   mine: string[];
   /** Başkalarının aldığı işler. */
   taken: string[];
+  /** Bu üyenin teklif sahibi olduğu müşteri işleri (Kanzo #561); eski kayıtlarda yok. */
+  owned?: string[];
 }
 
 export interface TodayShare {
@@ -74,6 +76,8 @@ export interface TodayShare {
   confirmed: boolean;
   /** Rolüne uyan, kimseye verilmemiş ve yapılmamış kaç iş daha var. Sıfırsa havuz tükenmiştir. */
   spare: number;
+  /** Listedeki işlerden bu üyenin teklif sahibi olduğu için ona gelenlerin anahtarları. */
+  owned: string[];
 }
 
 /**
@@ -87,13 +91,14 @@ export function shareOf(pool: readonly QueueItem[], state: ShareState | null, da
   const fits = (item: QueueItem) => role === "all" || trackOf(item) === role;
   if (!current) {
     const items = new Set(claimOrder(pool.filter(fits)).slice(0, daily));
-    return { items: pool.filter((item) => items.has(item)), role, daily, confirmed: false,
+    return { items: pool.filter((item) => items.has(item)), role, daily, confirmed: false, owned: [],
       spare: pool.filter((item) => fits(item) && !item.done && !items.has(item)).length };
   }
   const mine = new Set(current.mine);
   const taken = new Set(current.taken);
   return {
     items: pool.filter((item) => mine.has(shareKey(item.reference))), role, daily, confirmed: true,
+    owned: (current.owned ?? []).filter((key) => mine.has(key)),
     spare: pool.filter((item) => fits(item) && !item.done && !mine.has(shareKey(item.reference)) && !taken.has(shareKey(item.reference))).length,
   };
 }

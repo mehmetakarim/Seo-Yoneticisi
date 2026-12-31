@@ -358,7 +358,7 @@ export async function claimTodayShare(scope: string, pool: readonly QueueItem[])
     target_workspace: workspace, target_day: day, candidates: shareCandidates(pool),
   }).retry(false);
   if (scope !== teamTodayScope()) throw new Error("Çalışma alanı değişti.");
-  const data = result.data as { task_role?: unknown; daily_tasks?: unknown; assignments?: unknown; reserved?: unknown } | null;
+  const data = result.data as { task_role?: unknown; daily_tasks?: unknown; assignments?: unknown; reserved?: unknown; owned?: unknown } | null;
   if (result.error || !data || !isTaskRole(data.task_role) || !Array.isArray(data.assignments)) return cachedShare(scope);
   const mine: string[] = [];
   const taken: string[] = [];
@@ -373,7 +373,10 @@ export async function claimTodayShare(scope: string, pool: readonly QueueItem[])
     const key = shareKey({ kind: row.kind, ref: row.reference } as QueueItem["reference"]);
     if (!mine.includes(key) && !taken.includes(key)) taken.push(key);
   }
-  const state: ShareState = { day, role: data.task_role, daily: Number(data.daily_tasks) || 0, mine, taken };
+  const owned = ((Array.isArray(data.owned) ? data.owned : []) as { kind?: unknown; reference?: unknown }[])
+    .flatMap((row) => typeof row?.kind === "string" && typeof row.reference === "string"
+      ? [shareKey({ kind: row.kind, ref: row.reference } as QueueItem["reference"])] : []);
+  const state: ShareState = { day, role: data.task_role, daily: Number(data.daily_tasks) || 0, mine, taken, owned };
   try { localStorage.setItem(shareStore(scope), JSON.stringify(state)); } catch { /* Saklanamazsa bağlantısız açılış listeyi tahmin eder. */ }
   return state;
 }
