@@ -10,7 +10,8 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useStore } from "../../store";
 import { teamClient, teamSession, teamUser, teamWorkspace } from "../../teamConnection";
-import { teamQuoteCanEdit, teamQuoteQueue, teamQuoteSaving, teamQuotesOffline } from "../../teamQuotes";
+import { teamQuoteCanEdit, teamQuoteOwners, teamQuoteQueue, teamQuoteSaving, teamQuotesOffline } from "../../teamQuotes";
+import { matchesOwner, openByOwner, ownerName, OWNER_ALL, OWNER_ME, OWNER_NONE } from "../../quoteOwners";
 import Icon from "../Icon.vue";
 import ListPanel, { type ListSort } from "../ListPanel.vue";
 import type { Quote } from "../../types";
@@ -62,7 +63,26 @@ const para = (v: number, c: string) =>
   new Intl.NumberFormat("tr-TR", { style: "currency", currency: c, maximumFractionDigits: 0 })
     .format(v === 0 ? 0 : v);
 
-const acikTeklifler = computed(() => store.quotes.filter((quote) => quote.status === "sent"));
+/** Sahip süzgeci yalnızca ekip kipinde ve sunucuda sahip alanı varken çizilir. */
+const owners = computed(() => (teamUser.value ? teamQuoteOwners.value : null));
+const ownerFilter = ref(OWNER_ALL);
+watch(owners, (list) => {
+  const value = ownerFilter.value;
+  if (!list || (![OWNER_ALL, OWNER_ME, OWNER_NONE].includes(value) && !list.some((owner) => owner.id === value))) {
+    ownerFilter.value = OWNER_ALL;
+  }
+});
+const sahipSuzuldu = computed(() => !!owners.value && ownerFilter.value !== OWNER_ALL);
+const ownedQuotes = computed(() => owners.value && ownerFilter.value !== OWNER_ALL
+  ? store.quotes.filter((quote) => matchesOwner(quote, ownerFilter.value, teamUser.value))
+  : store.quotes);
+/** Kimin elinde kaç açık teklif var; süzgeçten bağımsız, tek kişilik ekipte gürültü. */
+const acikSahipler = computed(() => {
+  const rows = owners.value && owners.value.length > 1 ? openByOwner(store.quotes, owners.value) : [];
+  return rows.length > 1 || rows.some((row) => row.id !== null) ? rows : [];
+});
+
+const acikTeklifler = computed(() => ownedQuotes.value.filter((quote) => quote.status === "sent"));
 const acikToplamlar = computed(() => {
   const totals = new Map<string, number>();
   for (const quote of acikTeklifler.value) {
@@ -97,8 +117,8 @@ function byDate(a: string | null | undefined, b: string | null | undefined) {
 const search = ref("");
 const visibleQuotes = computed(() => {
   const terms = search.value.toLocaleLowerCase("tr").trim().split(/\s+/).filter(Boolean);
-  if (!terms.length) return store.quotes;
-  return store.quotes.filter((quote) => {
+  if (!terms.length) return ownedQuotes.value;
+  return ownedQuotes.value.filter((quote) => {
     const text = `${quote.no} ${quote.contact_name ?? ""}`.toLocaleLowerCase("tr");
     return terms.every((term) => text.includes(term));
   });
@@ -142,6 +162,16 @@ function deletionDate(value: string) {
         @bl-click="store.createQuote()" />
     </template>
 
+    <template v-if="!trashOpen && owners" #selects>
+      <bl-select class="sahip-suzgec" label="Sahip" label-fixed size="small" :value="ownerFilter"
+        @bl-select="ownerFilter = $event.detail?.value ?? OWNER_ALL">
+        <bl-select-option :value="OWNER_ALL">Herkes</bl-select-option>
+        <bl-select-option :value="OWNER_ME">Bende</bl-select-option>
+        <bl-select-option v-for="owner in owners.filter((o) => o.id !== teamUser)" :key="owner.id" :value="owner.id">{{ owner.name }}</bl-select-option>
+        <bl-select-option :value="OWNER_NONE">Sahipsiz</bl-select-option>
+      </bl-select>
+    </template>
+
     <template v-if="!trashOpen && acikTeklifler.length" #info>
       <span>{{ acikTeklifler.length }} açık · {{ acikToplamlar }}</span>
     </template>
@@ -151,6 +181,12 @@ function deletionDate(value: string) {
         <bl-badge v-if="teamQuotesOffline" size="small" class="tone-tamamlandi">Çevrimdışı · Bu cihazdaki son kayıtlar</bl-badge>
         <bl-badge v-if="teamQuoteQueue.pending" size="small" class="tone-bekliyor">{{ teamQuoteQueue.pending }} işlem eşitlenmeyi bekliyor</bl-badge>
         <bl-badge v-if="teamQuoteQueue.conflicts" size="small" class="tone-eksik">{{ teamQuoteQueue.conflicts }} işlem eşitlenemedi</bl-badge>
+      </div>
+      <div v-if="!trashOpen && acikSahipler.length" class="ozet" aria-label="Kişi bazında açık teklifler">
+        <span v-for="row in acikSahipler" :key="row.id ?? 'none'" class="lp-sub">
+          {{ row.name }} <b>{{ row.count }} açık</b>
+          <template v-for="[c, v] in row.totals" :key="c"> · {{ para(v, c) }}</template>
+        </span>
       </div>
       <!-- Kazanma/kaybetme özeti: fazın bitiş şartı "kayıp nedeni raporlanabiliyor".
            Hiç kapanmış teklif yokken çizilmiyor — boş rapor gürültüdür. -->
@@ -196,6 +232,7 @@ function deletionDate(value: string) {
         <time v-if="createdDate(q.created_at)" :datetime="q.created_at" title="Teklifin kayıt tarihi">{{ createdDate(q.created_at) }}</time>
         <template v-if="createdDate(q.created_at)"> · </template>{{ q.contact_name || "kişi seçilmedi" }} · {{ q.items.length }} kalem
         <template v-if="q.version_count"> · v{{ q.version_count + (q.status === 'draft' ? 1 : 0) }}</template>
+        <template v-if="owners && q.owner_id"> · {{ ownerName(q.owner_id, owners) }}</template>
       </div>
       <div class="lp-badges">
         <bl-badge size="small" :class="`tone-${TON[q.status] ?? 'bekliyor'}`">{{ q.status_label }}</bl-badge>
@@ -215,8 +252,12 @@ function deletionDate(value: string) {
     <template #empty>
       <template v-if="!store.quotesBusy">
         <Icon name="fileEdit" :size="30" style="margin-bottom: 10px" />
-        <div>{{ store.quoteStatusFilter ? "Bu durumda teklif yok" : "Henüz teklif yok" }}</div>
-        <p v-if="!store.quoteStatusFilter" class="e-alt">
+        <div>{{ sahipSuzuldu ? "Bu sahipte teklif yok" : store.quoteStatusFilter ? "Bu durumda teklif yok" : "Henüz teklif yok" }}</div>
+        <p v-if="sahipSuzuldu" class="e-alt">
+          Bir teklifi açıp <b>Sahip</b> alanından atayabilirsiniz. Yeni açtığınız teklifler
+          doğrudan size yazılır.
+        </p>
+        <p v-else-if="!store.quoteStatusFilter" class="e-alt">
           <b>+</b> ile teklif açın, satırları kataloğunuzdan ekleyin. Fiyat ve KDV ürünün
           kendi verisinden geliyor.
         </p>
@@ -226,6 +267,7 @@ function deletionDate(value: string) {
 </template>
 
 <style scoped>
+.sahip-suzgec { min-width: 160px; }
 .baslik { flex: 1; min-width: 0; display: flex; flex-direction: column; font: var(--bl-font-title-3-medium); }
 .ozet {
   display: flex;

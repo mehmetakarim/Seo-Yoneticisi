@@ -2447,6 +2447,24 @@ export const useStore = defineStore("app", {
     },
 
     /** Gönderimle birlikte kişi teması ve katalog ürünleri arka uçta kaydedilir. */
+    async setQuoteOwner(owner: string | null) {
+      const q = this.quote;
+      if (!q || typeof q.id !== "string") return;
+      const request = quoteRequest;
+      const source = quoteSource();
+      try {
+        await teamQuotes.setOwner(q, owner);
+        // Açık teklif önbellekten okunuyor; önce önbellek yeni revizyonu almalı.
+        await teamQuotes.list();
+        if (source !== quoteSource()) return;
+        await this.loadQuotes();
+        if (source === quoteSource() && request === quoteRequest && this.quote?.id === q.id) await this.openQuote(q.id);
+        return true;
+      } catch (e) {
+        if (source === quoteSource()) this.toast(e instanceof Error ? e.message : String(e), "error");
+      }
+    },
+
     async setQuoteStatus(status: string, reason = "") {
       const q = this.quote;
       if (!q) return;

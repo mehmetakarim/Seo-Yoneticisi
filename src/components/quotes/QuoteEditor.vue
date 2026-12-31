@@ -15,7 +15,7 @@ import { useStore } from "../../store";
 import { teamAccessIssue, teamProject, teamUser, teamWorkspace } from "../../teamConnection";
 import { searchTeamCatalog } from "../../teamCatalog";
 import {
-  teamQuoteCanEdit, teamQuoteConflicts, teamQuotes, teamQuotesOffline, teamQuoteSaving,
+  teamQuoteCanEdit, teamQuoteConflicts, teamQuoteOwners, teamQuotes, teamQuotesOffline, teamQuoteSaving,
   type TeamQuoteConflictArchive, type TeamQuoteConflictRetry,
 } from "../../teamQuotes";
 import type { CatalogMatch, Contact, ContactId, Quote, QuoteItem } from "../../types";
@@ -50,6 +50,34 @@ const conflict = computed(() => q.value && central.value && teamQuoteConflicts.v
 const locked = computed(() => central.value && (!teamQuoteCanEdit.value || q.value?.status !== "draft" || !!conflict.value));
 const statusLocked = computed(() => satirEkleniyor.value || central.value && (teamQuotesOffline.value || !teamQuoteCanEdit.value
   || !!conflict.value || teamQuoteSaving.value || store.quoteLifecycleBusy));
+
+// Teklif sahibi (Kanzo #559): yalnızca ortak teklifte ve sunucuda sahip alanı varken.
+const NO_OWNER = "__none";
+const owners = computed(() => (central.value && teamUser.value ? teamQuoteOwners.value : null));
+/** Ayrılmış üyeye yazılı teklifte seçim boş görünmesin diye o kişi de seçenek olur. */
+const ownerOptions = computed(() => {
+  const list = owners.value ?? [];
+  const current = q.value?.owner_id;
+  return current && !list.some((owner) => owner.id === current) ? [...list, { id: current, name: "Eski üye" }] : list;
+});
+const sahipKaydediliyor = ref(false);
+const ownerLocked = computed(() => statusLocked.value || sahipKaydediliyor.value);
+async function sahipSec(value: unknown) {
+  const quote = q.value;
+  if (!quote || typeof value !== "string") return;
+  const owner = value === NO_OWNER ? null : value;
+  if (owner === (quote.owner_id ?? null)) return;
+  if (kirli.value) {
+    store.toast("Önce başlıktaki değişiklikleri kaydedin ya da vazgeçin.", "info");
+    return;
+  }
+  sahipKaydediliyor.value = true;
+  try {
+    if (await store.setQuoteOwner(owner)) store.toast(owner ? "Teklif sahibi değişti." : "Teklif sahipsiz bırakıldı.", "ok");
+  } finally {
+    sahipKaydediliyor.value = false;
+  }
+}
 
 /**
  * ⚠️ Bu üç ref aşağıdaki `watch`tan ÖNCE tanımlı olmak ZORUNDA: `immediate: true` olan
@@ -661,6 +689,13 @@ const eylemler = computed(() => (DURUM_EYLEM[q.value?.status ?? ""] ?? [])
         @bl-select="f.payment = $event.detail?.value === NO_PAYMENT ? '' : $event.detail?.value ?? ''">
         <bl-select-option :value="NO_PAYMENT">Belirtilmedi</bl-select-option>
         <bl-select-option v-for="(label, key) in paymentPreferences" :key="key" :value="key">{{ label }}</bl-select-option>
+      </bl-select>
+      <!-- Sahip başlık alanı değil: seçim anında kaydedilir, taslak olmayan teklifte de değişir. -->
+      <bl-select v-if="owners" label="Sahip" label-fixed :value="q.owner_id ?? NO_OWNER" :disabled="ownerLocked"
+        help-text="Teklifi takip eden kişi. Seçim hemen kaydedilir."
+        @bl-select="sahipSec($event.detail?.value)">
+        <bl-select-option :value="NO_OWNER">Sahipsiz</bl-select-option>
+        <bl-select-option v-for="owner in ownerOptions" :key="owner.id" :value="owner.id">{{ owner.name }}</bl-select-option>
       </bl-select>
     </div>
 

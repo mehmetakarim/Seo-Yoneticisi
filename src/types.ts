@@ -769,6 +769,8 @@ export interface Quote {
   margin: Margin | null;
   version_count: number;
   revision?: number;
+  /** Teklifin sahibi olan ekip üyesi; yerel kipte ve eski tekliflerde yok. */
+  owner_id?: string | null;
   sales_context?: import("./kobidestekSales").SalesContext;
   kobidestek_legacy?: import("./kobidestekSales").LegacyQuote | null;
 }

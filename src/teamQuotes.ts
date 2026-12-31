@@ -6,6 +6,7 @@ import { teamContactProgress } from "./teamContacts";
 import { sortQuotesByActivity } from "./quoteOrder";
 import type { Quote, QuoteItem, QuoteSummary } from "./types";
 import { canWriteWorkspace } from "./salesWorkspaceAccess";
+import type { QuoteOwner } from "./quoteOwners";
 
 const columns = "*,team_contacts(name),team_quote_items(id,sku,name,qty,unit_price,tax_rate,cost,sort),team_quote_versions(count)";
 type QuoteRow = Omit<Quote, "contact_name" | "items" | "version_count"> & {
@@ -60,6 +61,8 @@ export const teamQuoteQueue = shallowRef({ pending: 0, conflicts: 0 });
 export const teamQuoteConflicts = shallowRef<ReadonlySet<Quote["id"]>>(new Set());
 export const teamQuoteCanEdit = shallowRef(false);
 export const teamQuoteSaving = shallowRef(false);
+/** Sahip atanabilecek üyeler. Sunucuda sahip alanı yoksa ya da henüz bilinmiyorsa null. */
+export const teamQuoteOwners = shallowRef<QuoteOwner[] | null>(null);
 type Context = ReturnType<typeof context>;
 type Operation = { id: string; contact: Quote; payload: Record<string, unknown>; conflict: string | null };
 const sameScope = (ctx: Context) => ctx.scope === currentScope() && (!ctx.client || ctx.client === teamClient.value);
@@ -73,6 +76,42 @@ export function resetTeamQuoteIndicators() {
   teamQuoteQueue.value = { pending: 0, conflicts: 0 };
   teamQuoteConflicts.value = new Set();
   teamQuoteCanEdit.value = false;
+  teamQuoteOwners.value = null;
+}
+
+const ownersCacheKey = "quote-owners";
+
+/** Çevrimdışı açılışta sahip adları son bilinen listeden gelir. */
+async function cachedOwners(ctx: Context) {
+  const saved = await cache<QuoteOwner[] | null>(ctx.scope, { action: "read", key: ownersCacheKey }).catch(() => null);
+  if (sameScope(ctx) && !teamQuoteOwners.value && Array.isArray(saved)) teamQuoteOwners.value = saved;
+}
+
+/**
+ * Sahip alanı sunucuda var mı ve kimlere atanabilir. Geçiş uygulanmamış projede sütun
+ * okunamaz (42703); o zaman sahip arayüzü hiç çizilmez.
+ */
+async function refreshOwners(ctx: Context) {
+  const client = ctx.client;
+  if (!client) return;
+  const now = new Date();
+  const day = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+  const [probe, members] = await Promise.all([
+    client.from("team_quotes").select("owner_id").eq("workspace_id", ctx.workspace).limit(1).retry(false),
+    client.rpc("team_task_members", { target_workspace: ctx.workspace, target_day: day }).retry(false),
+  ]);
+  if (!sameScope(ctx)) return;
+  let owners: QuoteOwner[] | null;
+  if (probe.error?.code === "42703") owners = null;
+  else if (probe.error || members.error || !Array.isArray(members.data)) return;
+  else {
+    owners = (members.data as { user_id?: unknown; display_name?: unknown }[]).flatMap((row) =>
+      typeof row?.user_id === "string"
+        ? [{ id: row.user_id, name: typeof row.display_name === "string" && row.display_name ? row.display_name : "Ekip üyesi" }]
+        : []);
+  }
+  teamQuoteOwners.value = owners;
+  await cache(ctx.scope, { action: "write", key: ownersCacheKey, data: owners }).catch(() => {});
 }
 
 function assertQuoteScope(ctx: Context) {
@@ -336,7 +375,9 @@ async function list(cachedOnly = false): Promise<Quote[]> {
   const ctx = context();
   const { workspace, scope, client } = ctx;
   assertQuoteScope(ctx);
+  if (!teamQuoteOwners.value) void cachedOwners(ctx);
   if (!cachedOnly && client) {
+    void refreshOwners(ctx).catch(() => {});
     const trashMarkers = refreshTrashMarkers(ctx).catch(() => {});
     const saved = await cache<Quote[] | null>(scope, { action: "read", key: "quotes" });
     const readPayload = async (ids?: string[], offset = 0) => {
@@ -670,6 +711,23 @@ export const teamQuotes = {
     });
     if (result.error) throw new Error(result.error.message);
   },
+  /** Sahibi değiştirir; null sahipsiz bırakır. Sunucu revizyonu artırır, liste yeniden okunur. */
+  async setOwner(quote: Quote, owner: string | null) {
+    const ctx = context();
+    await flushTeamQuotes();
+    if (!ctx.client || (await pending(ctx.scope)).some((op) => op.contact.id === quote.id)) {
+      throw new Error("Sahibi değiştirmek için teklifin Supabase ile eşitlenmesi gerekiyor.");
+    }
+    const result = await ctx.client.rpc("team_set_quote_owner", {
+      target_workspace: ctx.workspace, target_quote: quote.id, next_owner: owner,
+    }).retry(false);
+    if (!result.error) return;
+    if (result.error.code === "PGRST202") throw new Error("Teklif sahibi bu Supabase projesinde henüz kurulmadı.");
+    if (result.error.code === "42501") throw new Error("Teklif sahibini değiştirmek için düzenleme yetkisi gerekiyor.");
+    if (result.error.code === "22023") throw new Error("Seçilen kişi artık bu çalışma alanında değil. Listeyi yenileyin.");
+    if (result.error.code === "P0002") throw new Error("Teklif bulunamadı. Listeyi yenileyin.");
+    throw new Error("Teklif sahibi değiştirilemedi. Bağlantıyı kontrol edip tekrar deneyin.");
+  },
 };
 
 function validateDraft(quote: Quote) {
@@ -686,7 +744,10 @@ function validateDraft(quote: Quote) {
 async function quoteOperation(ctx: Context, quote: Quote, expectedRevision: number | null) {
   const id = crypto.randomUUID();
   const [saved] = await invoke<Quote[]>("calculate_team_quotes", {
-    quotes: [{ ...quote, updated_at: new Date().toISOString(), revision: (expectedRevision ?? 0) + 1 }],
+    // Sunucu yeni taslağı açan kişiye yazar; yerel kopya revizyon değişene dek yenilenmediği
+    // için aynı sahibi burada da taşımalı.
+    quotes: [{ ...quote, ...(expectedRevision === null && teamQuoteOwners.value ? { owner_id: teamUser.value } : {}),
+      updated_at: new Date().toISOString(), revision: (expectedRevision ?? 0) + 1 }],
   });
   const { no, contact_id, currency, fx_rate, fx_date, valid_until, note } = saved;
   return {
