@@ -13,6 +13,11 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.29.1
+
+- **Takip işi teklif sahibinde.** Bir müşterinin açık teklifinin sahibi sizseniz, o müşterinin takip işi Görevler'de size gelir ve başkasına verilmez; sahibi birkaç gündür iş almıyorsa iş ekibe açılır.
+- **Teklif sahibi etiketi.** Görevler'de bu işlerin yanında "teklif sahibi sizsiniz" yazar; işin neden sizde olduğu bir bakışta görülür.
+
 ## v0.29.0
 
 - **Teklif sahibi.** Her teklifin artık bir sahibi var: yeni açtığınız teklif size yazılır, teklifin içindeki Sahip alanından başka bir ekip üyesine devredebilirsiniz.
