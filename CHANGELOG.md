@@ -13,6 +13,12 @@ metin, kullanıcının **uygulama içindeki güncelleme ekranında** gördüğü
 
 ---
 
+## v0.29.0
+
+- **Teklif sahibi.** Her teklifin artık bir sahibi var: yeni açtığınız teklif size yazılır, teklifin içindeki Sahip alanından başka bir ekip üyesine devredebilirsiniz.
+- **Kimin elinde ne var.** Teklif listesinde sahibe göre süzebilir, kişi bazında açık teklif sayısını ve tutarını görebilirsiniz.
+- **Toplu atama.** "Listelenenleri ata" ile o an süzdüğünüz tekliflerin hepsini tek seferde bir kişiye yazabilirsiniz; eski teklifler başlangıçta sahipsizdir.
+
 ## v0.28.1
 
 - **Açılış animasyonu her açılışta.** Animasyon artık günde bir kez değil, uygulama her açıldığında oynar.
