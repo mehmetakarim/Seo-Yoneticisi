@@ -193,7 +193,16 @@ edecek, tamamlanmış işleri tekrarlamayacak.
 
 Otomatik ölçümü doğrulamak için `Bambu Lab H2D Laser` ürün sorgusunun günlük takibi yeniden açıldı. Önceki 28 kayıt korunuyor.
 
-**28 Aralık 2026 GSC kontrolü.** Bambu Lab sorgusunun zamanlanmış koşularını ve ölçümlerin Supabase’e yazıldığını doğrula. TeamViewer ve Access Point için biriken ölçümleri ve karşılaştırma dönemlerinin durumunu incele. İçerik sonuç eşiklerini karşılaştırılabilir 28 günlük veri hazır olduğunda değerlendir.
+**28 Aralık 2026 GSC kontrolü.** 31 Aralık’ta yapıldı. Zamanlanmış iş akışı 25 Kasım’dan beri 102 kez koştu, hepsi başarılı. Bambu Lab sorgusunun 11 Kasım – 29 Aralık arası 49 günü boşluksuz yazılmış; önceki 14 günle birlikte 63 kayıt var. Ölçümlerin tamamı sıfır gösterim, yani bu hedef yazma hattını doğruluyor ama sinyal taşımıyor. TeamViewer işlemi 24 Kasım’da, Access Point işlemi 3 Aralık’ta kayıtlı. İkisi için de işlemden en az 21 gün sonra başlayan ilk pencere 28 Aralık – 25 Ocak; sonuç eşikleri bu pencere gelmeden değerlendirilemez.
+
+| Sayfa | Temel pencere | Temel tıklama / gösterim / konum | Ara pencere 29 Kasım – 27 Aralık |
+| --- | --- | ---: | ---: |
+| TeamViewer | 2–30 Ekim | 7 / 610 / 10,0 | 8 / 746 / 7,1 |
+| Access Point | 31 Ekim – 28 Kasım | 11 / 866 / 8,9 | 4 / 842 / 11,2 (işlem günü pencerenin içinde) |
+
+Aynı ara pencerede site toplamı 4.038 tıklamadan 2.603’e düştü; sayfa sonuçları bu düşüşle birlikte okunmalı.
+
+**28 Ocak 2027 GSC kontrolü.** 28 Aralık – 25 Ocak penceresi geldiğinde TeamViewer ve Access Point sonuç eşiklerini değerlendir.
 
 ### Yayın ve saha doğrulaması
 
